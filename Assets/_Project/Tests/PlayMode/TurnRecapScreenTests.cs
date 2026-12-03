@@ -123,13 +123,21 @@ namespace StarCartel.Tests
 
             card.Offer(new[] { summary });
             panel.Set(RecapOf(2), GameLaunch.Setup.PlayerNames);
-            yield return null;
-            yield return null;
-            Assert.IsTrue(card.IsOpen);
+            yield return PlayModeWait.Until(() => card.IsOpen, "the Action Summary card to open");
             Assert.IsFalse(panel.IsOpen, "The recap waits while the Action Summary shows.");
 
-            yield return PlayModeWait.Until(() => card.Shown == null && panel.IsOpen, "the recap to open once the summary has gone", 12f);
+            var openTogether = false;
+            yield return PlayModeWait.Until(() =>
+            {
+                openTogether |= card.IsOpen && panel.IsOpen;
+                return card.Shown == null && panel.IsOpen;
+            }, "the recap to open once the summary has gone", 12f);
+            Canvas.ForceUpdateCanvases();
+
+            Assert.IsFalse(openTogether, "The recap never showed while the Action Summary did.");
             Assert.IsFalse(card.IsOpen);
+            Assert.IsTrue(Labels(panel).Any(l => l.text == "SINCE YOUR TURN"), "It is the recap that opened.");
+            Assert.AreEqual(2, Labels(panel).Count(l => l.name == "Line"), "With every line of the recap.");
         }
 
         [UnityTest]

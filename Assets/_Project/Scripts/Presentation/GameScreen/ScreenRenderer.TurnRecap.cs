@@ -22,7 +22,7 @@ namespace StarCartel.Presentation
             get
             {
                 if (_turnRecapView != null) return _turnRecapView;
-                _turnRecapView = TurnRecapView.Build((RectTransform)moveLogView.transform, headingFont, bodyFont, boldFont, roundedSprite,
+                _turnRecapView = TurnRecapView.Build((RectTransform)moveLogView.transform, _style,
                     CommPodColour, () => moveLogView.OpenAt(int.MaxValue),
                     () => _summaryCard != null && (_summaryCard.Shown != null || _summaryCard.Current != null));
                 _turnRecapView.Dismissed += () => TurnRecapDismissed?.Invoke();

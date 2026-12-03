@@ -58,12 +58,27 @@ namespace StarCartel.Interaction
         }
     }
 
+    /// <summary>How far a player's Table covers what a play would charge them.</summary>
+    public enum PaymentCoverage { Nothing, Partial, Full }
+
     /// <summary>What choosing a player would charge and how much their Table can cover.</summary>
     public sealed class PlayerPaymentOffer
     {
         public PlayerId Player { get; }
         public int Owed { get; }
         public int Payable { get; }
+
+        /// <summary>Whether the player can pay nothing, only part of <see cref="Owed"/>, or all of it.</summary>
+        public PaymentCoverage Coverage => Payable == 0 ? PaymentCoverage.Nothing
+            : Payable == Owed ? PaymentCoverage.Full : PaymentCoverage.Partial;
+
+        /// <summary>The hint on the player's button: "pays 3◆", "can pay only 2◆" or "nothing to pay".</summary>
+        public string Text => Coverage switch
+        {
+            PaymentCoverage.Nothing => "nothing to pay",
+            PaymentCoverage.Full => $"pays {Crystals.Format(Payable)}",
+            _ => $"can pay only {Crystals.Format(Payable)}",
+        };
 
         public PlayerPaymentOffer(PlayerId player, int owed, int payable)
         {
@@ -571,6 +586,56 @@ namespace StarCartel.Interaction
         /// <see cref="Hands"/>, the <see cref="Viewer"/> is the player whose turn it is and every event plays as it happened.
         /// </summary>
         public bool IsSpectatorView => Hands != null;
+
+        /// <summary>
+        /// This model as it is, except for the Table given: another <paramref name="hand"/>, or another
+        /// <paramref name="view"/> with the viewer's <paramref name="vault"/> and Planet Group <paramref name="floor"/>
+        /// and the cards <paramref name="selectableCards"/> and <paramref name="chosenCards"/>. A Table that is given
+        /// is also the Table the viewer's cards arrive at (see <see cref="FloorOnArrival"/>). Every argument of the
+        /// constructor is carried over: when the constructor gains one, it is added here.
+        /// </summary>
+        public ScreenModel With(IReadOnlyList<Card> hand = null, PlayerView view = null, IReadOnlyList<Card> vault = null,
+            IReadOnlyList<FloorColumn> floor = null, IReadOnlyCollection<int> selectableCards = null, IReadOnlyList<int> chosenCards = null)
+        {
+            return new ScreenModel(Viewer, view ?? View, PlayerNames, Difficulties, Opponents, vault ?? Vault, hand ?? Hand,
+                AutoSort, selectableCards ?? SelectableCards, SelectedCard, PlayOptions, SelectableSystems, CanSelectUnassigned,
+                SelectablePlayers, Confirmation, chosenCards ?? ChosenCards, HighlightedCards, TargetedCards, TargetText,
+                PlayedPile, MoveLog, CanEndTurn, CanConfirm, CanAcceptAction, CanRaiseShields, ShieldPrompt, CanCancel, Prompt,
+                Panel, PanelText, ShieldsWindowTimeLeft, TurnTimeLeft, EventsToPlay, Playback, ShowsHandoffScreen, InputLocked,
+                Rejection, WinnerScreen, WaitingOnAI, AIStepDue, AIThinking, Hands,
+                dropZones: DropZones,
+                floor: floor ?? Floor,
+                ledgersToPlay: LedgersToPlay,
+                ledger: Ledger,
+                playedPileTopOwner: PlayedPileTopOwner,
+                turnTimeLimit: TurnTimeLimit,
+                winningHint: WinningHint,
+                choiceSide: ChoiceSide,
+                usableSpecialCards: UsableSpecialCards,
+                playsLeft: PlaysLeft,
+                endTurnBlocked: EndTurnBlocked,
+                cardsToPlayFirst: CardsToPlayFirst,
+                notice: Notice,
+                endTurnRefusals: EndTurnRefusals,
+                receivedCards: ReceivedCards,
+                floorOnArrival: floor ?? FloorOnArrival,
+                vaultOnArrival: vault ?? VaultOnArrival,
+                confirmationOutcome: ConfirmationOutcome,
+                confirmLabel: ConfirmLabel,
+                confirmationGroups: ConfirmationGroups,
+                turnTimerExpirations: TurnTimerExpirations,
+                summariesToPlay: SummariesToPlay,
+                matchPointAlerts: MatchPointAlerts,
+                aiStepInstant: AIStepInstant,
+                tip: Tip,
+                coach: Coach,
+                tutorialComplete: TutorialComplete,
+                systemTaxOffers: SystemTaxOffers,
+                confirmationHint: ConfirmationHint,
+                raiseShieldsDisabledReason: RaiseShieldsDisabledReason,
+                playerPaymentOffers: PlayerPaymentOffers,
+                turnRecap: TurnRecap);
+        }
 
         public ScreenModel(
             PlayerId viewer,

@@ -9,7 +9,6 @@ using StarCartel.Presentation;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
-using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
 using Object = UnityEngine.Object;
@@ -27,11 +26,16 @@ namespace StarCartel.Tests
         private ScreenRenderer _renderer;
         private DeviceLayout _layout;
         private readonly List<int> _clicked = new List<int>();
+        private bool _reduceMotion;
+
+        [SetUp]
+        public void RememberSettings() => _reduceMotion = GameLaunch.Settings.ReduceMotion;
 
         [TearDown]
         public void Cleanup()
         {
             GameLaunch.Setup = null;
+            GameLaunch.Settings.ReduceMotion = _reduceMotion;
             if (_layout != null) _layout.StopSimulating();
         }
 
@@ -39,16 +43,15 @@ namespace StarCartel.Tests
         {
             GameLaunch.Settings.ReduceMotion = true;
             GameLaunch.Setup = new GameSetup(2, seed: 7UL);
-            SceneManager.LoadScene(GameLaunch.GameScene);
-            yield return null;
-            yield return null;
-            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            yield return PlayModeWait.OpenGameScene();
             _layout = Object.FindFirstObjectByType<DeviceLayout>();
             _renderer = Object.FindFirstObjectByType<ScreenRenderer>();
             var canvas = _layout.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.WorldSpace;
             var width = portrait ? 720 : 1920;
             var height = portrait ? 1280 : 1080;
+            var layoutVersion = _layout.Version;
+            var draws = _renderer.DrawCount;
             _layout.Simulate(portrait ? DevicePlatform.Mobile : DevicePlatform.Desktop, portrait ? 360f : 800f,
                 new Vector2Int(width, height), new Rect(0f, 0f, width, height));
             var scaler = _layout.GetComponent<CanvasScaler>();
@@ -58,10 +61,9 @@ namespace StarCartel.Tests
             rect.sizeDelta = new Vector2(width, height) / scale;
             rect.localScale = Vector3.one;
             rect.position = Vector3.zero;
-            yield return null;
-            yield return null;
-            var playback = Object.FindFirstObjectByType<EventPlayer>();
-            for (var waited = 0f; playback.IsPlaying && waited < 30f; waited += Time.unscaledDeltaTime) yield return null;
+            yield return PlayModeWait.ForRedrawAfterSimulating(layoutVersion, draws);
+            // From here on the test draws the screens; the game screen would draw its own over them.
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
             Canvas.ForceUpdateCanvases();
             // The disabled game screen's own session would answer a click too; these screens are not its.
             typeof(ScreenRenderer).GetField(nameof(ScreenRenderer.CardClicked), BindingFlags.Instance | BindingFlags.NonPublic).SetValue(_renderer, null);
@@ -75,8 +77,9 @@ namespace StarCartel.Tests
 
         private IEnumerator Draw(ScreenModel screen)
         {
+            var drawsBefore = _renderer.DrawCount;
             _renderer.Render(screen, false);
-            yield return null;
+            yield return PlayModeWait.Until(() => _renderer.DrawCount > drawsBefore, "the screen to be drawn");
             Canvas.ForceUpdateCanvases();
         }
 

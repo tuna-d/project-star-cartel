@@ -141,12 +141,12 @@ namespace StarCartel.Tests
             session.PlaybackFinished();
             var money = DeckFactory.CreateDeck().First(d => d.Id == "money.1");
             var first = Enumerable.Range(0, 4).Select(i => new Card(2000 + i, money)).ToArray();
-            _renderer.Render(WithHand(session.Screen, first), false);
+            _renderer.Render(ScreenModels.WithHand(session.Screen, first), false);
             yield return WaitForInTheHand(first);
             var created = CardViewsInTheScene();
 
             var second = Enumerable.Range(0, 4).Select(i => new Card(3000 + i, money)).ToArray();
-            _renderer.Render(WithHand(session.Screen, second), false);
+            _renderer.Render(ScreenModels.WithHand(session.Screen, second), false);
             yield return WaitForInTheHand(second);
 
             Assert.AreEqual(created, CardViewsInTheScene(), "The four new cards used the views of the four that left.");
@@ -172,7 +172,7 @@ namespace StarCartel.Tests
             foreach (var kind in new[] { CardKind.Planet, CardKind.RegionalTaxLevy, CardKind.UniversalTaxLevy, CardKind.Action })
             {
                 var oldCard = new Card(5000, money);
-                _renderer.Render(WithHand(session.Screen, new[] { oldCard }), false);
+                _renderer.Render(ScreenModels.WithHand(session.Screen, new[] { oldCard }), false);
                 yield return WaitForInTheHand(new[] { oldCard });
                 var view = _renderer.FindCard(oldCard.InstanceId);
                 // Exercise rebind on the actual pooled view; the pool may otherwise prefer a parked view
@@ -223,7 +223,7 @@ namespace StarCartel.Tests
             _renderer.Render(session.Screen, false);
             var money = DeckFactory.CreateDeck().First(d => d.Id == "money.1");
             var fresh = Enumerable.Range(0, 30).Select(i => new Card(4000 + i, money)).ToArray();
-            _renderer.Render(WithHand(session.Screen, fresh), false);
+            _renderer.Render(ScreenModels.WithHand(session.Screen, fresh), false);
             yield return WaitForInTheHand(fresh.Take(3).ToArray());
 
             foreach (var card in fresh.Take(3))
@@ -235,15 +235,5 @@ namespace StarCartel.Tests
             }
         }
 
-        /// <summary>The screen with <paramref name="hand"/> as the viewer's hand.</summary>
-        private static ScreenModel WithHand(ScreenModel s, Card[] hand) => new ScreenModel(
-            s.Viewer, s.View, s.PlayerNames, s.Difficulties, s.Opponents, s.Vault, hand, s.AutoSort,
-            s.SelectableCards, s.SelectedCard, s.PlayOptions, s.SelectableSystems, s.CanSelectUnassigned,
-            s.SelectablePlayers, s.Confirmation, s.ChosenCards, s.HighlightedCards, s.TargetedCards,
-            s.TargetText, s.PlayedPile, s.MoveLog, s.CanEndTurn, s.CanConfirm, s.CanAcceptAction,
-            s.CanRaiseShields, s.ShieldPrompt, s.CanCancel, s.Prompt, s.Panel, s.PanelText,
-            s.ShieldsWindowTimeLeft, s.TurnTimeLeft, s.EventsToPlay, s.Playback, s.ShowsHandoffScreen,
-            s.InputLocked, s.Rejection, s.WinnerScreen, s.WaitingOnAI, s.AIStepDue, s.AIThinking, s.Hands,
-            s.DropZones, s.Floor, s.LedgersToPlay, s.Ledger, s.PlayedPileTopOwner, s.TurnTimeLimit);
     }
 }

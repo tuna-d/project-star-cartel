@@ -115,6 +115,33 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void PaymentOffers_SayWhatEachPlayerCanPay()
+        {
+            var session = TaxReadySession(3, new[] { Draco }, Universal);
+            Play(session, Universal, "Charge a player Tax");
+
+            // Draco charges 3: both opponents hold 8 in their Vault.
+            CollectionAssert.AreEqual(new[] { PaymentCoverage.Full, PaymentCoverage.Full },
+                session.Screen.PlayerPaymentOffers.Select(o => o.Coverage));
+            Assert.AreEqual($"pays {Crystals.Format(3)}", session.Screen.PlayerPaymentOffers[0].Text);
+        }
+
+        [Test]
+        public void APaymentOffer_WordsWhatThePlayerCanCover()
+        {
+            var owed = new PlayerPaymentOffer(P1, 5, 5);
+            var partial = new PlayerPaymentOffer(P1, 5, 2);
+            var nothing = new PlayerPaymentOffer(P1, 5, 0);
+
+            Assert.AreEqual(PaymentCoverage.Full, owed.Coverage);
+            Assert.AreEqual($"pays {Crystals.Format(5)}", owed.Text);
+            Assert.AreEqual(PaymentCoverage.Partial, partial.Coverage);
+            Assert.AreEqual($"can pay only {Crystals.Format(2)}", partial.Text);
+            Assert.AreEqual(PaymentCoverage.Nothing, nothing.Coverage);
+            Assert.AreEqual("nothing to pay", nothing.Text);
+        }
+
+        [Test]
         public void ChargingTax_OffersTheStarSystemsTheLevyCanCharge()
         {
             var session = TaxReadySession(2, new[] { Draco, Andromeda, Lyra }, Regional);
@@ -236,6 +263,20 @@ namespace StarCartel.Tests
             Play(session, Universal, "Charge a player Tax");
 
             CollectionAssert.AreEqual(new[] { StarSystemId.Draco, StarSystemId.Orion, StarSystemId.Lyra },
+                session.Screen.SystemTaxOffers.Select(o => o.System));
+        }
+
+        [Test]
+        public void ARegionalTaxLevysTiedOffers_KeepTheOrderTheCardPrintsItsStarSystemsIn()
+        {
+            // Lyra and Cygnus each charge 1; the card prints Lyra first although Cygnus comes first in the enum.
+            var cygnus = new CardDefinition("planet.cygnus", CardKind.Planet, 1, new[] { StarSystemId.Cygnus });
+            var lyraCygnus = new CardDefinition("tax.regional.lyra-cygnus", CardKind.RegionalTaxLevy, 1, new[] { StarSystemId.Lyra, StarSystemId.Cygnus });
+            var session = TaxReadySession(2, new[] { cygnus, Lyra }, lyraCygnus);
+
+            Play(session, lyraCygnus, "Charge every opponent Tax");
+
+            CollectionAssert.AreEqual(new[] { StarSystemId.Lyra, StarSystemId.Cygnus },
                 session.Screen.SystemTaxOffers.Select(o => o.System));
         }
 

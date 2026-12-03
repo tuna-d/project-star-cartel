@@ -2531,13 +2531,13 @@ namespace StarCartel.Presentation
             var offer = screen.PlayerPaymentOffers.FirstOrDefault(o => o.Player == player);
             if (offer != null)
             {
-                var (text, colour) = offer.Payable switch
+                var colour = offer.Coverage switch
                 {
-                    0 => ("nothing to pay", Tokens.Colors.TextMuted),
-                    var payable when payable == offer.Owed => ($"pays {Crystals.Format(payable)}", CardPalette.Crystal),
-                    var payable => ($"can pay only {Crystals.Format(payable)}", Tokens.Colors.Warning),
+                    PaymentCoverage.Nothing => Tokens.Colors.TextMuted,
+                    PaymentCoverage.Full => CardPalette.Crystal,
+                    _ => Tokens.Colors.Warning,
                 };
-                AddChoiceDetail(button, "Payment offer", text, colour);
+                AddChoiceDetail(button, "Payment offer", offer.Text, colour);
             }
             return button;
         }

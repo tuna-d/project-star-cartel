@@ -1074,12 +1074,12 @@ namespace StarCartel.Tests
             session.PlaybackFinished();
             var lines = new (int Seat, string Line)[]
             {
-                (1, "Vex · Bounty → you · you paid 3 Cr"),
+                (1, $"Vex · Bounty → you · you paid {Crystals.Format(3)}"),
                 (1, "Vex · placed Orion"),
                 (2, "Nyra · Spy Satellite → Korr · took Lyra"),
-                (3, "Korr · Regional Tax Levy · Draco 3 Cr each"),
+                (3, $"Korr · Regional Tax Levy · Draco {Crystals.Format(3)} each"),
                 (4, "Zael · System Invasion → Vex · took Cygnus"),
-                (4, "Zael · put 3 Cr in the Vault"),
+                (4, $"Zael · put {Crystals.Format(3)} in the Vault"),
                 (4, "Zael · drew 2 cards"),
             };
             var recap = TurnRecap.Of(lines.Select(l => new PhrasedMove(new PlayerId(l.Seat), new GameEvent[0], "TAG", l.Line)), new PlayerId(0));
