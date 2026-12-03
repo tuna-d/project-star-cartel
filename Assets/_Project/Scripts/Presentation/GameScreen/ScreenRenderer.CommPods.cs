@@ -38,9 +38,20 @@ namespace StarCartel.Presentation
         /// <summary>The width of the dark outline that cuts the NEXT / MATCH POINT tab out of the pill's edge behind it.</summary>
         private const float TabOutlineWidth = 1.5f;
         private const float PortraitTagGap = 6f;
-        private const float PortraitNameTop = 80f;
-        private const float PortraitVaultTop = 102f;
-        private const float PortraitFloorTop = 122f;
+        private const float PortraitNameTop = 88f;
+        private const float PortraitVaultTop = 110f;
+        private const float PortraitFloorTop = 130f;
+
+        /// <summary>
+        /// The Last Move Tag: its height in landscape and in portrait, and how far it reaches inside its pill's right of the avatar.
+        /// It is centred on the pill's bottom edge, so half of it lies inside the pill; in portrait the name below the pill starts
+        /// under it.
+        /// </summary>
+        private const float LastMoveTagHeight = 18f;
+        private const float PortraitLastMoveTagHeight = 14f;
+        private const float LastMoveTagInset = 12f;
+        private const float PortraitLastMoveTagMaxWidth = 150f;
+        internal const string LastMoveTagName = "Last Move Tag";
         private const float PlayingPodLift = 6f;
 
         private const float DrawerMinWidth = 460f;
@@ -323,6 +334,7 @@ namespace StarCartel.Presentation
             hand.fontSizeMax = Tokens.Type.Scaled(Tokens.Type.Interface(14f));
             Ui.Place(hand.rectTransform, handX, handTop - 4f, portrait ? 64f : 72f, 20f);
             ShowCommPodTags(table, body.transform, width, portrait, x, seat, screen.Opponents.Count);
+            ShowLastMoveTag(table, body.transform, pillX, pillWidth, width, portrait);
             // Lift only the badge inside its existing area; the miniature floor keeps its size and position.
             // Landscape has six pixels before the floor; portrait uses all its height and has no lift room.
             var headerRoom = portrait ? 0f : PlayingPodLift;
@@ -441,6 +453,38 @@ namespace StarCartel.Presentation
             var opacity = tag.gameObject.AddComponent<CanvasGroup>();
             if (!ReduceMotion)
                 Tween.Alpha(opacity, 1f, 0.45f, PulseDuration, Ease.InOutSine, cycles: -1, cycleMode: CycleMode.Yoyo, useUnscaledTime: true);
+        }
+
+        /// <summary>
+        /// The Last Move Tag of the opponent's latest move, centred on the pill's bottom edge so that half of it lies inside the pill.
+        /// In landscape it stands right of the avatar, under the Vault and hand size; in portrait it is centred under the avatar,
+        /// above the name, which starts below it. Nothing when they have not moved since their turn started.
+        /// </summary>
+        private void ShowLastMoveTag(OpponentTable table, Transform parent, float pillX, float pillWidth, float width, bool portrait)
+        {
+            if (string.IsNullOrEmpty(table.LastMoveTag)) return;
+            var height = portrait ? PortraitLastMoveTagHeight : LastMoveTagHeight;
+            var tag = Ui.Panel(LastMoveTagName, parent, Tokens.Colors.Surface, roundedSprite);
+            tag.raycastTarget = false;
+            var rim = tag.gameObject.AddComponent<Outline>();
+            rim.effectColor = CardPalette.WithAlpha(Tokens.Colors.TextMuted, 0.7f);
+            rim.effectDistance = Vector2.one;
+            var fontSize = Tokens.Type.Interface(portrait ? 10f : 11f);
+            var text = Ui.Text("Label", tag.transform, boldFont, fontSize, Tokens.Colors.Text, TextAlignmentOptions.Center, table.LastMoveTag);
+            text.textWrappingMode = TextWrappingModes.NoWrap;
+            text.overflowMode = TextOverflowModes.Overflow;
+            text.enableAutoSizing = true;
+            text.fontSizeMin = Tokens.Type.Interface(6f);
+            text.fontSizeMax = Tokens.Type.Scaled(fontSize);
+            text.raycastTarget = false;
+            Ui.Stretch(text.rectTransform);
+
+            const float padding = 6f;
+            var room = portrait ? Mathf.Min(width - 8f, PortraitLastMoveTagMaxWidth) : pillWidth - 82f - LastMoveTagInset;
+            var tagWidth = Mathf.Min(room, Mathf.Ceil(text.GetPreferredValues(text.text).x) + 2f * padding);
+            var left = portrait ? (width - tagWidth) / 2f : pillX + 82f;
+            Ui.Place(tag.rectTransform, left, CommPodPillHeight - height / 2f, tagWidth, height);
+            Ui.CentrePillText(text, tag.rectTransform);
         }
 
         /// <summary>The opponent's public Table drawn from the same columns as the viewer's Holo Floor.</summary>

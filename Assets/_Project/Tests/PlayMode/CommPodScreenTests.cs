@@ -1874,5 +1874,102 @@ namespace StarCartel.Tests
             Assert.IsTrue(_renderer.IsCommPodOpen(holder.Player));
             Assert.IsNotNull(_renderer.CommPodDrawerOf(holder.Player));
         }
+
+        // --- Last Move Tag ---
+
+        /// <summary>The tags of the pods in <see cref="TagGame"/>: a long one, a short one with a Crystal amount, one with a target and one without.</summary>
+        internal static readonly string[] SampleTags =
+        {
+            "SPY SATELLITE → KORR", "BOUNTY → YOU", "TAX LEVY · DRACO", "SYSTEM INVASION → NYRA",
+        };
+
+        /// <summary>
+        /// <paramref name="screen"/> with <paramref name="tags"/> as the Last Move Tags of its opponents in turn order (a null tag is a pod
+        /// that has not moved), and <paramref name="active"/>, if given, the opponent whose turn it is, without a tag as theirs has just started.
+        /// </summary>
+        internal static ScreenModel WithLastMoveTags(ScreenModel screen, IReadOnlyList<string> tags, PlayerId? active = null)
+        {
+            var opponents = (IList<OpponentTable>)screen.Opponents;
+            for (var i = 0; i < opponents.Count; i++)
+            {
+                var o = opponents[i];
+                opponents[i] = new OpponentTable(o.Player, o.Floor, o.HandSize, o.VaultTotal, o.VaultCards, o.CompleteSystems,
+                    o.Player == active ? 3 : (int?)null, o.IsNext, o.Player == active ? null : tags[i % tags.Count]);
+            }
+            return screen;
+        }
+
+        private IEnumerator ShowTagged(Game game, SeatKind[] seats, Difficulty[] difficulties, string[] names, IReadOnlyList<string> tags, PlayerId? active = null)
+        {
+            var drawsBefore = _renderer.DrawCount;
+            var screen = WithLastMoveTags(HotSeatSession.Start(game, names, openHands: true, seats: seats, difficulties: difficulties).Screen, tags, active);
+            _renderer.Render(screen, false);
+            yield return PlayModeWait.Until(() => _renderer.DrawCount > drawsBefore, "the shown game to be drawn");
+            Canvas.ForceUpdateCanvases();
+        }
+
+        [UnityTest]
+        public IEnumerator LastMoveTag_SitsOnThePillsBottomEdge_AndOverlapsNothingInItsCommPod(
+            [Values(2, 5)] int players, [Values(false, true)] bool portrait, [Values(false, true)] bool matchPoint)
+        {
+            yield return Open(players);
+            yield return UseLayout(portrait);
+            _renderer.OneCommPodAtATime = portrait;
+            _renderer.ReduceMotion = true;
+            var seats = Enumerable.Range(0, players).Select(i => i == 0 ? SeatKind.HumanPlayer : SeatKind.AIPlayer).ToArray();
+            var difficulties = Enumerable.Repeat(Difficulty.Normal, players).ToArray();
+            var names = new[] { "You", "Vex", "Nyra", "Korr", "Zael" }.Take(players).ToArray();
+            var tags = new[] { "SPY SATELLITE → KORR", "BOUNTY → YOU", "TAX LEVY · DRACO", "SYSTEM INVASION → NYRA" };
+            yield return ShowTagged(matchPoint ? OpponentsAtMatchPoint(players) : Game.Create(players, 7UL), seats, difficulties, names, tags);
+
+            for (var seat = 1; seat < players; seat++)
+            {
+                var pod = _renderer.CommPodOf(new PlayerId(seat));
+                var tag = (RectTransform)pod.Find(ScreenRenderer.LastMoveTagName);
+                Assert.IsNotNull(tag, $"Seat {seat}: the pod shows its player's Last Move Tag.");
+                var label = tag.GetComponentInChildren<TMP_Text>();
+                label.ForceMeshUpdate();
+                Assert.AreEqual(tags[(seat - 1) % tags.Length], label.text, $"Seat {seat}: the tag's words.");
+                Assert.LessOrEqual(label.textBounds.size.x, tag.rect.width + 0.5f, $"Seat {seat}: the words fit inside the tag.");
+
+                var tagBounds = Bounds(tag);
+                var pill = Bounds((RectTransform)pod.Find("Pill"));
+                Assert.That(tagBounds.center.y, Is.EqualTo(pill.yMin).Within(1.5f), $"Seat {seat}: the tag sits on the pill's bottom edge, half inside it.");
+                var podBounds = Bounds(pod);
+                Assert.GreaterOrEqual(tagBounds.xMin, podBounds.xMin - 0.1f, $"Seat {seat}: the tag stays within its pod's width.");
+                Assert.LessOrEqual(tagBounds.xMax, podBounds.xMax + 0.1f, $"Seat {seat}: the tag stays within its pod's width.");
+                var others = new List<string> { "Name", "Vault", "Hand size", "Miniature Holo Floor", "No systems", "Next", "Match Point", AvatarNameForTests };
+                foreach (var other in others)
+                    foreach (var content in pod.GetComponentsInChildren<RectTransform>().Where(r => r.name == other))
+                        Assert.IsFalse(tagBounds.Overlaps(Bounds(content)), $"Seat {seat}: the tag overlaps {other}.");
+                foreach (var difficulty in pod.GetComponentsInChildren<TMP_Text>().Where(t => t.text == "NORMAL"))
+                    Assert.IsFalse(tagBounds.Overlaps(Bounds(difficulty.rectTransform)), $"Seat {seat}: the tag overlaps the Difficulty tag.");
+                for (var other = 1; other < players; other++)
+                {
+                    if (other == seat) continue;
+                    var neighbour = _renderer.CommPodOf(new PlayerId(other));
+                    Assert.IsFalse(tagBounds.Overlaps(Bounds((RectTransform)neighbour.Find("Pill"))), $"Seat {seat}: the tag covers seat {other}'s pill.");
+                    Assert.IsFalse(tagBounds.Overlaps(Bounds((RectTransform)neighbour.Find(ScreenRenderer.LastMoveTagName))), $"Seat {seat}: the tag meets seat {other}'s tag.");
+                }
+            }
+        }
+
+        private const string AvatarNameForTests = "Avatar";
+
+        [UnityTest]
+        public IEnumerator TheActingPlayersPod_HasNoTag_UntilTheyPlay([Values(false, true)] bool portrait)
+        {
+            yield return Open(5);
+            yield return UseLayout(portrait);
+            _renderer.OneCommPodAtATime = portrait;
+            _renderer.ReduceMotion = true;
+            var seats = Enumerable.Range(0, 5).Select(i => i == 0 ? SeatKind.HumanPlayer : SeatKind.AIPlayer).ToArray();
+            yield return ShowTagged(Game.Create(5, 7UL), seats, Enumerable.Repeat(Difficulty.Normal, 5).ToArray(), null,
+                new[] { "BOUNTY → YOU", "PLANET · ORION", "VAULT +3◆", "WARP JUMP" }, active: new PlayerId(2));
+
+            Assert.IsNull(_renderer.CommPodOf(new PlayerId(2)).Find(ScreenRenderer.LastMoveTagName), "The acting player has not played yet.");
+            foreach (var seat in new[] { 1, 3, 4 })
+                Assert.IsNotNull(_renderer.CommPodOf(new PlayerId(seat)).Find(ScreenRenderer.LastMoveTagName), $"Seat {seat} still shows its last move.");
+        }
     }
 }

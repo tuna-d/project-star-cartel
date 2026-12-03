@@ -986,6 +986,35 @@ namespace StarCartel.Tests
             }
         }
 
+        /// <summary>#581: four Comm Pods with Last Move Tags, one of them acting (its turn has just started, so it has no tag yet).</summary>
+        [UnityTest]
+        public IEnumerator SavesTheLastMoveTags_OnFourCommPods_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            var names = new[] { "Tuna", "Vex", "Nyra", "Korr", "Zael" };
+            var difficulties = new[] { Difficulty.Normal, Difficulty.Easy, Difficulty.Normal, Difficulty.Hard, Difficulty.Normal };
+            GameLaunch.Setup = new GameSetup(5, names, seed: 7UL, difficulties: difficulties);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var seats = Enumerable.Range(0, 5).Select(i => i == 0 ? SeatKind.HumanPlayer : SeatKind.AIPlayer).ToArray();
+            var tags = new[] { "BOUNTY → YOU", "SPY SATELLITE → KORR", "TAX LEVY · DRACO", "SYSTEM INVASION → NYRA" };
+
+            void Redraw()
+            {
+                renderer.OneCommPodAtATime = layout.Layout == ScreenLayout.Portrait;
+                var session = HotSeatSession.Start(CommPodScreenTests.OpponentsAtMatchPoint(5), names, openHands: true, seats: seats, difficulties: difficulties);
+                // Korr (seat 3) is acting: their turn has just started, so their pod carries no tag.
+                renderer.Render(CommPodScreenTests.WithLastMoveTags(session.Screen, tags, active: new PlayerId(3)), false);
+            }
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-581-last-move-tags-landscape.png", Redraw,
+                ready: () => GameObject.Find("Turn banner") == null);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-581-last-move-tags-portrait.png", Redraw,
+                ready: () => GameObject.Find("Turn banner") == null);
+        }
+
         [UnityTest]
         public IEnumerator SavesDifficultyTagsAndTheEnlargedCashValuePill()
         {
