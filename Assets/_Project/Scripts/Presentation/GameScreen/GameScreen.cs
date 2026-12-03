@@ -136,6 +136,7 @@ namespace StarCartel.Presentation
             screenRenderer.ActionAccepted += () => Act(_session.AcceptAction);
             screenRenderer.ShieldsRaised += () => Act(_session.RaiseShields);
             screenRenderer.TipDismissed += () => Act(_session.DismissTip);
+            screenRenderer.TurnRecapDismissed += () => Act(_session.DismissTurnRecap);
             screenRenderer.ReceivedPlanetPlaced += onRoguePlanet => Act(() => _session.PlaceReceivedPlanet(onRoguePlanet));
             screenRenderer.HandoffConfirmed += () => Act(_session.ConfirmHandoff);
             screenRenderer.PlayedPileInspected += InspectPlayedPile;

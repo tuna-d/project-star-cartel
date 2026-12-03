@@ -223,6 +223,14 @@ namespace StarCartel.Interaction
         public IReadOnlyList<ActionSummary> SummariesToPlay { get; }
 
         /// <summary>
+        /// The Turn Recap the screen opens under the LOG pill once the Action Summary cards have played: what the opponents did
+        /// since the viewer's previous turn. Present from the start of a Human Player's turn when at least one opponent moved,
+        /// until the viewer closes it or plays; null otherwise, with the Action Summary setting off, while the Handoff Screen
+        /// hides the game, in the Spectator View and in a Tutorial Game.
+        /// </summary>
+        public TurnRecap TurnRecap { get; }
+
+        /// <summary>
         /// The opponents that arrived at Match Point (two Complete Systems) among <see cref="EventsToPlay"/>, each once per
         /// stretch at Match Point: the screen warns of them once the events have played. Empty when none did, while the Handoff
         /// Screen hides the game, and once the events have played. Never holds the viewer; the Spectator View hears of everyone.
@@ -637,8 +645,10 @@ namespace StarCartel.Interaction
             IReadOnlyList<SystemTaxOffer> systemTaxOffers = null,
             string confirmationHint = null,
             string raiseShieldsDisabledReason = null,
-            IReadOnlyList<PlayerPaymentOffer> playerPaymentOffers = null)
+            IReadOnlyList<PlayerPaymentOffer> playerPaymentOffers = null,
+            TurnRecap turnRecap = null)
         {
+            TurnRecap = turnRecap;
             ConfirmationHint = confirmationHint;
             SystemTaxOffers = systemTaxOffers ?? new SystemTaxOffer[0];
             PlayerPaymentOffers = playerPaymentOffers ?? Array.Empty<PlayerPaymentOffer>();

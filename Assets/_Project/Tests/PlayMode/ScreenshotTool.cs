@@ -1054,6 +1054,52 @@ namespace StarCartel.Tests
             }
         }
 
+        /// <summary>
+        /// #582: the Turn Recap under the LOG pill with seven opponent moves since the viewer's last turn, so five lines and
+        /// "+2 more · VIEW IN LOG", as <c>Logs/screenshot-582-turn-recap-landscape.png</c> and <c>-portrait.png</c>.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesTheTurnRecap_WithTheFurtherCount_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            var names = new[] { "Tuna", "Vex", "Nyra", "Korr", "Zael" };
+            var seats = Enumerable.Range(0, 5).Select(i => i == 0 ? SeatKind.HumanPlayer : SeatKind.AIPlayer).ToArray();
+            GameLaunch.Setup = new GameSetup(5, names, seed: 7UL, seats: seats);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var session = GameLaunch.Setup.Start(7UL);
+            session.PlaybackFinished();
+            var lines = new (int Seat, string Line)[]
+            {
+                (1, "Vex · Bounty → you · you paid 3 Cr"),
+                (1, "Vex · placed Orion"),
+                (2, "Nyra · Spy Satellite → Korr · took Lyra"),
+                (3, "Korr · Regional Tax Levy · Draco 3 Cr each"),
+                (4, "Zael · System Invasion → Vex · took Cygnus"),
+                (4, "Zael · put 3 Cr in the Vault"),
+                (4, "Zael · drew 2 cards"),
+            };
+            var recap = TurnRecap.Of(lines.Select(l => new PhrasedMove(new PlayerId(l.Seat), new GameEvent[0], "TAG", l.Line)), new PlayerId(0));
+            Assert.AreEqual(2, recap.MoreCount);
+
+            foreach (var (platform, dp, width, height, file) in new[]
+            {
+                (DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-582-turn-recap-landscape.png"),
+                (DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-582-turn-recap-portrait.png"),
+            })
+            {
+                yield return Prepare(layout, platform, dp, width, height);
+                renderer.Render(session.Screen, false);
+                renderer.TurnRecapPanel.Set(recap, names);
+                yield return PlayModeWait.Until(() => renderer.TurnRecapPanel.IsOpen, "the Turn Recap to open");
+                Canvas.ForceUpdateCanvases();
+                Snap(layout, width, height, file);
+            }
+        }
+
         /// <summary>#581: four Comm Pods with Last Move Tags, one of them acting (its turn has just started, so it has no tag yet).</summary>
         [UnityTest]
         public IEnumerator SavesTheLastMoveTags_OnFourCommPods_InLandscapeAndPortrait()
