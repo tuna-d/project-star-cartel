@@ -12,7 +12,7 @@ namespace StarCartel.Presentation
     /// <summary>
     /// What just happened: a glass card that slides in from the right under the LOG pill when an action against the viewer
     /// has resolved, holds its summary for <see cref="SummaryQueue.HoldSeconds"/>, and slides out. It shows the player's
-    /// avatar, the summary line, thumbnails of the cards that changed hands and VIEW IN LOG, which opens the Move Log at
+    /// avatar, the summary and before/after lines, thumbnails of the cards that changed hands and VIEW IN LOG, which opens the Move Log at
     /// the entry. It draws what the <see cref="SummaryQueue"/> says and decides nothing; Reduce Motion fades it instead.
     /// </summary>
     public sealed class SummaryCardView : MonoBehaviour
@@ -24,6 +24,9 @@ namespace StarCartel.Presentation
         private const float GapBelowLogPill = 8f;
         private const float AvatarSize = 52f;
         private const float Padding = 16f;
+        private const float LineGap = 4f;
+        private const float RowGap = 10f;
+        private const float ButtonHeight = 34f;
         private const float ThumbScale = 0.2f;
         private const float ThumbGap = 6f;
         private const int MaxThumbs = 5;
@@ -199,11 +202,23 @@ namespace StarCartel.Presentation
             Ui.Place(avatar.rectTransform, Padding, Padding, AvatarSize, AvatarSize);
 
             var textLeft = Padding + AvatarSize + 12f;
-            var text = Ui.Text("Summary", _rect, _bodyFont, Tokens.Type.Caption, Tokens.Colors.Text, TextAlignmentOptions.TopLeft, summary.Text);
-            text.textWrappingMode = TextWrappingModes.Normal;
-            Ui.Place(text.rectTransform, textLeft, Padding - 2f, Width - textLeft - Padding, 84f);
+            var textWidth = Width - textLeft - Padding;
+            float PlaceLine(string label, string value, Color textColour, float top)
+            {
+                var text = Ui.Text(label, _rect, _bodyFont, Tokens.Type.Caption, textColour, TextAlignmentOptions.TopLeft, value);
+                text.textWrappingMode = TextWrappingModes.Normal;
+                text.enableAutoSizing = false;
+                var height = Mathf.Ceil(text.GetPreferredValues(value, textWidth, 0f).y);
+                Ui.Place(text.rectTransform, textLeft, top, textWidth, height);
+                return top + height;
+            }
 
-            var thumbTop = Padding + 84f;
+            var textBottom = PlaceLine("Summary", summary.Text, Tokens.Colors.Text, Padding);
+            if (!string.IsNullOrEmpty(summary.BeforeAfter))
+                textBottom = PlaceLine("Before and after", summary.BeforeAfter, Tokens.Colors.Accent, textBottom + LineGap);
+
+            var contentBottom = Mathf.Max(Padding + AvatarSize, textBottom);
+            var thumbTop = contentBottom + RowGap;
             var shown = Mathf.Min(summary.Cards.Count, MaxThumbs);
             var thumbWidth = 200f * ThumbScale;
             var thumbHeight = 280f * ThumbScale;
@@ -228,7 +243,10 @@ namespace StarCartel.Presentation
                     _viewInLog(index);
                     _queue.Dismiss();
                 });
-            Ui.Place((RectTransform)button.transform, Width - Padding - 150f, Height - Padding - 34f, 150f, 34f);
+            if (shown > 0) contentBottom = thumbTop + thumbHeight;
+            var height = Mathf.Max(Height, contentBottom + RowGap + ButtonHeight + Padding);
+            _rect.sizeDelta = new Vector2(Width, height);
+            Ui.Place((RectTransform)button.transform, Width - Padding - 150f, height - Padding - ButtonHeight, 150f, ButtonHeight);
         }
     }
 }

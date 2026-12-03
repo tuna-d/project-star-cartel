@@ -33,11 +33,11 @@ namespace StarCartel.Tests
             GameLaunch.Settings.ReduceMotion = _reduceMotion;
         }
 
-        private static ActionSummary Summary(string text, int logIndex, int cards = 2)
+        private static ActionSummary Summary(string text, int logIndex, int cards = 2, string beforeAfter = null)
         {
             var deck = DeckFactory.CreateDeck();
             var changed = Enumerable.Range(0, cards).Select(i => new Card(900 + i, deck[i])).ToArray();
-            return new ActionSummary(new TurnStarted(new PlayerId(1)), new PlayerId(1), text, changed, logIndex);
+            return new ActionSummary(new TurnStarted(new PlayerId(1)), new PlayerId(1), text, changed, logIndex, beforeAfter);
         }
 
         private static ScreenRenderer Renderer => Object.FindFirstObjectByType<ScreenRenderer>();
@@ -53,6 +53,44 @@ namespace StarCartel.Tests
             rect.GetWorldCorners(corners);
             var local = corners.Select(space.InverseTransformPoint).ToArray();
             return Rect.MinMaxRect(local.Min(c => c.x), local.Min(c => c.y), local.Max(c => c.x), local.Max(c => c.y));
+        }
+
+        [UnityTest]
+        public IEnumerator TheBeforeAfterLine_FitsBetweenTheSummaryAndThumbnails([Values(false, true)] bool portrait)
+        {
+            GameLaunch.Settings.ReduceMotion = true;
+            yield return OpenGame();
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var size = portrait ? new Vector2Int(1080, 2340) : new Vector2Int(1920, 1080);
+            var layoutVersion = layout.Version;
+            var draws = Renderer.DrawCount;
+            layout.Simulate(portrait ? DevicePlatform.Mobile : DevicePlatform.Desktop, portrait ? 360f : 800f,
+                size, new Rect(0f, 0f, size.x, size.y));
+            yield return PlayModeWait.ForRedrawAfterSimulating(layoutVersion, draws);
+            Assert.AreEqual(portrait ? ScreenLayout.Portrait : ScreenLayout.Landscape, layout.Layout);
+
+            var card = Renderer.SummaryCard;
+            var summary = Summary("Vex swapped your Andromeda Planet for their Draco Planet.", 0,
+                beforeAfter: "Your Andromeda 2/3 → 1/3 · Your Draco 0/2 → 1/2");
+            card.Offer(new[] { summary });
+            var group = card.GetComponent<CanvasGroup>();
+            yield return PlayModeWait.Until(() => card.Shown == summary && group.alpha == 1f, "the Action Summary to appear");
+
+            var labels = card.Rect.GetComponentsInChildren<TMP_Text>();
+            var headline = labels.Single(label => label.text == summary.Text);
+            var detail = labels.Single(label => label.text == summary.BeforeAfter);
+            detail.ForceMeshUpdate();
+            Assert.IsFalse(detail.isTextTruncated, "The full change is visible.");
+            var detailBox = BoxIn(card.Rect, detail.rectTransform);
+            Assert.Less(detailBox.yMax, BoxIn(card.Rect, headline.rectTransform).yMin);
+            var thumbnails = card.Rect.Cast<RectTransform>().Where(rect => rect.name.StartsWith("Ghost")).ToArray();
+            Assert.AreEqual(2, thumbnails.Length);
+            foreach (var thumb in thumbnails)
+            {
+                var thumbBox = BoxIn(card.Rect, thumb);
+                Assert.Less(thumbBox.yMax, detailBox.yMin);
+                Assert.GreaterOrEqual(thumbBox.yMin, card.Rect.rect.yMin);
+            }
         }
 
         [UnityTest]
