@@ -876,8 +876,12 @@ namespace StarCartel.Tests
             var layout = Object.FindFirstObjectByType<DeviceLayout>();
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
             var showcase = HotSeatSession.Start(CommPodScreenTests.AdjacentCompleteMiniaturesGame(), openHands: true).Screen;
-            ScreenModel WithCards(int count) => ScreenModels.WithHand(showcase,
-                MixedHand(count));
+            // Every card playable, as on the viewer's own turn: cards outside the selectable set are drawn dimmed.
+            ScreenModel WithCards(int count)
+            {
+                var hand = MixedHand(count);
+                return showcase.With(hand: hand, selectableCards: hand.Select(c => c.InstanceId).ToArray());
+            }
             bool BannerGone() => GameObject.Find("Turn banner") == null;
             yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-579-hand-9-landscape.png",
                 () => renderer.Render(WithCards(9), false), ready: BannerGone);
