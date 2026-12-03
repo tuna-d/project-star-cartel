@@ -60,6 +60,8 @@ namespace StarCartel.Tests
             yield return PlayModeWait.ForRedrawAfterSimulating(layoutVersion, draws);
             // From here on the test draws the screens; the game screen would draw its own over them.
             Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            // The game screen's own redraw for the simulated screen has applied its motion setting again: the cards must not sway while measured.
+            _renderer.HandSways = false;
             Canvas.ForceUpdateCanvases();
             // The disabled game screen's own session would answer a drag too; the screens drawn here are not its.
             foreach (var name in new[] { nameof(ScreenRenderer.HandCardMoved), nameof(ScreenRenderer.CardDropped), nameof(ScreenRenderer.CardClicked) })
@@ -289,7 +291,8 @@ namespace StarCartel.Tests
 
             var hand = Bounds(_renderer.HandOf(screen.Viewer));
             var canvas = CanvasRect.rect;
-            Assert.That(hand.height / canvas.height, Is.InRange(0.34f, 0.42f), "The hand area is about the bottom 40 % of the screen.");
+            Assert.That(hand.height / canvas.height, canvasHeight == 1280 ? Is.InRange(0.28f, 0.32f) : Is.InRange(0.36f, 0.42f),
+                "The hand area is about the bottom 40 % of the screen (a little less on the shortest phone, where the Holo Floor keeps the rest).");
             Assert.LessOrEqual(hand.yMin, canvas.yMin + 8f, "It rests on the bottom of the screen.");
 
             var draw = Bounds(_renderer.DrawPile);

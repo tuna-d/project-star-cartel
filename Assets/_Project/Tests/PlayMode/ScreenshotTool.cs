@@ -853,6 +853,13 @@ namespace StarCartel.Tests
             yield return CaptureTable(DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-578-crowded-vault-portrait.png");
         }
 
+        /// <summary>A hand of <paramref name="count"/> cards spread over the deck: Planets, Add-ons, actions, taxes and money, so every kind of badge and name plate shows.</summary>
+        private static Card[] MixedHand(int count)
+        {
+            var deck = DeckFactory.CreateDeck();
+            return Enumerable.Range(0, count).Select(i => new Card(1000 + i, deck[i * deck.Count / count])).ToArray();
+        }
+
         /// <summary>
         /// Saves the crowded hand in two rows and a small portrait hand's larger arc: a 9-card hand in landscape as
         /// <c>Logs/screenshot-579-hand-9-landscape.png</c>, a 10-card and a 4-card hand in portrait as
@@ -870,7 +877,7 @@ namespace StarCartel.Tests
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
             var showcase = HotSeatSession.Start(CommPodScreenTests.AdjacentCompleteMiniaturesGame(), openHands: true).Screen;
             ScreenModel WithCards(int count) => ScreenModels.WithHand(showcase,
-                DeckFactory.CreateDeck().Take(count).Select((d, i) => new Card(1000 + i, d)).ToArray());
+                MixedHand(count));
             bool BannerGone() => GameObject.Find("Turn banner") == null;
             yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-579-hand-9-landscape.png",
                 () => renderer.Render(WithCards(9), false), ready: BannerGone);

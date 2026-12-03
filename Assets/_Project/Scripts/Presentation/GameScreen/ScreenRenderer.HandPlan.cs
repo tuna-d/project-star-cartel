@@ -28,8 +28,8 @@ namespace StarCartel.Presentation
         /// <summary>The share of a card a portrait arc keeps showing at least: with more cards the cards shrink to keep it.</summary>
         private const float PortraitArcRevealShare = 0.6f;
 
-        /// <summary>The room a portrait hand keeps free over its cards for the HAND readout.</summary>
-        private const float PortraitStripRoom = HandStripGap + HandStripHeight + 6f;
+        /// <summary>The room a portrait hand keeps free over its cards for the HAND readout, and the air over it: the captions of the piles above the hand reach a little into the hand area.</summary>
+        private const float PortraitStripRoom = HandStripGap + HandStripHeight + 18f;
 
         /// <summary>Where each card of a hand lies, how big it is drawn and how it is tilted.</summary>
         private sealed class HandPlan
@@ -116,12 +116,15 @@ namespace StarCartel.Presentation
             var cardHeight = CardHeight * scale;
             var step = cardHeight * rowStep;
             var top = height - foot - cardHeight - step;
+            // The cards of a row do not overlap; only a hand no game rule permits (more cards than fit side by side at the smallest scale) packs closer.
+            var pitch = cardWidth + gap;
+            if (longest > 1) pitch = Mathf.Min(pitch, Mathf.Max(0f, width - 2f * side - cardWidth) / (longest - 1));
             for (var i = 0; i < count; i++)
             {
                 var (row, column) = HandRows.SlotOf(count, i);
                 var inRow = row == HandRows.Back ? HandRows.BackCount(count) : HandRows.FrontCount(count);
-                var left = (width - (inRow * cardWidth + (inRow - 1) * gap)) / 2f;
-                var origin = new Vector2(left + column * (cardWidth + gap), top + (row == HandRows.Back ? 0f : step));
+                var left = (width - ((inRow - 1) * pitch + cardWidth)) / 2f;
+                var origin = new Vector2(left + column * pitch, top + (row == HandRows.Back ? 0f : step));
                 plan.Origins[i] = origin;
                 plan.Centres[i] = origin + new Vector2(cardWidth, cardHeight) / 2f;
             }
@@ -138,29 +141,43 @@ namespace StarCartel.Presentation
                 var reach = Mathf.Max(1f, 1f + PortraitArcRevealShare * (count - 1));
                 scale = Mathf.Clamp((width - 2f * PortraitFanEdge) / reach / CardWidth, 0.2f, PortraitArcMaxScale);
             }
-            var cardWidth = CardWidth * scale;
-            var cardHeight = CardHeight * scale;
+            var tops = new float[count];
+            float cardWidth, cardHeight, step, start, lowest;
+            // A portrait arc also fits the height of its area, readout included: the larger it is drawn, the taller the arc.
+            for (var pass = 0; ; pass++)
+            {
+                cardWidth = CardWidth * scale;
+                cardHeight = CardHeight * scale;
+                // The arc keeps room free at both ends for the rotated corners and hover growth, even for a full deck.
+                step = 0f;
+                if (count > 1)
+                    step = portrait
+                        ? Mathf.Min(cardWidth * FanStepShare, Mathf.Max(0f, width - 2f * PortraitFanEdge - cardWidth) / (count - 1))
+                        : Mathf.Min(CardWidth * FanStepShare, Mathf.Max(0f, width - CardWidth - FanEdgeReserve) / (count - 1));
+                start = (width - (step * (count - 1) + cardWidth)) / 2f;
+                var halfSpan = Mathf.Max(0f, (width - cardWidth) / 2f);
+                lowest = 0f;
+                var highest = float.MaxValue;
+                for (var i = 0; i < count; i++)
+                {
+                    var dx = width > cardWidth ? start + i * step + cardWidth / 2f - width / 2f : 0f;
+                    var (angle, y) = FanArc(dx, halfSpan);
+                    plan.Angles[i] = angle;
+                    tops[i] = y;
+                    // The tilted card's lowest and highest corners, not its unrotated edges, bound the arc.
+                    var radians = Mathf.Abs(angle) * Mathf.Deg2Rad;
+                    var reach = (cardHeight * Mathf.Cos(radians) + cardWidth * Mathf.Sin(radians)) / 2f;
+                    lowest = Mathf.Max(lowest, y + cardHeight / 2f + reach);
+                    highest = Mathf.Min(highest, y + cardHeight / 2f - reach);
+                }
+                var room = height - PortraitStripRoom - PortraitHandFoot;
+                var extent = lowest - highest;
+                if (!portrait || pass >= 4 || extent <= room) break;
+                scale = Mathf.Max(0.2f, scale * room / extent);
+            }
             plan.Scale = scale;
-            // The arc keeps room free at both ends for the rotated corners and hover growth, even for a full deck.
-            var step = 0f;
-            if (count > 1)
-                step = portrait
-                    ? Mathf.Min(cardWidth * FanStepShare, Mathf.Max(0f, width - 2f * PortraitFanEdge - cardWidth) / (count - 1))
-                    : Mathf.Min(CardWidth * FanStepShare, Mathf.Max(0f, width - CardWidth - FanEdgeReserve) / (count - 1));
-            var start = (width - (step * (count - 1) + cardWidth)) / 2f;
             plan.Step = step;
             plan.Start = start;
-            var halfSpan = Mathf.Max(0f, (width - cardWidth) / 2f);
-            var lowest = 0f;
-            var tops = new float[count];
-            for (var i = 0; i < count; i++)
-            {
-                var dx = width > cardWidth ? start + i * step + cardWidth / 2f - width / 2f : 0f;
-                var (angle, y) = FanArc(dx, halfSpan);
-                plan.Angles[i] = angle;
-                tops[i] = y;
-                lowest = Mathf.Max(lowest, y + cardHeight);
-            }
             // A portrait arc rests on the foot of the taller hand area, its readout right over it; a landscape arc has its fixed place.
             var shift = portrait ? height - PortraitHandFoot - lowest : 0f;
             for (var i = 0; i < count; i++)

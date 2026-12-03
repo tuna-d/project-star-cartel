@@ -275,13 +275,25 @@ namespace StarCartel.Tests
             foreach (var size in new[] { new Vector2Int(1920, 1080), new Vector2Int(1080, 2340) })
             {
                 layout.Simulate(DevicePlatform.Web, 720f, size, new Rect(0, 0, size.x, size.y));
+                // The canvas takes the simulated screen's size, so the hand area has the height of that screen (a portrait hand area's height follows the screen's).
+                var canvas = layout.GetComponent<Canvas>();
+                canvas.renderMode = RenderMode.WorldSpace;
+                var scaler = layout.GetComponent<CanvasScaler>();
+                var reference = scaler.referenceResolution;
+                var canvasScale = Mathf.Exp(Mathf.Lerp(Mathf.Log(size.x / reference.x), Mathf.Log(size.y / reference.y), scaler.matchWidthOrHeight));
+                var canvasRect = (RectTransform)canvas.transform;
+                canvasRect.sizeDelta = (Vector2)size / canvasScale;
+                canvasRect.localScale = Vector3.one;
+                canvasRect.position = Vector3.zero;
                 layout.Refresh();
                 Canvas.ForceUpdateCanvases();
                 var session = HotSeatSession.Start(Game.Create(2, DeckFactory.CreateDeck(), new Pcg32(7)), openHands: true);
-                renderer.Render(session.Screen, false);
+                // A hand of 6 or more cards lies in two rows in portrait (TwoRowHandScreenTests); the arc is what a small hand draws.
+                renderer.Render(ScreenModels.WithHand(session.Screen, session.Screen.Hand.Take(5).ToArray()), false);
                 yield return null;
                 var hand = renderer.HandOf(session.Screen.Viewer);
                 var cards = hand.GetComponentsInChildren<CardView>().Select(c => (RectTransform)c.transform).ToArray();
+                Assert.AreEqual(5, cards.Length);
                 Assert.Greater(Mathf.DeltaAngle(cards.Last().localEulerAngles.z, cards.First().localEulerAngles.z), 5f);
                 Assert.Greater(cards[cards.Length / 2].anchoredPosition.y, cards[0].anchoredPosition.y, "The centre rises along the horizon.");
                 Assert.Less(cards[1].anchoredPosition.x - cards[0].anchoredPosition.x, cards[0].rect.width, "Neighbours overlap.");
