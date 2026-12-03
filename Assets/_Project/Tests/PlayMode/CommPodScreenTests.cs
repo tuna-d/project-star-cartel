@@ -1086,7 +1086,8 @@ namespace StarCartel.Tests
             var cards = _renderer.GroupAreaOf(P1, StarSystemId.Lyra).GetComponentsInChildren<CardView>().Select(c => (RectTransform)c.transform).ToArray();
             Assert.GreaterOrEqual(cards.Length, 2);
             var scale = cards[0].localScale.x;
-            Assert.That(scale, Is.InRange(0.26f, 0.28f), "The lower floor keeps miniatures near their preferred scale.");
+            // The floor starts under the Last Move Tag (#581), which takes a part of its height from the tallest column's scale.
+            Assert.That(scale, Is.InRange(0.24f, 0.28f), "The lower floor keeps miniatures near their preferred scale.");
             Assert.AreEqual(34f * scale, Mathf.Abs(cards[1].anchoredPosition.y - cards[0].anchoredPosition.y), 0.05f, "A covered card shows 34 px of itself.");
             Assert.IsFalse(cards[0].GetComponent<CardView>().PlateOnTop, "Its Cash Value badge, not its plate, is what shows.");
         }
