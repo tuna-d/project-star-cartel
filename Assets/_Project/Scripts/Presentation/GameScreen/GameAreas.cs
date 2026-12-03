@@ -351,8 +351,9 @@ namespace StarCartel.Presentation
             hand.pivot = new Vector2(0.5f, 0f);
             hand.anchorMin = new Vector2(0f, sunk ? -PortraitHandTopShare : 0f);
             hand.anchorMax = new Vector2(1f, sunk ? 0f : raised ? PortraitRaisedHandShare : PortraitHandTopShare);
-            hand.offsetMin = new Vector2(16f, sunk ? HandHome - SunkHandClearance : bottom);
-            hand.offsetMax = new Vector2(-16f, sunk ? PortraitHandTopOffset - SunkHandClearance : raised ? 0f : PortraitHandTopOffset);
+            // Sunk, the area keeps its height at home (its top share less the offset and the foot gap) but hangs right under the foot.
+            hand.offsetMin = new Vector2(16f, sunk ? HandHome - PortraitHandTopOffset - SunkHandClearance : bottom);
+            hand.offsetMax = new Vector2(-16f, sunk ? -SunkHandClearance : raised ? 0f : PortraitHandTopOffset);
         }
 
         /// <summary>
