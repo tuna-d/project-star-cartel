@@ -158,6 +158,12 @@ namespace StarCartel.Interaction
 
         /// <summary>Each player's Move Log: the line of every event since the session started, as that player may see it.</summary>
         private readonly List<string>[] _moveLogs;
+
+        /// <summary>Every event since the session started as each player may see it, from which their Comm Pods' Last Move Tags are phrased.</summary>
+        private readonly List<GameEvent>[] _seenEvents;
+
+        /// <summary>The Last Move Tags of each player's played events, and how many events they were phrased from, so Refresh phrases again only when more have played.</summary>
+        private readonly (int Played, IReadOnlyDictionary<PlayerId, string> Tags)[] _lastMoveTags;
         private readonly PlayedPileOwners _playedPileOwners = new PlayedPileOwners();
 
         /// <summary>The cards chosen in the discard prompt or the Payment Ledger, or the Double Taxes added to a Tax Levy, in the order chosen.</summary>
@@ -347,6 +353,8 @@ namespace StarCartel.Interaction
             _handOrders = Enumerable.Range(0, game.PlayerCount).Select(_ => new List<int>()).ToArray();
             _autoSorts = new bool[game.PlayerCount];
             _moveLogs = Enumerable.Range(0, game.PlayerCount).Select(_ => new List<string>()).ToArray();
+            _seenEvents = Enumerable.Range(0, game.PlayerCount).Select(_ => new List<GameEvent>()).ToArray();
+            _lastMoveTags = new (int, IReadOnlyDictionary<PlayerId, string>)[game.PlayerCount];
             _eventsToPlay = NoEvents;
             // A game started at a payment (a scenario) did not show the demand being played, but who owes what is known.
             _payments.Resume(game.PendingDecision, ActionsToResolve);
@@ -982,7 +990,11 @@ namespace StarCartel.Interaction
             _payments.Record(events, _game.PendingDecision, ActionsToResolve);
             _playedPileOwners.Record(events);
             for (var i = 0; i < _moveLogs.Length; i++)
-                _moveLogs[i].AddRange(SeenBy(new PlayerId(i), events).Select(e => Notifications.Describe(e, _names)).Where(line => line != null));
+            {
+                var seen = SeenBy(new PlayerId(i), events);
+                _moveLogs[i].AddRange(seen.Select(e => Notifications.Describe(e, _names)).Where(line => line != null));
+                _seenEvents[i].AddRange(seen);
+            }
 
             if (events.OfType<TurnEnded>().Any(e => !IsAI(e.Player)))
                 foreach (var unseen in _unseenEvents) unseen.Clear();
@@ -1009,6 +1021,22 @@ namespace StarCartel.Interaction
             if (hidden) return NoLines;
             var log = _moveLogs[viewer.Index];
             return log.Take(log.Count - LinesToPlay).ToArray();
+        }
+
+        /// <summary>
+        /// The Last Move Tag of each player as <paramref name="viewer"/> sees it, from the events that have played on their
+        /// screen: the events still to play, the last ones of what they may see, join once they have played (as the Move Log does).
+        /// </summary>
+        private IReadOnlyDictionary<PlayerId, string> LastMoveTagsFor(PlayerId viewer)
+        {
+            var seen = _seenEvents[viewer.Index];
+            var played = Math.Max(0, seen.Count - _eventsToPlay.Count);
+            var cached = _lastMoveTags[viewer.Index];
+            if (cached.Tags != null && cached.Played == played) return cached.Tags;
+
+            var tags = new MovePhrasing(Spectating ? (PlayerId?)null : viewer, _names).LastMoveTags(seen.Take(played));
+            _lastMoveTags[viewer.Index] = (played, tags);
+            return tags;
         }
 
         /// <summary>How many of the last lines of every Move Log belong to the events still to play.</summary>
@@ -1599,7 +1627,7 @@ namespace StarCartel.Interaction
             var vault = hidden ? NoVaultCards : view.Vaults[viewer].OrderByDescending(c => c.Definition.CashValue).ToArray();
 
             Screen = new ScreenModel(viewer, view, _names, _difficulties,
-                hidden ? NoOpponents : OpponentTables(view),
+                hidden ? NoOpponents : OpponentTables(view, LastMoveTagsFor(viewer)),
                 received.Count == 0 ? vault : vault.Where(c => !received.Contains(c.InstanceId)).ToArray(),
                 hidden ? NoHandCards : UpdateHandOrder(view),
                 _autoSorts[viewer.Index],
@@ -1755,7 +1783,7 @@ namespace StarCartel.Interaction
         /// <summary>
         /// Every opponent's Table in <paramref name="view"/>, in turn order from the player after its viewer.
         /// </summary>
-        private static IReadOnlyList<OpponentTable> OpponentTables(PlayerView view)
+        private static IReadOnlyList<OpponentTable> OpponentTables(PlayerView view, IReadOnlyDictionary<PlayerId, string> lastMoveTags)
         {
             var count = view.Tables.Count;
             return Enumerable.Range(1, count - 1)
@@ -1767,7 +1795,8 @@ namespace StarCartel.Interaction
                     view.Vaults[player].OrderByDescending(c => c.Definition.CashValue).ToArray(),
                     view.CountedCompleteSystems(player).Count,
                     player == view.ActivePlayer ? view.PlaysLeft : (int?)null,
-                    player == view.NextPlayer))
+                    player == view.NextPlayer,
+                    lastMoveTags.TryGetValue(player, out var lastMoveTag) ? lastMoveTag : null))
                 .ToArray();
         }
 

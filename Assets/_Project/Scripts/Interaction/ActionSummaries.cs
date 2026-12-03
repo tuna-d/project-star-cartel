@@ -103,7 +103,7 @@ namespace StarCartel.Interaction
         }
 
         /// <summary>A card handed over in payment: a Planet by its Star System ("Lyra", "Cygnus / Lyra"), an add-on by its name.</summary>
-        private static string Given(Card card) =>
+        internal static string Given(Card card) =>
             card.Definition.IsPlanet
                 ? string.Join(" / ", card.Definition.Systems.Select(Notifications.System))
                 : Notifications.CardName(card);
