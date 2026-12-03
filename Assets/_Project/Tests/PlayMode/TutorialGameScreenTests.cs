@@ -400,10 +400,15 @@ namespace StarCartel.Tests
         {
             GameLaunch.Setup = GameSetup.ForTutorialGame("Ada");
             yield return PlayModeWait.OpenGameScene();
+            yield return PlayModeWait.ForPlaybackToEnd();
             Object.FindFirstObjectByType<GameScreen>().enabled = false;
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
             var pause = Object.FindFirstObjectByType<PauseScreen>();
-            renderer.Render(TutorialWalkthrough.PlayToTheEnd().Screen, false);
+            // Closing How to Play draws the game's own session again, so that session has to be at the end of the script.
+            var finished = TutorialWalkthrough.PlayToTheEnd();
+            typeof(GameScreen).GetField("_session", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                .SetValue(Object.FindFirstObjectByType<GameScreen>(), finished);
+            renderer.Render(finished.Screen, false);
             Canvas.ForceUpdateCanvases();
 
             ButtonLabelled("Every card: How to Play → Reference").onClick.Invoke();
