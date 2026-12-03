@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using StarCartel.AI;
@@ -54,6 +55,21 @@ namespace StarCartel.Interaction
             Tax = tax;
             Payers = payers;
             DoubleTaxes = doubleTaxes;
+        }
+    }
+
+    /// <summary>What choosing a player would charge and how much their Table can cover.</summary>
+    public sealed class PlayerPaymentOffer
+    {
+        public PlayerId Player { get; }
+        public int Owed { get; }
+        public int Payable { get; }
+
+        public PlayerPaymentOffer(PlayerId player, int owed, int payable)
+        {
+            Player = player;
+            Owed = owed;
+            Payable = payable;
         }
     }
 
@@ -236,6 +252,9 @@ namespace StarCartel.Interaction
         /// <summary>Whether it is the viewer's turn to pay: the Payment Ledger is open and their row of the ledger is the one paying.</summary>
         public bool ViewerPays => Panel == DecisionPanel.Payment && Ledger?.RowOf(Viewer)?.State == PayerState.Paying;
 
+        /// <summary>Whether the viewer has cards they can choose for Auto-Pick in their Payment Ledger row.</summary>
+        public bool CanAutoPickPayment => ViewerPays && SelectableCards.Count > 0;
+
         /// <summary>
         /// While the viewer pays and has chosen cards, the line saying where they go and what is overpaid (see
         /// <see cref="Notifications.PaymentOutcome"/>); null otherwise.
@@ -262,6 +281,9 @@ namespace StarCartel.Interaction
         /// what choosing it charges each payer; empty for any other choice.
         /// </summary>
         public IReadOnlyList<SystemTaxOffer> SystemTaxOffers { get; }
+
+        /// <summary>Payment hints while choosing the target of a Bounty or Universal Tax Levy.</summary>
+        public IReadOnlyList<PlayerPaymentOffer> PlayerPaymentOffers { get; }
 
         /// <summary>
         /// Whether unassigned, outside every Star System, can be chosen for the Rogue Planet being moved, besides
@@ -605,10 +627,12 @@ namespace StarCartel.Interaction
             bool tutorialComplete = false,
             IReadOnlyList<SystemTaxOffer> systemTaxOffers = null,
             string confirmationHint = null,
-            string raiseShieldsDisabledReason = null)
+            string raiseShieldsDisabledReason = null,
+            IReadOnlyList<PlayerPaymentOffer> playerPaymentOffers = null)
         {
             ConfirmationHint = confirmationHint;
             SystemTaxOffers = systemTaxOffers ?? new SystemTaxOffer[0];
+            PlayerPaymentOffers = playerPaymentOffers ?? Array.Empty<PlayerPaymentOffer>();
             ConfirmationOutcome = confirmationOutcome;
             ConfirmLabel = confirmLabel;
             ConfirmationGroups = confirmationGroups ?? new ConfirmationGroup[0];

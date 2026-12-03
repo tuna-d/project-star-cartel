@@ -39,6 +39,19 @@ namespace StarCartel.Tests
             PlayOut(session);
         }
 
+        /// <summary>Plays the Spy Satellite against Vex's Planet <paramref name="definitionId"/>, then lets the events play and Vex answer.</summary>
+        private static void Steal(HotSeatSession session, string definitionId)
+        {
+            var planet = session.Screen.View.Tables[Vex].SelectMany(g => g.Cards).First(c => c.Definition.Id == definitionId).InstanceId;
+            session.SelectCard(Hand(session, "action.spy-satellite"));
+            Assert.AreEqual(1, session.Screen.PlayOptions.Count(o => !o.IsLocked), "The step opens exactly one play of its card.");
+            session.ChoosePlay(0);
+            session.ClickCard(planet);
+            if (session.Screen.CanConfirm && session.Screen.Confirmation != null) session.Confirm();
+            session.PlaybackFinished();
+            PlayOut(session);
+        }
+
         private static void EndTurn(HotSeatSession session)
         {
             session.EndTurn();
@@ -81,6 +94,8 @@ namespace StarCartel.Tests
                 session.PlaybackFinished();
                 PlayOut(session);
             });
+            Do(() => Play(session, "dual.andromeda-orion"));
+            Do(() => Steal(session, "planet.cassiopeia"));
             Do(() => Play(session, "planet.draco"));
             return (session, coached);
         }
@@ -119,7 +134,7 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void TheLastStep_IsNotCoachedUntilRaiseShieldsHasResolved()
+        public void TheDualPlanetStep_IsNotCoachedUntilRaiseShieldsHasResolved()
         {
             var (session, _) = PlayThrough(stopBeforeStep: 9);
 
@@ -135,6 +150,59 @@ namespace StarCartel.Tests
             }
 
             Assert.AreEqual(10, session.Screen.Coach.Number);
+        }
+
+        [Test]
+        public void TheCoachCountsTwelveSteps_AndTheScriptHasTwelve()
+        {
+            var (session, coached) = PlayThrough(stopBeforeStep: 3);
+
+            Assert.AreEqual(12, TutorialGame.Script().Steps.Count);
+            Assert.AreEqual(12, session.Screen.Coach.Count);
+            Assert.AreEqual("1/12", coached[0].Substring(0, 4));
+        }
+
+        [Test]
+        public void TheDualPlanetStep_AllowsOnlyPlacingItInAndromeda_AndNoOtherCardOrEndTurn()
+        {
+            var (session, _) = PlayThrough(stopBeforeStep: 10);
+            var dual = Hand(session, "dual.andromeda-orion");
+
+            Assert.AreEqual(10, session.Screen.Coach.Number);
+            CollectionAssert.AreEquivalent(new[] { dual }, session.Screen.SelectableCards);
+            session.SelectCard(dual);
+            CollectionAssert.AreEqual(new[] { "Place in Andromeda" }, session.Screen.PlayOptions.Select(o => o.Label), "Not Orion, not the Vault.");
+            session.Cancel();
+            session.SelectCard(Hand(session, "action.spy-satellite"));
+            Assert.IsNull(session.Screen.SelectedCard, "The Spy Satellite waits for step 11.");
+            session.EndTurn();
+            Assert.AreEqual(You, session.Screen.View.ActivePlayer, "End Turn is not open at this step.");
+        }
+
+        [Test]
+        public void ThePlacedDualPlanet_SitsInAndromeda_AndStepElevenOpensTheSpySatellite()
+        {
+            var (session, _) = PlayThrough(stopBeforeStep: 11);
+
+            Assert.AreEqual(StarSystemId.Andromeda,
+                session.Screen.View.Tables[You].Single(g => g.Cards.Any(c => c.Definition.Id == "dual.andromeda-orion")).System);
+            Assert.AreEqual(11, session.Screen.Coach.Number);
+            CollectionAssert.AreEquivalent(new[] { Hand(session, "action.spy-satellite") }, session.Screen.SelectableCards);
+            Assert.IsTrue(session.Screen.View.Tables[Vex].SelectMany(g => g.Cards).Any(c => c.Definition.Id == "planet.cassiopeia"),
+                "Vex has an incomplete Planet Group to steal from.");
+        }
+
+        [Test]
+        public void TheSpyStep_StealsVexsCassiopeia_VexLetsItThrough_AndTheFinaleFollows()
+        {
+            var (session, _) = PlayThrough(stopBeforeStep: 12);
+
+            Assert.IsTrue(session.Screen.View.Tables[You].SelectMany(g => g.Cards).Any(c => c.Definition.Id == "planet.cassiopeia"));
+            Assert.IsFalse(session.Screen.View.Tables[Vex].SelectMany(g => g.Cards).Any(c => c.Definition.Id == "planet.cassiopeia"));
+            Assert.AreEqual(12, session.Screen.Coach.Number);
+            Assert.AreEqual(You, session.Screen.View.ActivePlayer);
+            Assert.AreEqual(1, session.Screen.View.PlaysLeft, "The finale is the third play of the turn.");
+            CollectionAssert.AreEquivalent(new[] { Hand(session, "planet.draco") }, session.Screen.SelectableCards);
         }
 
         [Test]

@@ -214,6 +214,9 @@ namespace StarCartel.Presentation
         /// <summary>Undo was clicked in the Payment Ledger: every card chosen so far goes back.</summary>
         public event Action Undone;
 
+        /// <summary>Auto-Pick was clicked in the viewer's Payment Ledger row.</summary>
+        public event Action PaymentAutoPicked;
+
         /// <summary>The player continued from the Shields Window, raising no shields.</summary>
         public event Action ActionAccepted;
 
@@ -1832,7 +1835,9 @@ namespace StarCartel.Presentation
             }
             else if (screen.SelectableSystems.Count > 0 || screen.CanSelectUnassigned)
             {
-                var systems = StarSystems.All.Where(s => screen.SelectableSystems.Contains(s.Id)).Select(s => SystemButton(s.Id, screen.SystemTaxOffers.FirstOrDefault(o => o.System == s.Id)));
+                var systems = screen.SystemTaxOffers.Count > 0
+                    ? screen.SystemTaxOffers.Select(offer => SystemButton(offer.System, offer))
+                    : StarSystems.All.Where(s => screen.SelectableSystems.Contains(s.Id)).Select(s => SystemButton(s.Id));
                 if (screen.CanSelectUnassigned) systems = systems.Append(UnassignedButton());
                 ShowBar(screen.CanSelectUnassigned ? "Choose a Star System or unassigned" : "Choose a Star System",
                     systems.Append(CancelButton()).ToArray());
@@ -2449,32 +2454,35 @@ namespace StarCartel.Presentation
             // Double Taxes chosen so far are already in the amount; the multiplier beside it says why it is larger.
             var multiplier = offer.DoubleTaxes > 0
                 ? $" <color=#{ColorUtility.ToHtmlStringRGB(Tokens.Colors.Accent)}>×{offer.Multiplier}</color>" : "";
-            var tax = Ui.Text("Tax", button.transform, boldFont, Tokens.Type.Small, CardPalette.Crystal, TextAlignmentOptions.Center,
-                $"{Crystals.Format(offer.Tax)}{multiplier} <color=#{dim}>{who}</color>");
-            tax.textWrappingMode = TextWrappingModes.NoWrap;
-            tax.raycastTarget = false;
+            AddChoiceDetail(button, "Tax", $"{Crystals.Format(offer.Tax)}{multiplier} <color=#{dim}>{who}</color>", CardPalette.Crystal);
+        }
 
+        private void AddChoiceDetail(HoloButton button, string detailName, string text, Color colour)
+        {
+            var name = button.GetComponentInChildren<TMP_Text>();
+            var detail = Ui.Text(detailName, button.transform, boldFont, Tokens.Type.Small, colour, TextAlignmentOptions.Center, text);
+            detail.textWrappingMode = TextWrappingModes.NoWrap;
+            detail.raycastTarget = false;
             // The two lines take the height their type needs, with the button's usual margin around them and at least a
             // little more than a one-line button, so a larger type scale or Text Size grows the button instead of clipping.
-            var name = button.GetComponentInChildren<TMP_Text>();
             var nameHeight = name.GetPreferredValues(name.text).y;
-            var taxHeight = tax.GetPreferredValues(tax.text).y;
-            var height = Mathf.Max(ButtonHeight + Tokens.Space.S, nameHeight + taxHeight + 2f * Tokens.Space.S);
-            var margin = (height - nameHeight - taxHeight) / 2f;
+            var detailSize = detail.GetPreferredValues(detail.text);
+            var height = Mathf.Max(ButtonHeight + Tokens.Space.S, nameHeight + detailSize.y + 2f * Tokens.Space.S);
+            var margin = (height - nameHeight - detailSize.y) / 2f;
 
-            tax.rectTransform.anchorMin = Vector2.zero;
-            tax.rectTransform.anchorMax = new Vector2(1f, 0f);
-            tax.rectTransform.offsetMin = new Vector2(Tokens.Space.S, margin);
-            tax.rectTransform.offsetMax = new Vector2(-Tokens.Space.S, margin + taxHeight);
+            detail.rectTransform.anchorMin = Vector2.zero;
+            detail.rectTransform.anchorMax = new Vector2(1f, 0f);
+            detail.rectTransform.offsetMin = new Vector2(Tokens.Space.S, margin);
+            detail.rectTransform.offsetMax = new Vector2(-Tokens.Space.S, margin + detailSize.y);
 
             name.rectTransform.anchorMin = Vector2.zero;
             name.rectTransform.anchorMax = Vector2.one;
-            name.rectTransform.offsetMin = new Vector2(name.rectTransform.offsetMin.x, margin + taxHeight);
+            name.rectTransform.offsetMin = new Vector2(name.rectTransform.offsetMin.x, margin + detailSize.y);
             name.rectTransform.offsetMax = new Vector2(name.rectTransform.offsetMax.x, -margin);
             name.verticalAlignment = VerticalAlignmentOptions.Middle;
 
             var rect = (RectTransform)button.transform;
-            var width = Mathf.Max(rect.sizeDelta.x, tax.GetPreferredValues(tax.text).x + 2f * ButtonPadding);
+            var width = Mathf.Max(rect.sizeDelta.x, detailSize.x + 2f * ButtonPadding);
             rect.sizeDelta = new Vector2(width, height);
         }
 
@@ -2487,12 +2495,23 @@ namespace StarCartel.Presentation
             return button;
         }
 
-        /// <summary>A player to choose, by name.</summary>
+        /// <summary>A player to choose, with a payment hint when the play charges them.</summary>
         private Button PlayerButton(ScreenModel screen, PlayerId player)
         {
             var name = screen.NameOf(player);
             var button = Plain(name.ToUpperInvariant(), () => PlayerChosen?.Invoke(player), PlayerButtonWidth);
             button.name = name;
+            var offer = screen.PlayerPaymentOffers.FirstOrDefault(o => o.Player == player);
+            if (offer != null)
+            {
+                var (text, colour) = offer.Payable switch
+                {
+                    0 => ("nothing to pay", Tokens.Colors.TextMuted),
+                    var payable when payable == offer.Owed => ($"pays {Crystals.Format(payable)}", CardPalette.Crystal),
+                    var payable => ($"can pay only {Crystals.Format(payable)}", Tokens.Colors.Warning),
+                };
+                AddChoiceDetail(button, "Payment offer", text, colour);
+            }
             return button;
         }
         private TMP_Text AreaLabel(RectTransform area, string text, float height = 26f)

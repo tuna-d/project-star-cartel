@@ -185,6 +185,9 @@ namespace StarCartel.Tests
             Assert.AreEqual(P0, session.Screen.Viewer);
             Assert.IsNull(session.Screen.Ledger, "Nobody is left to pay.");
             Assert.IsNull(session.Screen.View.PendingDecision);
+            Assert.IsFalse(session.Screen.CanAutoPickPayment);
+            session.AutoPickPayment();
+            Assert.IsEmpty(session.Screen.ChosenCards);
         }
 
         // --- states, totals and notes ---
@@ -268,6 +271,26 @@ namespace StarCartel.Tests
 
             session.ClickCard(money.InstanceId);
             Assert.IsEmpty(session.Screen.Ledger.Rows.Single().Chosen, "Tapping again unchooses.");
+        }
+
+        [Test]
+        public void AutoPick_ReplacesTheSelection_AndLeavesItEditableUntilPay()
+        {
+            var session = Session(Nothing, new[] { Bounty }, new[] { new[] { Money3, Money5 } });
+            Charge(session, Bounty, P1);
+            var three = session.Screen.Vault.Single(c => c.Definition == Money3);
+            var five = session.Screen.Vault.Single(c => c.Definition == Money5);
+            session.ClickCard(three.InstanceId);
+            Assert.IsTrue(session.Screen.CanAutoPickPayment);
+
+            session.AutoPickPayment();
+
+            Assert.IsTrue(session.Screen.CanConfirm);
+            Assert.IsEmpty(session.Screen.EventsToPlay, "Auto-Pick only chooses cards.");
+            CollectionAssert.AreEqual(new[] { five }, session.Screen.Ledger.Rows.Single().Chosen);
+            session.ClickCard(five.InstanceId);
+            Assert.IsEmpty(session.Screen.Ledger.Rows.Single().Chosen);
+            Assert.IsFalse(session.Screen.CanConfirm);
         }
 
         [Test]

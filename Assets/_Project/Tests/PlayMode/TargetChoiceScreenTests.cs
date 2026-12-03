@@ -120,6 +120,49 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator BountyShowsFullAndEmptyPaymentsAndLetsTheEmptyPlayerBeChosen()
+        {
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ActionsToPlay), openHands: true);
+            yield return Open(GameLaunch.GameScene);
+            var option = $"Charge a player {Crystals.Format(5)}";
+            yield return OpenMenuOf("action.bounty", option);
+            yield return Click(option);
+            var session = SceneSession();
+            var full = session.Screen.NameOf(Planets);
+            var empty = session.Screen.NameOf(Draco);
+
+            Assert.AreEqual($"pays {Crystals.Format(5)}", PaymentLine(full).text);
+            var nothing = PaymentLine(empty);
+            Assert.AreEqual("nothing to pay", nothing.text);
+            Assert.AreEqual(Tokens.Colors.TextMuted, nothing.color);
+            yield return Click(empty.ToUpperInvariant());
+            Assert.AreEqual("CHARGE ANYWAY", session.Screen.ConfirmLabel);
+        }
+
+        [UnityTest]
+        public IEnumerator DoubledUniversalTaxShowsHowMuchTheShortPlayerCanPay()
+        {
+            var scenario = Scenarios.Find(Scenarios.TaxesToLevy);
+            GameLaunch.Setup = new GameSetup(scenario, openHands: true);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var session = HotSeatSession.Start(scenario.CreateGame(), openHands: true);
+            session.DropCard(session.Screen.Hand.Single(c => c.Definition.Id == "tax.universal").InstanceId, DropZone.PlayedPile);
+            session.SelectSystem(StarSystemId.Andromeda);
+            session.ClickCard(session.Screen.Hand.First(c => c.Definition.Id == "action.double-tax").InstanceId);
+            Renderer.Render(session.Screen, false);
+            yield return PlayModeWait.Until(() => Renderer.OverlayArea.GetComponentsInChildren<HoloButton>()
+                .Any(b => b.isActiveAndEnabled && b.name == session.Screen.NameOf(Draco)), "the player choices");
+
+            Assert.AreEqual($"pays {Crystals.Format(8)}", PaymentLine(session.Screen.NameOf(Planets)).text);
+            Assert.AreEqual($"can pay only {Crystals.Format(6)}", PaymentLine(session.Screen.NameOf(Draco)).text);
+        }
+
+        private static TMP_Text PaymentLine(string playerName) => Renderer.OverlayArea.GetComponentsInChildren<HoloButton>()
+            .Single(b => b.isActiveAndEnabled && b.name == playerName).GetComponentsInChildren<TMP_Text>()
+            .Single(t => t.name == "Payment offer");
+
+        [UnityTest]
         public IEnumerator AStarSystemChoiceThatIsNotATaxLevy_DrawsNoAmountOnItsButtons()
         {
             GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.PlanetsToPlace), openHands: true);
@@ -156,6 +199,7 @@ namespace StarCartel.Tests
             yield return PlayModeWait.Until(() => Renderer.OverlayArea.GetComponentsInChildren<HoloButton>().Any(x => x.isActiveAndEnabled), "the choice buttons");
 
             var buttons = Renderer.OverlayArea.GetComponentsInChildren<HoloButton>().Where(b => b.isActiveAndEnabled).ToArray();
+            CollectionAssert.AreEqual(new[] { "ANDROMEDA", "DRACO", "CANCEL" }, buttons.Select(b => b.LabelText()));
             foreach (var offer in session.Screen.SystemTaxOffers)
             {
                 var button = buttons.Single(b => b.LabelText() == StarSystems.Get(offer.System).Name.ToUpperInvariant());

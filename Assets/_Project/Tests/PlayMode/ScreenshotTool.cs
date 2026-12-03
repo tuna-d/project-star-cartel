@@ -885,13 +885,18 @@ namespace StarCartel.Tests
             // Step 2 with the play menu of its Money card open: the coach stands clear of the menu.
             var menu = TutorialWalkthrough.PlayToTheEnd(1);
             menu.SelectCard(menu.Screen.View.Hand.First(c => c.Definition.Id == "money.2").InstanceId);
+            // Steps 10 and 11 with the play menu of their card open: the Dual Planet's Star System choice, the Spy Satellite's play.
+            var dual = TutorialWalkthrough.PlayToTheEnd(9);
+            dual.SelectCard(dual.Screen.View.Hand.First(c => c.Definition.Id == "dual.andromeda-orion").InstanceId);
+            var spy = TutorialWalkthrough.PlayToTheEnd(10);
+            spy.SelectCard(spy.Screen.View.Hand.First(c => c.Definition.Id == "action.spy-satellite").InstanceId);
             void Show(HotSeatSession session)
             {
                 renderer.ReduceMotion = true;
                 renderer.OneCommPodAtATime = layout.Layout == ScreenLayout.Portrait;
                 renderer.Render(session.Screen, false);
             }
-            foreach (var (name, session) in new[] { ("first-step", first), ("menu", menu), ("paying", paying), ("complete", done) })
+            foreach (var (name, session) in new[] { ("first-step", first), ("menu", menu), ("paying", paying), ("step10", dual), ("step11", spy), ("complete", done) })
             {
                 yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, $"screenshot-tutorial-{name}-landscape.png", () => Show(session));
                 yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, $"screenshot-tutorial-{name}-portrait.png", () => Show(session));
@@ -1084,6 +1089,26 @@ namespace StarCartel.Tests
             }
             yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-player-choice-landscape.png", Redraw);
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-player-choice-portrait.png", Redraw);
+        }
+
+        [UnityTest]
+        public IEnumerator SavesTheBountyPlayerChoice_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            var scenario = Scenarios.Find(Scenarios.ActionsToPlay);
+            GameLaunch.Setup = new GameSetup(scenario, openHands: true);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var session = HotSeatSession.Start(scenario, openHands: true);
+            session.SelectCard(session.Screen.Hand.Single(c => c.Definition.Id == "action.bounty").InstanceId);
+            session.ChoosePlay(0);
+
+            void Redraw() => renderer.Render(session.Screen, false);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-bounty-choice-landscape.png", Redraw);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-bounty-choice-portrait.png", Redraw);
         }
 
         /// <summary>A Spy Satellite choosing its target: the lit and dimmed Comm Pods, then the lit pod zoomed, for comparison with mockup tab 15 C.</summary>
@@ -1391,6 +1416,37 @@ namespace StarCartel.Tests
 
             yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-payment-table-landscape.png", Redraw, ready: Ready);
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-payment-table-portrait.png", Redraw, ready: Ready);
+        }
+
+        /// <summary>
+        /// Saves the viewer's Payment Ledger after Auto-Pick, with the recommended card chosen and Raise Shields
+        /// still available, as <c>Logs/screenshot-577-auto-pick-{landscape,portrait}.png</c>.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesAutoPickInThePaymentLedger_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            var scenario = Scenarios.Find(Scenarios.ShieldChainReady);
+            GameLaunch.Setup = new GameSetup(scenario, openHands: true);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+
+            var game = scenario.CreateGame();
+            var bounty = game.ViewFor(new PlayerId(0)).Hand.Single(c => c.Definition.ActionType == ActionType.Bounty);
+            Assert.IsTrue(game.Execute(new PlayAction(new PlayerId(0), bounty.InstanceId, new PlayerId(1))).Accepted);
+            var session = HotSeatSession.Start(game, new[] { "Vex", "Nyra", "Korr" }, openHands: true);
+            Assert.IsTrue(session.Screen.CanAutoPickPayment);
+            session.AutoPickPayment();
+            Assert.IsTrue(session.Screen.CanConfirm);
+            Assert.IsTrue(session.Screen.CanRaiseShields);
+
+            void Redraw() => renderer.Render(session.Screen, false);
+            bool Ready() => renderer.Ledger?.ViewerRow != null && !renderer.PaymentMotionPlaying;
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-577-auto-pick-landscape.png", Redraw, ready: Ready);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-577-auto-pick-portrait.png", Redraw, ready: Ready);
         }
 
         /// <summary>
