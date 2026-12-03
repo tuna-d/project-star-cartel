@@ -253,6 +253,6 @@ namespace StarCartel.Presentation
         /// Glues each arrow to the figures on both sides, so a wrapped before/after line never leaves "2/2 →" at the end of
         /// one line and "0/2" on the next. Only the spaces around the arrow change: those inside the gem's TMP tag stay.
         /// </summary>
-        private static string KeepChangesWhole(string line) => line.Replace(" → ", " → ");
+        private static string KeepChangesWhole(string line) => line.Replace(" → ", "00A0→00A0");
     }
 }
