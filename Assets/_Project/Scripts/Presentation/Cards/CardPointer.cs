@@ -17,7 +17,7 @@ namespace StarCartel.Presentation
     public sealed class CardPointer : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerExitHandler, IPointerClickHandler
     {
         /// <summary>How long, in unscaled seconds, the card is held down before it is shown enlarged.</summary>
-        private const float LongPress = 0.5f;
+        private const float LongPress = 0.4f;
 
         private CardDefinition _definition;
         private CardPlacement _placement;
@@ -59,7 +59,14 @@ namespace StarCartel.Presentation
                 ? Time.unscaledTime : (float?)null;
         }
 
-        public void OnPointerUp(PointerEventData eventData) => CancelPress();
+        /// <summary>A long-press preview returns on release; that gesture can never become a play or drag.</summary>
+        public bool ConsumesPress => _longPressed;
+
+        public void OnPointerUp(PointerEventData eventData)
+        {
+            if (_longPressed && _zoom != null) _zoom.Close();
+            CancelPress();
+        }
 
         /// <summary>The press became a drag: it neither shows the card enlarged nor clicks it.</summary>
         public void CancelPress()
@@ -90,9 +97,10 @@ namespace StarCartel.Presentation
                 >= EventSystem.current.pixelDragThreshold * EventSystem.current.pixelDragThreshold))
                 CancelPress();
             if (_pressedAt == null || Time.unscaledTime < _pressedAt.Value + LongPress) return;
+            if (_press != null) _press.eligibleForClick = false;
             CancelPress();
             _longPressed = true;
-            if (_zoom != null) _zoom.Open(_definition, _placement);
+            if (_zoom != null) _zoom.Open(_definition, _placement, (RectTransform)transform);
         }
 
         public void OnPointerClick(PointerEventData eventData)
@@ -106,7 +114,7 @@ namespace StarCartel.Presentation
             }
             var left = eventData.button == PointerEventData.InputButton.Left;
             if (left && _clicked != null) _clicked();
-            else if (eventData.button == PointerEventData.InputButton.Right && _zoom != null) _zoom.Open(_definition, _placement);
+            else if (eventData.button == PointerEventData.InputButton.Right && _zoom != null) _zoom.Open(_definition, _placement, (RectTransform)transform);
         }
     }
 }

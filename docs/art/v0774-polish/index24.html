@@ -1,0 +1,474 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>v0.7.7.4 polish · round 2</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;800;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0A0E1A;--s1:#121A30;--s2:#1A2440;--ac:#2FE6C4;--tx:#EEF1FB;--mu:#8C97B8;--amb:#F2C14E;--warn:#FF8C5A}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:Rajdhani,sans-serif}
+header{padding:14px 20px 4px}
+h1{font-family:Orbitron;font-size:20px;margin:0 0 4px;letter-spacing:1px}
+p.note{margin:0 20px 10px;color:var(--mu);font-size:16px;max-width:1500px}
+header p.note{margin:0}
+nav{display:flex;flex-wrap:wrap;gap:8px;padding:10px 20px;border-bottom:1px solid var(--s2);margin-bottom:10px}
+button{font-family:Orbitron;font-size:12px;background:var(--s1);color:var(--tx);border:1px solid var(--s2);border-radius:8px;padding:8px 12px;cursor:pointer}
+button.on{border-color:var(--ac);color:var(--ac)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:4px 20px 10px}
+.bar span{color:var(--mu);font-size:15px;margin-right:4px;min-width:80px}
+section{display:none;padding-bottom:30px}section.on{display:block}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(440px,1fr));gap:14px;margin:0 20px 14px;max-width:1700px}
+.grid.one{grid-template-columns:1fr}
+.cell{background:var(--s1);border:1px solid var(--s2);border-radius:10px;overflow:hidden}
+.cell.today{border-style:dashed}
+.cell .lb{padding:8px 12px 2px;font-family:Orbitron;font-size:13px;color:var(--ac)}
+.cell.today .lb{color:var(--mu)}
+.cell .ds{padding:0 12px 10px;font-size:15px;color:var(--mu)}
+.fit{position:relative;width:100%;overflow:hidden;background:#05070f}
+.fit>.in{position:absolute;left:0;top:0;transform-origin:0 0}
+.space{background:
+ radial-gradient(ellipse 40% 60% at 20% 30%,rgba(60,90,200,.35),transparent 70%),
+ radial-gradient(ellipse 35% 50% at 75% 60%,rgba(140,60,200,.30),transparent 70%),
+ radial-gradient(ellipse 50% 40% at 50% 100%,rgba(40,160,200,.25),transparent 70%),#070a18}
+.stars{position:absolute;inset:0;background-image:radial-gradient(1px 1px at 10% 20%,#fff,transparent),radial-gradient(1px 1px at 30% 70%,#cfe,transparent),radial-gradient(1.5px 1.5px at 55% 35%,#fff,transparent),radial-gradient(1px 1px at 80% 15%,#fff,transparent),radial-gradient(1px 1px at 90% 80%,#dde,transparent),radial-gradient(1px 1px at 42% 88%,#fff,transparent),radial-gradient(1px 1px at 68% 52%,#fff,transparent);background-size:420px 300px}
+.O{font-family:Orbitron}
+.abs{position:absolute}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+@keyframes pulse{0%,100%{opacity:.45}50%{opacity:1}}
+@keyframes sweep{0%{transform:translateX(-120%) skewX(-18deg)}60%,100%{transform:translateX(420%) skewX(-18deg)}}
+@keyframes twinkle{0%,100%{opacity:0;transform:scale(.4)}50%{opacity:1;transform:scale(1)}}
+@keyframes scanY{0%{top:0}100%{top:100%}}
+@property --a{syntax:'<angle>';inherits:false;initial-value:0deg}
+@keyframes rot{to{--a:360deg}}
+@keyframes breathe{0%,100%{opacity:.35}50%{opacity:.8}}
+/* card */
+.cd{position:absolute;width:200px;height:280px;border-radius:12px;background:#0c1126;border:3px solid;overflow:hidden;display:flex;flex-direction:column;padding:4px;transform-origin:0 0;box-shadow:0 8px 20px rgba(0,0,0,.55)}
+.cd .art{position:relative;flex:none;border-radius:6px 6px 0 0;overflow:hidden;background:radial-gradient(ellipse at 50% 40%,#1a2246,#070a18 75%)}
+.cd .art .st{position:absolute;inset:0;background-image:radial-gradient(1px 1px at 20% 30%,#fff,transparent),radial-gradient(1px 1px at 70% 20%,#fff,transparent),radial-gradient(1px 1px at 85% 70%,#bcd,transparent),radial-gradient(1px 1px at 35% 80%,#fff,transparent);opacity:.7}
+.cd .orb{position:absolute;border-radius:50%}
+.cd .chip{position:absolute;left:8px;top:8px;height:26px;padding:0 10px 0 8px;border-radius:13px;background:#13203a;border:2px solid #7fd3e6;font-family:Orbitron;font-weight:900;font-size:16px;color:#fff;display:flex;align-items:center;gap:4px;z-index:2}
+.cd .plate{flex:none;font-family:Orbitron;font-weight:800;color:#0A0E1A;text-align:center;line-height:1.08;padding:5px 6px;text-transform:uppercase;letter-spacing:.5px;word-break:break-word}
+.cd .plate.split{display:flex;padding:0}
+.cd .plate.split>div{flex:1;padding:5px 3px}
+.cd .body{flex:1;min-height:0;padding:6px 10px 0;font-family:Rajdhani;color:#e8ecf8;position:relative;overflow:hidden}
+.cd .ty{flex:none;text-align:center;font-family:Orbitron;font-weight:700;font-size:11px;letter-spacing:2px;color:#7c86a8;padding:2px 0 4px}
+.cd .rows .sn{font-weight:700;font-size:13px}
+.cd .rows .r{display:flex;justify-content:space-between;align-items:center;white-space:nowrap;line-height:1.25}
+.cd .rows .r.last{color:var(--ac)}
+.gem{color:#e9f2ff}
+.cd .txt{text-align:center;line-height:1.2;font-weight:600}
+.cd .rb{height:5px;border-radius:3px;margin:6px 4px 0;background:linear-gradient(90deg,#3B5BF0 50%,#2FD06A 50%)}
+.cd .duo{display:flex;gap:8px}
+.cd .duo>div{flex:1;min-width:0}
+/* comm pod */
+.pod{position:absolute;width:360px;height:80px;border-radius:6px;background:rgba(18,26,48,.92);border:1px solid #2a3558}
+.pod .av{position:absolute;left:12px;top:12px;width:56px;height:56px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:Orbitron;font-weight:900;font-size:26px;color:#fff;border:3px solid rgba(255,255,255,.25)}
+.pod .nm{position:absolute;left:82px;top:12px;font-family:Orbitron;font-weight:800;font-size:22px}
+.pod .va{position:absolute;left:82px;top:44px;font-size:17px;color:#aab3cf}
+.pod .cc{position:absolute;right:30px;top:42px;font-size:17px;color:#dfe5f5}
+.lbl{position:absolute;font-family:Orbitron;font-weight:700;font-size:13px;white-space:nowrap;text-align:center}
+/* ledger */
+.led{position:absolute;border-radius:16px;overflow:hidden}
+.led .hd{position:absolute;left:0;right:0;top:0;display:flex;align-items:center;gap:14px}
+.btn{display:inline-flex;align-items:center;justify-content:center;font-family:Orbitron;font-weight:700;letter-spacing:1px;border-radius:6px;white-space:nowrap}
+</style>
+</head>
+<body>
+<header>
+<h1>v0.7.7.4 POLISH · ROUND 2</h1>
+<p class="note">Concepts for the open items of the v0.7.7.4 polish grilling. Each tab shows how it looks today (dashed frame) and the alternatives. Everything is a CSS mockup at game-screen pixels (1920×1080 reference), not final art. Pick one per tab, or mix.</p>
+</header>
+<nav id="tabs">
+<button data-t="glow" class="on">1 · COMM POD COMPLETE GLOW</button>
+<button data-t="drop">2 · HOLO FLOOR DROP LIGHT</button>
+<button data-t="row">3 · YOUR LEDGER ROW</button>
+<button data-t="glass">4 · LEDGER GLASS + PADDING</button>
+<button data-t="card">5 · CARD TITLE / ART / DUAL ROWS</button>
+<button data-t="mini">6 · COMM POD MINIATURE SIZE</button>
+<button data-t="ghost" style="border-color:#F2C14E">7 · LANDING GHOST · POLISHED</button>
+<button data-t="tiers" style="border-color:#F2C14E">8 · TWO TIERS · NO SLOTS</button>
+</nav>
+
+<section id="glow" class="on">
+<p class="note">Vex's Comm Pod with a Complete System (Lyra 2/2) next to two unfinished groups. Today the 0.2 fill plus a uGUI Outline (four stacked copies at 0.55) reads as a near-opaque teal block. Every alternative uses the Star System's own colour, not teal, and stays at or under ~35 % strength.</p>
+<div class="grid" id="glowGrid"></div>
+</section>
+
+<section id="drop">
+<p class="note">You are dragging a Lyra Planet over your Holo Floor. The floor is a Drop Zone (start a new Planet Group) and your Lyra group is a Drop Zone too (it fits). Today the whole floor turns into a ~50 % teal block (85 % under the cursor). Alternatives keep the floor dark and say "you can drop here" with light at the edges or where the card would land.</p>
+<div class="grid" id="dropGrid"></div>
+</section>
+
+<section id="row">
+<p class="note">Your row in the Payment Ledger while you owe Zael 1◆ (Regional Tax Levy, Pegasus) and hold Raise Shields. Today "Paid 0 / 1◆", PAY, UNDO and RAISE SHIELDS are squeezed into 460 px at the right. Six ways to give them room and a clear order (primary: PAY, alternative: RAISE SHIELDS, minor: UNDO).</p>
+<div class="grid one" id="rowGrid"></div>
+</section>
+
+<section id="glass">
+<p class="note">The Ledger while others pay, with 1.5× padding (row inset 12 → 18 px, row gap 8 → 12 px, header to rows +6 px). Unity UI has no real backdrop blur without a custom render feature, so this is "drawn" glass: translucency, an inner light gradient, a bright top edge, a faint diagonal sheen and grain. No blur is used in the mockup either, so what you see is what Unity can do cheaply.</p>
+<div class="grid" id="glassGrid" style="grid-template-columns:1fr 1fr"></div>
+</section>
+
+<section id="card">
+<div class="bar" id="ttlBar"><span>Title size</span><button data-v="18" class="on">Today · 18</button><button data-v="16">16</button><button data-v="15">15 (pre-bump)</button><button data-v="13.5">13.5</button><button data-v="12">12</button></div>
+<div class="bar" id="artBar"><span>Art height</span><button data-v="120" class="on">Today · 120</button><button data-v="132">132 (+10 %)</button><button data-v="144">144 (+20 %)</button><button data-v="156">156 (+30 %)</button></div>
+<div class="bar" id="duoBar"><span>Dual rows</span><button data-v="0" class="on">Today · overflow</button><button data-v="1">A · Short labels "1 ●"</button><button data-v="2">B · One smaller size on every dual card</button><button data-v="3">C · Stacked, one system above the other</button></div>
+<p class="note">Five cards from your hand at hand size. Body text and tax rows stay at today's size; the title and the art change. Art grows by taking room the body does not need; on a card whose body is full (the dual Planet) the art can only grow as far as the text allows, which is shown honestly. The dual row options keep one font size for all cards (A and C) or one size for every dual card (B); nothing autosizes card by card.</p>
+<div class="fit" id="cardFit" style="aspect-ratio:1200/360"><div class="in" id="cardIn" style="width:1200px;height:360px"></div></div>
+</section>
+
+<section id="mini">
+<p class="note">The top strip of the game screen (y 0-260) with four Comm Pods, Vex holding six Planet Groups. The turn banner starts at y 270, so the miniatures must stay above it. Height, not width, keeps them small today: each stacked card shows 82 px of itself. The larger options stack the miniature cards tighter (only the colour band of a covered card shows), so they grow without growing taller; when a pod has too many groups, its columns overlap sideways instead of shrinking.</p>
+<div class="grid one" id="miniGrid"></div>
+</section>
+
+<section id="ghost">
+<p class="note">Round 3 · C Landing ghost, drawn three nicer ways. The floor itself never lights up; only the places the held card can land do: the spot where a new Planet Group would start, and the next empty slot of every group it fits (here your Lyra group). Both breathe slowly. Reduce Motion: still, at the middle of the breath.</p>
+<div class="grid" id="ghostGrid" style="grid-template-columns:1fr"></div>
+</section>
+
+<section id="tiers">
+<p class="note">Round 3 · A Two tiers without the empty card slots. Two ways to show what you picked, each at three moments. With the Floor-under-the-Ledger layout (v0.7.7.3), the cards you pick already lift and turn teal in the row below the Ledger, so the row may not need to repeat them.</p>
+<div class="bar" id="tiersBar"><span>Picked cards</span><button data-v="0" class="on">1 · Only the total</button><button data-v="1">2 · Small cards appear once picked</button></div>
+<div class="grid one" id="tiersGrid"></div>
+</section>
+
+<script>
+const SYS={Lyra:'#C9813F',Cassiopeia:'#D63AF0',Centaurus:'#F5C518',Cygnus:'#3EC6F0',Orion:'#E9ECF4',Draco:'#3B5BF0',Aquila:'#FF6FB0',Andromeda:'#2FD06A',Pegasus:'#F08A3E',Phoenix:'#E8463A'};
+const ROWS={Lyra:[[1,1],[2,2]],Cassiopeia:[[1,2],[2,3],[3,6]],Centaurus:[[1,2],[2,4],[3,6]],Cygnus:[[1,1],[2,2],[3,3]],Orion:[[1,1],[2,2],[3,3],[4,4]],Draco:[[1,3],[2,8]],Aquila:[[1,1],[2,2],[3,4]],Andromeda:[[1,2],[2,4],[3,7]],Pegasus:[[1,1],[2,2],[3,3]]};
+const SIZE={Lyra:2,Cassiopeia:3,Centaurus:3,Cygnus:3,Orion:4,Draco:2,Aquila:3,Andromeda:3,Pegasus:3};
+const hex=(h,a)=>{const n=parseInt(h.slice(1),16);return `rgba(${n>>16},${n>>8&255},${n&255},${a})`};
+const G='<span class="gem">◆</span>';
+const ORBS={Lyra:'<div class="orb" style="left:80px;top:40px;width:34px;height:34px;background:radial-gradient(circle at 35% 35%,#e7a46b,#7a4520)"></div>',
+Cassiopeia:'<div class="orb" style="left:60px;top:38px;width:38px;height:38px;background:radial-gradient(circle at 35% 35%,#e29cf5,#6a1d86)"></div><div class="orb" style="left:112px;top:46px;width:26px;height:26px;background:radial-gradient(circle at 35% 35%,#f7e08a,#9a7a1a)"></div>',
+Centaurus:'<div class="orb" style="left:58px;top:30px;width:52px;height:52px;background:radial-gradient(circle at 35% 35%,#ffe680,#c08a00)"></div><div class="orb" style="left:124px;top:38px;width:24px;height:24px;background:radial-gradient(circle at 35% 35%,#ffe680,#c08a00)"></div>',
+Andromeda:'<div class="orb" style="left:50px;top:34px;width:100px;height:46px;border:3px solid rgba(47,208,106,.7);border-radius:50%;transform:rotate(-14deg)"></div>',
+Tax:'<div class="orb" style="left:72px;top:36px;width:56px;height:40px;border-radius:40%;background:radial-gradient(circle at 40% 40%,#9bb3ff,#2b3c9a)"></div><div class="orb" style="left:92px;top:40px;width:18px;height:26px;border-radius:3px;background:#f2c14e"></div>',
+Warp:'<div class="orb" style="left:86px;top:30px;width:8px;height:70px;border-radius:4px;background:linear-gradient(#fff,#3ec6f0);transform:rotate(35deg)"></div>',
+Pegasus:'<div class="orb" style="left:70px;top:36px;width:44px;height:44px;background:radial-gradient(circle at 35% 35%,#ffc59a,#9a4a12)"></div>'};
+
+function rowsHtml(sys,fs,mode){
+  const R=ROWS[sys];
+  return `<div class="rows"><div class="sn" style="color:${SYS[sys]};font-size:${fs*.82}px">${sys}</div>`+
+    R.map((r,i)=>{const lab=mode==='short'?`${r[0]} <span style="color:${SYS[sys]}">●</span>`:`${r[0]} Planet${r[0]>1?'s':''}`;
+      return `<div class="r${i==R.length-1?' last':''}" style="font-size:${fs}px"><span>${lab}</span><span>${r[1]}${G}</span></div>`}).join('')+`</div>`;
+}
+// o: kind planet|dual|tax|action, sys, sys2, name, val, text, title, art, duo
+function card(o){
+  const t=o.title||18, art=o.art||120, fs=15.6;
+  let col,plate,body,ty,orbs;
+  if(o.kind==='planet'){col=SYS[o.sys];plate=`<div class="plate" style="background:${col};font-size:${t}px">${o.sys}</div>`;body=rowsHtml(o.sys,fs);ty='PLANET';orbs=ORBS[o.sys]||ORBS.Lyra}
+  else if(o.kind==='dual'){col=SYS[o.sys];const c2=SYS[o.sys2];
+    plate=`<div class="plate split" style="font-size:${t}px"><div style="background:${col}">${o.sys}</div><div style="background:${c2}">${o.sys2}</div></div>`;
+    const d=o.duo||0;
+    if(d===0) body=`<div class="duo" style="gap:6px"><div style="flex:0 0 72px">${rowsHtml(o.sys,fs)}</div><div style="flex:0 0 72px;margin-left:-4px">${rowsHtml(o.sys2,fs)}</div></div>`;
+    else if(d===1) body=`<div class="duo"><div>${rowsHtml(o.sys,fs,'short')}</div><div>${rowsHtml(o.sys2,fs,'short')}</div></div>`;
+    else if(d===2) body=`<div class="duo"><div>${rowsHtml(o.sys,12.5)}</div><div>${rowsHtml(o.sys2,12.5)}</div></div>`;
+    else body=`<div style="font-size:${fs}px">`+[o.sys,o.sys2].map(s=>`<div class="r" style="display:flex;justify-content:space-between;white-space:nowrap;line-height:1.3"><span style="color:${SYS[s]};font-weight:700;font-size:${fs*.82}px;width:62px">${s}</span>`+ROWS[s].map((r,i)=>`<span style="${i==ROWS[s].length-1?'color:var(--ac)':''}">${r[0]}:${r[1]}${G}</span>`).join('')+`</div>`).join('')+`<div style="font-size:11px;color:#7c86a8;margin-top:2px">Planets : Tax</div></div>`;
+    ty='DUAL PLANET';orbs=ORBS.Cassiopeia;col='#b26ad0'}
+  else if(o.kind==='tax'){col='#F7A83A';plate=`<div class="plate" style="background:#F7A83A;font-size:${t}px">${o.name}</div>`;
+    body=`<div class="txt" style="font-size:16px">${o.text}</div><div class="rb"></div>`;ty='TAX LEVY';orbs=ORBS.Tax}
+  else {col='#8b94b4';plate=`<div class="plate" style="background:#9aa3c2;font-size:${t}px">${o.name}</div>`;body=`<div class="txt" style="font-size:17px;margin-top:14px">${o.text}</div>`;ty='ACTION';orbs=ORBS.Warp}
+  return `<div class="cd" style="border-color:${col};left:${o.x||0}px;top:${o.y||0}px;transform:scale(${o.s||1}) rotate(${o.r||0}deg)">
+   <div class="art" style="height:${art}px"><div class="st"></div>${orbs}<div class="chip"><span style="color:#7fd3e6">◆</span>${o.val}</div></div>${plate}<div class="body">${body}</div><div class="ty">${ty}</div></div>`;
+}
+function fitAll(){document.querySelectorAll('.fit').forEach(f=>{const i=f.firstElementChild;const w=parseFloat(i.style.width);f.style.height=(f.clientWidth*parseFloat(i.style.height)/w)+'px';i.style.transform=`scale(${f.clientWidth/w})`})}
+function cell(grid,label,desc,inner,w,h,today,bgClass='space'){
+  const d=document.createElement('div');d.className='cell'+(today?' today':'');
+  d.innerHTML=`<div class="lb">${label}</div><div class="ds">${desc}</div><div class="fit ${bgClass}"><div class="in" style="width:${w}px;height:${h}px"><div class="stars"></div>${inner}</div></div>`;
+  grid.appendChild(d);
+}
+
+/* ---------- 1 COMM POD GLOW ---------- */
+function miniCol(sys,n,x,y,s,reveal,opts={}){
+  // n cards of sys, size from SIZE; returns html + bbox
+  let h='';for(let i=0;i<n;i++)h+=card({kind:'planet',sys,val:SIZE[sys]==2?1:3,x,y:y+i*reveal*s,s});
+  const H=280*s+(n-1)*reveal*s, W=200*s;
+  return {h,W,H,x,y};
+}
+function podHead(name,letter,col,vault,cards,x,y){return `<div class="pod" style="left:${x}px;top:${y}px"><div class="av" style="background:${col}">${letter}</div><div class="nm">${name}</div><div class="va">Vault ${vault}◆</div><div class="cc">${cards} card${cards===1?'':'s'}</div></div>`}
+const GLOWS=[
+ {k:'today',n:'TODAY',d:'0.2 colour fill + Outline at 0.55 ×4 → solid teal block.',f:(b,c)=>`<div class="abs" style="left:${b.x-5}px;top:${b.y-5}px;width:${b.W+10}px;height:${b.H+10}px;border-radius:6px;background:${hex(c,.2)};box-shadow:0 0 0 5px rgba(47,230,196,.92)"></div>`,under:true},
+ {k:'A',n:'A · HAIRLINE',d:'A 1.5 px frame in the system colour at 70 %, no fill. Quiet, but the frame alone says "done".',f:(b,c)=>`<div class="abs" style="left:${b.x-4}px;top:${b.y-4}px;width:${b.W+8}px;height:${b.H+8}px;border-radius:6px;border:1.5px solid ${hex(c,.7)}"></div>`},
+ {k:'B',n:'B · BEACON BAR',d:'No frame. A short glowing bar in the system colour under the stack, like a landing light, and the label turns bold in that colour.',f:(b,c)=>`<div class="abs" style="left:${b.x-2}px;top:${b.y+b.H+4}px;width:${b.W+4}px;height:3px;border-radius:2px;background:${c};box-shadow:0 0 8px ${hex(c,.8)},0 0 16px ${hex(c,.4)}"></div>`,lab:true},
+ {k:'C',n:'C · CORNER BRACKETS',d:'Four small L-brackets at the corners, like a targeting HUD locking on. Reads as "secured" without covering anything.',f:(b,c)=>{const L=9,s=`position:absolute;width:${L}px;height:${L}px;border-color:${hex(c,.85)};border-style:solid;`;const x0=b.x-5,y0=b.y-5,x1=b.x+b.W+5-L,y1=b.y+b.H+5-L;return `<div style="${s}left:${x0}px;top:${y0}px;border-width:2px 0 0 2px"></div><div style="${s}left:${x1}px;top:${y0}px;border-width:2px 2px 0 0"></div><div style="${s}left:${x0}px;top:${y1}px;border-width:0 0 2px 2px"></div><div style="${s}left:${x1}px;top:${y1}px;border-width:0 2px 2px 0"></div>`}},
+ {k:'D',n:'D · HOLO PEDESTAL',d:'A soft elliptical light under the stack, as if the cards stand on a hologram projector. Glow sits below the cards, never on them.',f:(b,c)=>`<div class="abs" style="left:${b.x-14}px;top:${b.y+b.H-8}px;width:${b.W+28}px;height:18px;border-radius:50%;background:radial-gradient(ellipse,${hex(c,.55)},${hex(c,.15)} 50%,transparent 72%)"></div><div class="abs" style="left:${b.x-2}px;top:${b.y}px;width:${b.W+4}px;height:${b.H}px;background:linear-gradient(to top,${hex(c,.18)},transparent 45%);border-radius:4px"></div>`,under:true},
+ {k:'E',n:'E · COMET RIM',d:'A thin frame where one bright arc slowly travels around the stack (one lap every 4 s). Alive but small. Reduce Motion: a still hairline.',f:(b,c)=>`<div class="abs" style="left:${b.x-4}px;top:${b.y-4}px;width:${b.W+8}px;height:${b.H+8}px;border-radius:6px;padding:1.5px;background:conic-gradient(from var(--a),transparent 0 70%,${hex(c,.25)} 80%,${c} 92%,#fff 95%,transparent 97%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;animation:rot 4s linear infinite"></div><div class="abs" style="left:${b.x-4}px;top:${b.y-4}px;width:${b.W+8}px;height:${b.H+8}px;border-radius:6px;border:1px solid ${hex(c,.25)}"></div>`},
+ {k:'F',n:'F · STARLIGHT',d:'No frame at all: three tiny four-point stars twinkle at the stack\'s corners in the system colour, echoing the ★ in the label.',f:(b,c)=>{const st=(x,y,d)=>`<div class="abs" style="left:${x}px;top:${y}px;width:12px;height:12px;animation:twinkle 2.4s ${d}s ease-in-out infinite;background:${c};clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%);filter:drop-shadow(0 0 3px ${c})"></div>`;return st(b.x-8,b.y-8,0)+st(b.x+b.W-2,b.y+b.H*0.35,.8)+st(b.x-6,b.y+b.H-4,1.6)}},
+];
+(function(){
+ const grid=document.getElementById('glowGrid');
+ GLOWS.forEach(g=>{
+  const s=0.24,rv=82;
+  const cols=[['Cassiopeia',1,3],['Lyra',2,2],['Aquila',1,3]];
+  let html=podHead('VEX','V','#6b55d8',10,4,20,16),x=60;
+  cols.forEach(([sys,n,of],i)=>{
+   const b=miniCol(sys,n,x,112,s,rv);const done=n===of,c=SYS[sys];
+   const fx=done?g.f(b,c):'';
+   html+=(done&&g.under?fx:'')+b.h+(done&&!g.under?fx:'');
+   const lc=done&&g.lab?`color:${c};text-shadow:0 0 6px ${hex(c,.6)}`:`color:${c}`;
+   html+=`<div class="lbl" style="left:${x-20}px;width:${b.W+40}px;top:${112+b.H+(g.k==='B'?14:10)}px;${lc}">${done?'★ ':''}${n}/${of} · ${SIZE[sys]==2?2:1}◆</div>`;
+   x+=b.W+40;
+  });
+  cell(grid,g.n,g.d,html,400,260,g.k==='today');
+ });
+})();
+
+/* ---------- 2 DROP LIGHT ---------- */
+function floorScene(variant){
+ const F={x:40,y:30,w:1080,h:370};
+ const s=.5,rv=82;let h='';
+ const groups=[['Orion',1,4],['Lyra',1,2],['Draco',1,2]];
+ const colW=200*s, gap=60;
+ let x0=F.x+(F.w-(groups.length*colW+(groups.length-1)*gap))/2;
+ const cols=[];
+ groups.forEach(([sys,n,of],i)=>{
+  const x=x0+i*(colW+gap),y=F.y+70;cols.push({sys,x,y,n,of});
+ });
+ // floor base
+ let under='',over='';
+ const fitsLyra=cols[1];
+ const lyraBox={x:fitsLyra.x-8,y:fitsLyra.y-8,w:colW+16,h:280*s+rv*s+16};
+ const newSpot={x:x0+3*(colW+gap),y:F.y+70};
+ switch(variant){
+  case 'today':under+=`<div class="abs" style="left:${F.x}px;top:${F.y}px;width:${F.w}px;height:${F.h}px;border-radius:14px;background:rgba(47,230,196,.82);box-shadow:0 0 0 3px #2FE6C4"></div>`;break;
+  case 'A':under+=`<div class="abs" style="left:${F.x}px;top:${F.y}px;width:${F.w}px;height:${F.h}px;border-radius:14px;border:1px solid rgba(47,230,196,.5);box-shadow:inset 0 0 40px rgba(47,230,196,.22),inset 0 0 6px rgba(47,230,196,.35)"></div>`;
+   over+=`<div class="abs" style="left:${lyraBox.x}px;top:${lyraBox.y}px;width:${lyraBox.w}px;height:${lyraBox.h}px;border-radius:8px;box-shadow:inset 0 0 18px ${hex(SYS.Lyra,.45)};border:1px solid ${hex(SYS.Lyra,.7)}"></div>`;break;
+  case 'B':under+=`<div class="abs" style="left:${F.x}px;top:${F.y}px;width:${F.w}px;height:${F.h}px;border-radius:14px;overflow:hidden;border:1px solid rgba(47,230,196,.25);background-image:linear-gradient(rgba(47,230,196,.09) 1px,transparent 1px),linear-gradient(90deg,rgba(47,230,196,.09) 1px,transparent 1px);background-size:40px 40px"><div class="abs" style="left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,rgba(47,230,196,.8),transparent);box-shadow:0 0 12px rgba(47,230,196,.6);animation:scanY 2.2s linear infinite"></div></div>`;
+   over+=`<div class="abs" style="left:${lyraBox.x}px;top:${lyraBox.y}px;width:${lyraBox.w}px;height:${lyraBox.h}px;border-radius:8px;background-image:linear-gradient(${hex(SYS.Lyra,.18)} 1px,transparent 1px),linear-gradient(90deg,${hex(SYS.Lyra,.18)} 1px,transparent 1px);background-size:12px 12px;border:1px solid ${hex(SYS.Lyra,.6)}"></div>`;break;
+  case 'C':over+=`<div class="abs" style="left:${newSpot.x}px;top:${newSpot.y}px;width:${colW}px;height:${280*s}px;border-radius:8px;border:2px dashed rgba(47,230,196,.75);background:rgba(47,230,196,.06);animation:breathe 1.6s ease-in-out infinite"></div><div class="lbl" style="left:${newSpot.x-40}px;width:${colW+80}px;top:${newSpot.y+280*s+10}px;color:var(--ac);font-size:12px">NEW GROUP</div>`;
+   over+=`<div class="abs" style="left:${fitsLyra.x}px;top:${fitsLyra.y+rv*s}px;width:${colW}px;height:${280*s}px;border-radius:8px;border:2px dashed ${SYS.Lyra};background:${hex(SYS.Lyra,.12)};animation:breathe 1.6s ease-in-out infinite"></div>`;break;
+  case 'D':{const L=46,st=`position:absolute;width:${L}px;height:${L}px;border-color:rgba(47,230,196,.85);border-style:solid;animation:pulse 1.4s ease-in-out infinite;`;
+   under+=`<div style="${st}left:${F.x}px;top:${F.y}px;border-width:3px 0 0 3px;border-top-left-radius:12px"></div><div style="${st}left:${F.x+F.w-L}px;top:${F.y}px;border-width:3px 3px 0 0;border-top-right-radius:12px"></div><div style="${st}left:${F.x}px;top:${F.y+F.h-L}px;border-width:0 0 3px 3px;border-bottom-left-radius:12px"></div><div style="${st}left:${F.x+F.w-L}px;top:${F.y+F.h-L}px;border-width:0 3px 3px 0;border-bottom-right-radius:12px"></div>`;
+   const l=18,s2=`position:absolute;width:${l}px;height:${l}px;border-color:${SYS.Lyra};border-style:solid;`;const b=lyraBox;
+   over+=`<div style="${s2}left:${b.x}px;top:${b.y}px;border-width:2px 0 0 2px"></div><div style="${s2}left:${b.x+b.w-l}px;top:${b.y}px;border-width:2px 2px 0 0"></div><div style="${s2}left:${b.x}px;top:${b.y+b.h-l}px;border-width:0 0 2px 2px"></div><div style="${s2}left:${b.x+b.w-l}px;top:${b.y+b.h-l}px;border-width:0 2px 2px 0"></div>`;break;}
+  case 'E':under+=`<div class="abs" style="left:${F.x}px;top:${F.y}px;width:${F.w}px;height:${F.h}px;border-radius:14px;border:1px solid rgba(47,230,196,.18);background:radial-gradient(circle 220px at 900px 250px,rgba(47,230,196,.2),rgba(47,230,196,.05) 60%,transparent 100%)"></div>`;
+   over+=`<div class="abs" style="left:${lyraBox.x}px;top:${lyraBox.y}px;width:${lyraBox.w}px;height:${lyraBox.h}px;border-radius:8px;background:radial-gradient(ellipse at 50% 100%,${hex(SYS.Lyra,.35)},transparent 70%)"></div>`;break;
+  case 'F':{let dots='';for(let i=0;i<14;i++){dots+=`<div class="abs" style="left:${F.x+30+i*(F.w-60)/13}px;top:${F.y+F.h-9}px;width:6px;height:6px;border-radius:50%;background:#2FE6C4;box-shadow:0 0 6px #2FE6C4;animation:pulse 1.2s ${(i*0.08).toFixed(2)}s ease-in-out infinite"></div>`}
+   under+=`<div class="abs" style="left:${F.x}px;top:${F.y}px;width:${F.w}px;height:2px;background:linear-gradient(90deg,transparent,rgba(47,230,196,.85),transparent)"></div><div class="abs" style="left:${F.x}px;top:${F.y+F.h-2}px;width:${F.w}px;height:2px;background:linear-gradient(90deg,transparent,rgba(47,230,196,.85),transparent)"></div><div class="abs" style="left:${F.x}px;top:${F.y}px;width:${F.w}px;height:${F.h}px;background:linear-gradient(to bottom,rgba(47,230,196,.07),transparent 20%,transparent 80%,rgba(47,230,196,.07))"></div>`+dots;
+   over+=`<div class="abs" style="left:${fitsLyra.x-4}px;top:${lyraBox.y+lyraBox.h-4}px;width:${colW+8}px;height:3px;background:${SYS.Lyra};box-shadow:0 0 10px ${SYS.Lyra}"></div>`;break;}
+ }
+ h+=`<div class="abs" style="left:${F.x}px;top:${F.y}px;width:${F.w}px;height:${F.h}px;border-radius:14px;background:rgba(8,12,28,.55)"></div>`+under;
+ cols.forEach(c=>{
+  h+=`<div class="lbl" style="left:${c.x-30}px;width:${colW+60}px;top:${c.y-26}px;color:${SYS[c.sys]};font-size:15px">${c.sys.toUpperCase()} ${c.n}/${c.of}</div>`;
+  h+=card({kind:'planet',sys:c.sys,val:c.sys==='Draco'?4:c.sys==='Orion'?2:1,x:c.x,y:c.y,s});
+  for(let m=0;m<c.of-c.n;m++)h+=`<div class="abs" style="left:${c.x}px;top:${c.y+280*s+m*rv*s-280*s+rv*s+ (280*s-rv*s)}px;width:${colW}px;height:${rv*s}px;border:1.5px dashed ${hex(SYS[c.sys],.45)};border-top:none;border-radius:0 0 6px 6px"></div>`;
+ });
+ h+=over;
+ // dragged card
+ h+=card({kind:'planet',sys:'Lyra',val:1,x:840,y:190,s:.62,r:-6});
+ h+=`<div class="abs" style="left:836px;top:375px;width:150px;padding:4px 8px;border-radius:6px;background:rgba(47,230,196,.95);color:#06231d;font-family:Orbitron;font-weight:700;font-size:12px;text-align:center">START NEW GROUP</div>`;
+ return h;
+}
+(function(){
+ const grid=document.getElementById('dropGrid');
+ [['today','TODAY','Floor fill 0.12 + Outline ×4 at full alpha → ~50 % teal, ~85 % under the cursor.'],
+  ['A','A · EDGE GLOW','The floor keeps its dark glass; light only seeps in from its edges (inner glow plus a thin teal border). Your Lyra group glows the same way in Lyra brown.'],
+  ['B','B · SCAN GRID','A faint holographic grid switches on across the floor and one scan line sweeps down it, like a landing scanner. The fitting group gets a finer grid.'],
+  ['C','C · LANDING GHOST','The floor does not light up at all. A breathing dashed card shows exactly where a new group would start ("NEW GROUP"), and the next empty slot of your Lyra group breathes in Lyra brown.'],
+  ['D','D · TARGET CORNERS','Four big corner brackets frame the floor and pulse, the Lyra group gets small brackets. Nothing covers the cards.'],
+  ['E','E · SPOTLIGHT','A soft teal pool of light follows the held card across the floor (shown at the cursor); the Lyra group glows up from below.'],
+  ['F','F · RUNWAY LIGHTS','Bright hairlines at the floor\'s top and bottom edge and a row of runway lights that chase along the bottom; the Lyra group gets a brown landing bar.']]
+ .forEach(([k,n,d])=>cell(grid,n,d,floorScene(k),1160,430,k==='today'));
+})();
+
+/* ---------- 3 LEDGER ROW ---------- */
+const ROWW=1120;
+function ledgerShell(inner,h){return `<div class="led" style="left:20px;top:20px;width:${ROWW}px;height:${h}px;background:rgba(16,22,44,.92);border:1.5px solid rgba(47,230,196,.45);box-shadow:0 10px 30px rgba(0,0,0,.5)">
+ <div class="hd" style="padding:14px 18px;height:56px"><div style="width:26px;height:36px;border-radius:3px;background:#F7A83A"></div><div class="O" style="font-weight:900;font-size:28px">TAX LEVY</div><div class="O" style="font-weight:900;font-size:28px;color:${SYS.Pegasus}">Pegasus</div><div class="O" style="font-weight:900;font-size:28px">1◆ each</div><div style="flex:1"></div><div class="O" style="font-size:13px;color:var(--mu);letter-spacing:2px">PAYABLE TO</div><div class="O" style="font-weight:900;font-size:26px;color:#c6e86a">ZAEL</div></div>${inner}</div>`}
+function who(x,y){return `<div class="abs" style="left:${x}px;top:${y}px;width:30px;height:30px;border-radius:50%;background:#52d0e8;font-family:Orbitron;font-weight:900;color:#06202a;display:flex;align-items:center;justify-content:center">T</div><div class="abs O" style="left:${x+40}px;top:${y-2}px;font-weight:800;font-size:19px">TUNA-D</div><div class="abs" style="left:${x+40}px;top:${y+22}px;color:var(--mu);font-size:16px">owes 1◆</div>`}
+function slots(x,y,n=3,s=1){let h='';for(let i=0;i<n;i++)h+=`<div class="abs" style="left:${x+i*48*s}px;top:${y}px;width:${40*s}px;height:${56*s}px;border:1.5px dashed rgba(47,230,196,.5);border-radius:4px"></div>`;return h}
+function otherRows(y){return [['V','VEX','#7b68ee'],['N','NYRA','#e05ad0'],['K','KORR','#ff8a5c']].map((p,i)=>{const x=20+(i%2)*560,yy=y+Math.floor(i/2)*58;return `<div class="abs" style="left:${x}px;top:${yy}px;width:530px;height:50px;border-radius:8px;background:rgba(255,255,255,.03)"><div class="abs" style="left:12px;top:10px;width:28px;height:28px;border-radius:50%;background:${p[2]};font-family:Orbitron;font-weight:900;font-size:14px;display:flex;align-items:center;justify-content:center">${p[0]}</div><div class="abs O" style="left:50px;top:6px;font-weight:800;font-size:17px">${p[1]}</div><div class="abs" style="left:50px;top:26px;color:var(--mu);font-size:14px">owes 1◆</div><div class="abs" style="left:230px;top:14px;color:var(--mu);font-size:16px">waiting…</div><div class="abs O" style="right:14px;top:12px;font-weight:800;font-size:18px">1◆</div></div>`}).join('')}
+const B=(t,w,h,bg,fg,brd,fs=15)=>`<div class="btn" style="width:${w}px;height:${h}px;background:${bg};color:${fg};border:${brd||'none'};font-size:${fs}px">${t}</div>`;
+const PAYC='#c9a13a',SHC='#1d8a76';
+const ROWV=[
+ {n:'TODAY',d:'Paid, PAY, UNDO and RAISE SHIELDS share one 460 px strip; same height, no breathing room, three equal-looking colours.',h:96,f:()=>`<div class="abs" style="left:20px;top:0;width:1080px;height:96px;border-radius:8px;background:rgba(255,255,255,.02)">${who(12,12)}${slots(200,12)}<div class="abs O" style="left:350px;top:18px;font-weight:900;font-size:26px;color:${PAYC}">Paid 0◆ / 1◆</div><div class="abs" style="left:350px;top:56px;width:180px;height:4px;background:#333c5c"></div><div class="abs" style="left:610px;top:6px;display:flex;gap:8px">${B('PAY',112,44,'#6d5a1d','#f2d27a')}${B('UNDO',110,44,'#1a2440','#dfe5f5')}${B('RAISE SHIELDS',222,44,SHC,'#cffff4')}</div></div>`},
+ {n:'A · TWO TIERS',d:'Top line: who you are, the cards you picked and a wide "Paid" bar. Bottom line, right-aligned with real gaps: UNDO as a quiet text button, RAISE SHIELDS outlined, PAY solid and largest. The row is taller (128 px) instead of tighter.',h:128,f:()=>`<div class="abs" style="left:20px;top:0;width:1080px;height:128px;border-radius:8px;background:rgba(255,255,255,.02)">${who(14,14)}${slots(210,10,3,.8)}<div class="abs O" style="left:380px;top:14px;font-weight:900;font-size:24px;color:${PAYC}">Paid 0◆ / 1◆</div><div class="abs" style="left:380px;top:48px;width:680px;height:5px;border-radius:3px;background:#2a3354"></div>
+ <div class="abs" style="right:16px;top:70px;display:flex;gap:16px;align-items:center"><div class="O" style="color:var(--mu);font-size:14px;letter-spacing:1px;margin-right:6px">↺ UNDO</div>${B('🛡 RAISE SHIELDS',230,44,'transparent','#7ff2dc','1.5px solid #2FE6C4')}${B('PAY 1◆',190,44,'#E0B23C','#1a1404',0,17)}</div></div>`},
+ {n:'B · ONE BIG PAY',d:'PAY becomes the only big button and shows the progress inside itself: it fills gold as you pick cards and reads "PAY 1◆" when enough. UNDO is a small ↺ next to the picked cards; Raise Shields is a round shield button with its label under it.',h:96,f:()=>`<div class="abs" style="left:20px;top:0;width:1080px;height:96px;border-radius:8px;background:rgba(255,255,255,.02)">${who(14,14)}${slots(210,12,3,.9)}<div class="abs" style="left:350px;top:30px;width:34px;height:34px;border-radius:50%;border:1.5px solid #3a4568;color:var(--mu);display:flex;align-items:center;justify-content:center;font-size:18px">↺</div>
+ <div class="abs" style="left:690px;top:14px;width:260px;height:64px;border-radius:10px;background:#2a2410;border:1.5px solid ${PAYC};overflow:hidden"><div class="abs" style="left:0;top:0;bottom:0;width:0%;background:#E0B23C"></div><div class="abs O" style="inset:0;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:22px;color:#f2d27a">PAY · 0 / 1◆</div></div>
+ <div class="abs" style="left:990px;top:8px;width:56px;height:56px;border-radius:50%;background:rgba(47,230,196,.12);border:2px solid #2FE6C4;display:flex;align-items:center;justify-content:center;font-size:24px">🛡</div><div class="abs O" style="left:966px;top:68px;width:104px;text-align:center;font-size:10px;color:#7ff2dc;letter-spacing:1px">RAISE SHIELDS</div></div>`},
+ {n:'C · TWO DOORS',d:'The choice you are really making, shown as two halves: left "PAY" with the picked cards and progress inside it, right "RAISE SHIELDS" as the other door. UNDO is a × on each picked card, so there is no UNDO button.',h:110,f:()=>`<div class="abs" style="left:20px;top:0;width:1080px;height:110px;border-radius:8px;background:rgba(255,255,255,.02)">${who(14,16)}
+ <div class="abs" style="left:200px;top:8px;width:600px;height:94px;border-radius:10px;border:1.5px solid ${PAYC};background:rgba(224,178,60,.06)"><div class="abs O" style="left:16px;top:10px;font-weight:900;font-size:13px;color:${PAYC};letter-spacing:2px">PAY</div>${slots(16,30,3,.9)}<div class="abs" style="left:170px;top:30px;width:20px;height:20px"></div><div class="abs O" style="left:190px;top:36px;font-weight:900;font-size:24px;color:${PAYC}">0◆ / 1◆</div><div class="abs" style="left:190px;top:72px;width:250px;height:4px;background:#2a3354"></div>${'<div class="abs" style="right:12px;top:24px">'+B('PAY',120,44,'#E0B23C','#1a1404',0,17)+'</div>'}</div>
+ <div class="abs O" style="left:812px;top:42px;color:var(--mu);font-size:13px">OR</div>
+ <div class="abs" style="left:850px;top:8px;width:216px;height:94px;border-radius:10px;border:1.5px solid #2FE6C4;background:rgba(47,230,196,.07);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px"><div style="font-size:28px">🛡</div><div class="O" style="font-weight:800;font-size:15px;color:#7ff2dc">RAISE SHIELDS</div><div style="font-size:13px;color:var(--mu)">pay nothing</div></div></div>`},
+ {n:'D · GAUGE',d:'A round gauge on the left of the controls fills as you pick ("0 / 1◆" in its centre) and replaces the Paid text and bar. The three buttons stand in a column of decreasing weight: PAY, RAISE SHIELDS, UNDO.',h:150,f:()=>`<div class="abs" style="left:20px;top:0;width:1080px;height:150px;border-radius:8px;background:rgba(255,255,255,.02)">${who(14,14)}${slots(210,14,3,1)}
+ <div class="abs" style="left:640px;top:15px;width:120px;height:120px;border-radius:50%;background:conic-gradient(#E0B23C 0 0%,#2a3354 0 100%);"></div><div class="abs" style="left:650px;top:25px;width:100px;height:100px;border-radius:50%;background:#10162c;display:flex;flex-direction:column;align-items:center;justify-content:center"><div class="O" style="font-weight:900;font-size:24px;color:${PAYC}">0 / 1◆</div><div style="font-size:12px;color:var(--mu)">PAID</div></div>
+ <div class="abs" style="left:800px;top:12px;display:flex;flex-direction:column;gap:8px">${B('PAY',260,48,'#E0B23C','#1a1404',0,18)}${B('🛡 RAISE SHIELDS',260,36,'transparent','#7ff2dc','1.5px solid #2FE6C4',13)}${B('↺ UNDO',260,26,'transparent','#8C97B8','none',12)}</div></div>`},
+ {n:'E · DOCK',d:'The buttons leave the Ledger. Your row only shows what you picked and "Paid"; the decision sits in its own small glass dock centred under the Ledger, like the controls of a console: UNDO · PAY · RAISE SHIELDS, with PAY in the middle and widest.',h:96,dock:true,f:()=>`<div class="abs" style="left:20px;top:0;width:1080px;height:96px;border-radius:8px;background:rgba(255,255,255,.02)">${who(14,14)}${slots(210,12)}<div class="abs O" style="left:420px;top:20px;font-weight:900;font-size:26px;color:${PAYC}">Paid 0◆ / 1◆</div><div class="abs" style="left:420px;top:58px;width:640px;height:5px;border-radius:3px;background:#2a3354"></div></div>`},
+ {n:'F · RECEIPT STRIP',d:'Your row reads like a receipt line: picked cards become small value chips ("Orion 2◆ ×"), the total and target sit at the far right, and one thin divider separates the buttons, which get fixed widths and 14 px gaps. Raise Shields sits apart at the left edge of the row, next to your name.',h:96,f:()=>`<div class="abs" style="left:20px;top:0;width:1080px;height:96px;border-radius:8px;background:rgba(255,255,255,.02)">${who(14,14)}<div class="abs" style="left:14px;top:62px">${B('🛡 RAISE SHIELDS',170,26,'transparent','#7ff2dc','1px solid #2FE6C4',11)}</div>
+ <div class="abs" style="left:220px;top:28px;display:flex;gap:8px"><div style="padding:6px 12px;border-radius:14px;border:1px dashed #3a4568;color:var(--mu);font-size:15px">tap your cards below to pay</div></div>
+ <div class="abs O" style="left:600px;top:26px;font-weight:900;font-size:24px;color:${PAYC}">0◆ <span style="color:var(--mu);font-size:16px">of</span> 1◆</div>
+ <div class="abs" style="left:770px;top:18px;width:1px;height:60px;background:#2a3558"></div>
+ <div class="abs" style="left:792px;top:26px;display:flex;gap:14px">${B('UNDO',100,44,'#1a2440','#dfe5f5')}${B('PAY',160,44,'#E0B23C','#1a1404',0,17)}</div></div>`},
+];
+(function(){
+ const grid=document.getElementById('rowGrid');
+ ROWV.forEach((v,i)=>{
+  const rowTop=72;const H=rowTop+v.h+18+120;
+  let inner=v.f();
+  let h=ledgerShell(`<div class="abs" style="left:0;top:${rowTop}px;width:100%">${inner}</div><div class="abs" style="left:0;top:${rowTop+v.h+14}px;width:100%">${otherRows(0)}</div>`,H);
+  let total=H+40;
+  if(v.dock){h+=`<div class="abs" style="left:${20+ROWW/2-260}px;top:${20+H+12}px;width:520px;height:68px;border-radius:14px;background:rgba(16,22,44,.92);border:1.5px solid rgba(47,230,196,.45);display:flex;gap:14px;align-items:center;justify-content:center">${B('↺ UNDO',110,44,'#1a2440','#dfe5f5')}${B('PAY 1◆',170,48,'#E0B23C','#1a1404',0,18)}${B('🛡 RAISE SHIELDS',190,44,'transparent','#7ff2dc','1.5px solid #2FE6C4',13)}</div>`;total+=90}
+  cell(grid,v.n,v.d,h,1160,total,i===0);
+ });
+})();
+
+/* ---------- 4 GLASS ---------- */
+function glassLedger(level){
+ const pad=level==='today'?12:18,gap=level==='today'?8:12,hdr=level==='today'?0:6;
+ const L={
+  today:{bg:'rgba(16,22,44,.92)',extra:'',rim:'linear-gradient(90deg,rgba(47,230,196,.65),rgba(255,255,255,.08),rgba(240,138,62,.65))'},
+  light:{bg:'linear-gradient(180deg,rgba(30,40,74,.86),rgba(14,20,40,.88))',extra:`<div class="abs" style="left:0;right:0;top:0;height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.55),transparent)"></div>`,rim:'linear-gradient(90deg,rgba(47,230,196,.7),rgba(255,255,255,.15),rgba(240,138,62,.7))'},
+  medium:{bg:'linear-gradient(180deg,rgba(60,80,130,.55),rgba(20,28,56,.72) 60%,rgba(14,20,40,.78))',extra:`<div class="abs" style="left:0;right:0;top:0;height:1.5px;background:linear-gradient(90deg,transparent 5%,rgba(255,255,255,.8),transparent 95%)"></div><div class="abs" style="inset:0;background:linear-gradient(115deg,transparent 30%,rgba(255,255,255,.07) 38%,transparent 46%)"></div><div class="abs" style="left:0;right:0;top:0;height:40%;background:linear-gradient(rgba(255,255,255,.06),transparent)"></div>`,rim:'linear-gradient(90deg,rgba(47,230,196,.8),rgba(255,255,255,.3),rgba(240,138,62,.8))'},
+  strong:{bg:'linear-gradient(180deg,rgba(90,120,180,.40),rgba(28,38,72,.58) 55%,rgba(14,20,40,.66))',extra:`<div class="abs" style="left:0;right:0;top:0;height:2px;background:linear-gradient(90deg,transparent 2%,#fff,transparent 98%);opacity:.9"></div><div class="abs" style="inset:0;background:linear-gradient(115deg,transparent 25%,rgba(255,255,255,.12) 33%,transparent 40%,transparent 60%,rgba(255,255,255,.06) 64%,transparent 68%)"></div><div class="abs" style="left:0;right:0;top:0;height:45%;background:linear-gradient(rgba(255,255,255,.10),transparent)"></div><div class="abs" style="inset:0;box-shadow:inset 0 0 0 1px rgba(255,255,255,.12),inset 0 -20px 40px rgba(47,230,196,.06)"></div><div class="abs" style="inset:0;opacity:.18;background-image:radial-gradient(rgba(255,255,255,.5) .5px,transparent .6px);background-size:3px 3px"></div>`,rim:'linear-gradient(90deg,#2FE6C4,rgba(255,255,255,.5),#F08A3E)'}
+ }[level];
+ const rows=[['V','VEX','#7b68ee','Overpaid by 6◆, no change','10◆'],['N','NYRA','#e05ad0','deciding…','4◆'],['K','KORR','#ff8a5c','waiting…','4◆'],['Z','ZAEL','#c6e86a','waiting…','4◆']];
+ const rh=56,W=1000,top=60+hdr;
+ const H=top+pad+2*rh+gap+pad+6;
+ let r='';rows.forEach((p,i)=>{const x=pad+(i%2)*((W-2*pad-gap)/2+gap),y=top+pad+Math.floor(i/2)*(rh+gap),w=(W-2*pad-gap)/2;
+  r+=`<div class="abs" style="left:${x}px;top:${y}px;width:${w}px;height:${rh}px;border-radius:8px;background:rgba(255,255,255,${level==='today'?.02:.05});${level==='today'?'':'border:1px solid rgba(255,255,255,.06)'}"><div class="abs" style="left:${pad}px;top:13px;width:30px;height:30px;border-radius:50%;background:${p[2]};font-family:Orbitron;font-weight:900;font-size:14px;display:flex;align-items:center;justify-content:center">${p[0]}</div><div class="abs O" style="left:${pad+42}px;top:8px;font-weight:800;font-size:18px">${p[1]}</div><div class="abs" style="left:${pad+42}px;top:30px;color:var(--mu);font-size:14px">owes 4◆</div><div class="abs" style="left:200px;top:18px;color:${p[3].startsWith('deciding')?'#F2C14E':'var(--mu)'};font-size:15px">${p[3]}</div><div class="abs O" style="right:${pad}px;top:16px;font-weight:800;font-size:19px">${p[4]}</div></div>`});
+ return `<div class="abs" style="left:40px;top:40px;width:${W}px;height:${H}px;border-radius:16px;overflow:hidden;background:${L.bg};box-shadow:0 10px 30px rgba(0,0,0,.45)">${L.extra}
+  <div class="abs" style="left:${pad+4}px;top:${12+hdr/2}px;display:flex;align-items:center;gap:14px"><div style="width:24px;height:34px;border-radius:3px;background:#F7A83A"></div><div class="O" style="font-weight:900;font-size:26px">TAX LEVY <span style="color:${SYS.Andromeda}">Andromeda</span> 4◆ each</div></div><div class="abs O" style="right:${pad+4}px;top:${18+hdr/2}px;font-weight:900;font-size:22px;color:var(--ac)">TUNA-D</div>${r}</div>
+  <div class="abs" style="left:40px;top:40px;width:${W}px;height:${H}px;border-radius:16px;padding:1.5px;background:${L.rim};-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude"></div>`;
+}
+(function(){
+ const grid=document.getElementById('glassGrid');
+ const bgx=`<div class="abs" style="left:640px;top:70px;width:300px;height:300px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#b490ff,#4b2a9a 60%,#1a0f3a);box-shadow:0 0 60px rgba(150,100,255,.3)"></div><div class="abs" style="left:560px;top:250px;width:460px;height:60px;border-radius:50%;border:6px solid rgba(200,170,255,.4);transform:rotate(-12deg)"></div>`+card({kind:'planet',sys:'Andromeda',val:4,x:420,y:160,s:.55})+card({kind:'planet',sys:'Orion',val:2,x:140,y:200,s:.55});
+ [['today','TODAY · 12 / 8 px','#10162C at 92 %, a 1.5 px rim, a drop shadow. Reads as a dark box; the planet behind is gone.'],
+  ['light','LIGHT GLASS · 18 / 12 px','Same darkness, but a vertical light gradient, a white top edge and faintly lit rows give it a glass surface.'],
+  ['medium','MEDIUM GLASS · 18 / 12 px','Around 65-75 % opacity: the planet shows through, a diagonal sheen crosses the panel, the top 40 % is lit, the rim is brighter.'],
+  ['strong','STRONG GLASS · 18 / 12 px','Around 50-60 %: clearly see-through, a bright top edge, two sheens, an inner rim and a fine grain so it reads as a material, not a hole.']]
+ .forEach(([k,n,d])=>cell(grid,n,d,bgx+glassLedger(k),1080,300,k==='today'));
+})();
+
+/* ---------- 5 CARDS ---------- */
+const cst={t:18,a:120,d:0};
+function drawCards(){
+ const items=[
+  {kind:'planet',sys:'Andromeda',val:4},
+  {kind:'dual',sys:'Cassiopeia',sys2:'Centaurus',val:3},
+  {kind:'tax',name:'Regional Tax Levy',text:'Every opponent pays you the Tax of your Draco or Andromeda.',val:1},
+  {kind:'action',name:'Warp Jump',text:'Draw 2 cards.',val:1},
+  {kind:'tax',name:'Universal Tax Levy',text:'One opponent pays you the Tax of any Star System you own.',val:3},
+ ];
+ let h='';items.forEach((o,i)=>{h+=card({...o,x:20+i*236,y:30,title:cst.t,art:cst.a,duo:cst.d})});
+ const host=document.getElementById('cardIn');host.innerHTML=h;
+ // the art only grows as far as the body text still fits (as StackArtAndPlate does in Unity)
+ host.querySelectorAll('.cd').forEach((c,i)=>{const art=c.querySelector('.art'),body=c.querySelector('.body');let a=cst.a;
+  while(body.scrollHeight>body.clientHeight+1&&a>80){a-=2;art.style.height=a+'px'}
+  host.insertAdjacentHTML('beforeend',`<div class="abs" style="left:${20+i*236}px;top:316px;width:200px;text-align:center;font-size:14px;color:var(--mu)">art ${a}px${a<cst.a?' (text-limited)':''}</div>`)});
+}
+function barSel(id,key,num=true){document.getElementById(id).addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;[...e.currentTarget.querySelectorAll('button')].forEach(x=>x.classList.toggle('on',x===b));cst[key]=parseFloat(b.dataset.v);drawCards()})}
+barSel('ttlBar','t');barSel('artBar','a');barSel('duoBar','d');drawCards();
+
+/* ---------- 6 MINI SIZE ---------- */
+function podsStrip(scale,reveal){
+ const pods=[['VEX','V','#6b55d8',15,3,[['Aquila',1,3],['Orion',2,4],['Cassiopeia',1,3],['Cygnus',1,3],['Centaurus',1,3],['Andromeda',1,3]]],
+  ['NYRA','N','#d04ab8',14,1,[['Andromeda',1,3],['Lyra',2,2],['Centaurus',1,3]]],
+  ['KORR','K','#e0703a',0,6,[['Cassiopeia',1,3],['Pegasus',1,3],['Cygnus',1,3],['Draco',1,2]]],
+  ['ZAEL','Z','#7bc77b',2,6,[['Pegasus',2,3],['Lyra',1,2],['Centaurus',2,3]]]];
+ let h='';const podW=360,area=1888,slot=area/4;
+ pods.forEach((p,i)=>{
+  const px=16+i*slot+(slot-podW)/2;h+=podHead(p[0],p[1],p[2],p[3],p[4],px,16);
+  const s=scale,cw=200*s;
+  const n=p[5].length, natural=n*cw+(n-1)*14, avail=slot-20;
+  const step=natural>avail?(avail-cw)/(n-1):cw+14;
+  const x0=16+i*slot+(slot-((n-1)*step+cw))/2;
+  p[5].forEach(([sys,c,of],j)=>{
+   const x=x0+j*step,y=112;
+   for(let k=0;k<c;k++)h+=card({kind:'planet',sys,val:1,x,y:y+k*reveal*s,s});
+   const H=280*s+(c-1)*reveal*s;
+   if(c===of)h+=`<div class="abs" style="left:${x-4}px;top:${y-4}px;width:${cw+8}px;height:${H+8}px;border-radius:6px;border:1.5px solid ${hex(SYS[sys],.7)}"></div>`;
+   h+=`<div class="lbl" style="left:${x-16}px;width:${cw+32}px;top:${y+H+6}px;color:${SYS[sys]};font-size:${Math.max(12,13*scale/.2*0.75)}px">${c===of?'★ ':''}${c}/${of} · 2◆</div>`;
+  });
+ });
+ h+=`<div class="abs" style="left:0;right:0;top:270px;height:1px;border-top:1px dashed rgba(255,140,90,.6)"></div><div class="abs O" style="left:820px;top:282px;font-weight:900;font-size:34px;color:var(--ac)">TUNA-D'S TURN</div><div class="abs" style="left:1800px;top:274px;font-size:13px;color:#ff8c5a">banner →</div>`;
+ return h;
+}
+(function(){
+ const grid=document.getElementById('miniGrid');
+ [[.2,82,'TODAY · scale ≈ 0.20','Each covered card shows 82 px of itself, so a 2-card stack is as tall as a card and a half; height caps the scale at ~0.20.'],
+  [.25,40,'+25 % · scale 0.25','Covered cards show only their colour band and chip (40 px). Same height as today.'],
+  [.28,34,'+40 % · scale 0.28','Covered cards show 34 px. Vex\'s six groups just fit side by side; a seventh would start to overlap.'],
+  [.32,30,'+60 % · scale 0.32','The largest that stays clear of the turn banner with a 3-card stack. Six groups already overlap slightly.']]
+ .forEach(([s,r,n,d],i)=>cell(grid,n,d,podsStrip(s,r),1920,330,i===0));
+})();
+
+/* ---------- 7 LANDING GHOST POLISHED ---------- */
+function ghostScene(v){
+ const F={x:40,y:30,w:1080,h:370},s=.5,rv=82,colW=100,gap=60,ch=140;
+ const groups=[['Orion',1,4],['Lyra',1,2],['Draco',1,2]];
+ const x0=F.x+(F.w-(groups.length*colW+(groups.length-1)*gap))/2-80;
+ let h=`<div class="abs" style="left:${F.x}px;top:${F.y}px;width:${F.w}px;height:${F.h}px;border-radius:14px;background:rgba(8,12,28,.55)"></div>`;
+ const cols=groups.map(([sys,n,of],i)=>({sys,n,of,x:x0+i*(colW+gap),y:F.y+70}));
+ cols.forEach(c=>{h+=`<div class="lbl" style="left:${c.x-30}px;width:${colW+60}px;top:${c.y-26}px;color:${SYS[c.sys]};font-size:15px">${c.sys.toUpperCase()} ${c.n}/${c.of}</div>`+card({kind:'planet',sys:c.sys,val:1,x:c.x,y:c.y,s})});
+ const spots=[{x:x0+3*(colW+gap),y:F.y+70,c:'#2FE6C4',lab:'NEW GROUP'},{x:cols[1].x,y:cols[1].y+rv*s,c:SYS.Lyra,lab:'LYRA 2/2 ★'}];
+ spots.forEach((p,i)=>{const c=p.c,br='animation:breathe 2.2s ease-in-out infinite;';
+  // the slot under the Lyra card only shows below the card (Q5)
+  const open=h.length;
+  if(v===0){ // hologram card
+   h+=`<div class="abs" style="left:${p.x-14}px;top:${p.y+ch-6}px;width:${colW+28}px;height:16px;border-radius:50%;background:radial-gradient(ellipse,${hex(c,.6)},transparent 70%);${br}"></div>
+   <div class="abs" style="left:${p.x}px;top:${p.y}px;width:${colW}px;height:${ch}px;border-radius:7px;border:1.5px solid ${hex(c,.85)};background:linear-gradient(to top,${hex(c,.22)},${hex(c,.04)});overflow:hidden;box-shadow:0 0 14px ${hex(c,.35)};${br}">
+    <div class="abs" style="inset:0;background:repeating-linear-gradient(0deg,${hex(c,.10)} 0 1px,transparent 1px 4px)"></div>
+    <div class="abs O" style="left:0;right:0;top:44px;text-align:center;font-size:30px;font-weight:300;color:${c}">+</div></div>`;
+   if(i===0)h+=`<div class="lbl" style="left:${p.x-40}px;width:${colW+80}px;top:${p.y+ch+14}px;color:${c};font-size:12px;letter-spacing:2px">${p.lab}</div>`;
+  } else if(v===1){ // blueprint
+   const L=12,st=`position:absolute;width:${L}px;height:${L}px;border-color:${c};border-style:solid;`;
+   h+=`<div class="abs" style="left:${p.x}px;top:${p.y}px;width:${colW}px;height:${ch}px;border-radius:6px;border:1px dashed ${hex(c,.55)};background-image:linear-gradient(${hex(c,.07)} 1px,transparent 1px),linear-gradient(90deg,${hex(c,.07)} 1px,transparent 1px);background-size:10px 10px;${br}"></div>
+   <div style="${st}left:${p.x-3}px;top:${p.y-3}px;border-width:2px 0 0 2px"></div><div style="${st}left:${p.x+colW-L+3}px;top:${p.y-3}px;border-width:2px 2px 0 0"></div><div style="${st}left:${p.x-3}px;top:${p.y+ch-L+3}px;border-width:0 0 2px 2px"></div><div style="${st}left:${p.x+colW-L+3}px;top:${p.y+ch-L+3}px;border-width:0 2px 2px 0"></div>
+   <div class="abs" style="left:${p.x+colW/2-18}px;top:${p.y+ch/2-18}px;width:36px;height:36px;border-radius:50%;border:1.5px solid ${hex(c,.7)}"></div><div class="abs" style="left:${p.x+colW/2-30}px;top:${p.y+ch/2-6}px;width:60px;height:12px;border-radius:50%;border:1px solid ${hex(c,.5)};transform:rotate(-15deg)"></div>`;
+   if(i===0)h+=`<div class="lbl" style="left:${p.x-40}px;width:${colW+80}px;top:${p.y+ch+12}px;color:${c};font-size:12px;letter-spacing:2px">${p.lab}</div>`;
+  } else { // afterimage
+   h+=`<div class="abs" style="left:${p.x-6}px;top:${p.y-30}px;width:${colW+12}px;height:${ch+40}px;background:linear-gradient(to bottom,transparent,${hex(c,.12)} 60%,${hex(c,.22)});border-radius:8px;filter:blur(2px);${br}"></div>
+   <div style="opacity:.32;${br}">${card({kind:'planet',sys:'Lyra',val:1,x:p.x,y:p.y,s})}</div>
+   <div class="abs" style="left:${p.x}px;top:${p.y}px;width:${colW}px;height:${ch}px;border-radius:7px;border:1.5px solid ${hex(c,.7)}"></div>
+   <div class="abs" style="left:${p.x-4}px;top:${p.y+ch+4}px;width:${colW+8}px;height:3px;border-radius:2px;background:${c};box-shadow:0 0 10px ${c}"></div>`;
+  }
+  if(i===1){const body=h.slice(open);h=h.slice(0,open)+`<div class="abs" style="inset:0;clip-path:inset(${cols[1].y+ch}px 0 0 0)">${body}</div>`}
+  if(v===2)h+=`<div class="lbl" style="left:${p.x-40}px;width:${colW+80}px;top:${p.y+ch+14}px;color:${c};font-size:12px;letter-spacing:2px">${p.lab}</div>`;
+ });
+ h+=card({kind:'planet',sys:'Lyra',val:1,x:930,y:200,s:.62,r:-6});
+ return h;
+}
+(function(){
+ const grid=document.getElementById('ghostGrid');
+ [['C1 · HOLOGRAM CARD','Each landing spot is a hologram of a card: a thin solid frame, a light that rises from the bottom, fine scan lines and a "+", standing on a soft glow. "NEW GROUP" under the empty spot.'],
+  ['C2 · BLUEPRINT','Each spot is drawn like a blueprint: a fine grid inside a thin dashed frame, four corner ticks and a small planet-and-orbit sign. Technical and calm.'],
+  ['C3 · AFTERIMAGE','Each spot shows a faint copy of the card you hold, exactly as it would land, in a column of light with a bright landing bar under it. It also says what happens: "NEW GROUP", or "LYRA 2/2 ★" when it would complete the group.']]
+ .forEach(([n,d],i)=>cell(grid,n,d,ghostScene(i),1160,430,false));
+})();
+
+/* ---------- 8 TWO TIERS NO SLOTS ---------- */
+let tiersMode=0;
+function tiersRow(moment){
+ const paid=[0,2,3][moment],picked=moment>0,owe=3;
+ const pickedCards=moment===0?'':`<div class="abs" style="left:210px;top:6px;display:flex;gap:8px">${card({kind:'planet',sys:'Orion',val:2,s:.22}).replace('position:absolute','position:relative').replace(/left:0px;top:0px;/,'')}</div>`;
+ const showCards=tiersMode===1&&picked;
+ const paidX=showCards?300:210, enough=paid>=owe;
+ const bar=Math.min(1,paid/owe)*100;
+ return `<div class="abs" style="left:20px;top:0;width:1080px;height:128px;border-radius:8px;background:rgba(255,255,255,.02)">${who(14,14).replace('owes 1◆',`owes ${owe}◆`)}
+ ${showCards?`<div class="abs" style="left:210px;top:6px;width:44px;height:62px">${card({kind:'planet',sys:'Orion',val:2,s:.22})}<div class="abs" style="left:36px;top:-6px;width:16px;height:16px;border-radius:50%;background:#1a2440;border:1px solid #3a4568;color:#dfe5f5;font-size:11px;display:flex;align-items:center;justify-content:center">×</div></div>`:''}
+ <div class="abs O" style="left:${paidX}px;top:14px;font-weight:900;font-size:24px;color:${enough?'#5FD36A':PAYC}">Paid ${paid}◆ / ${owe}◆</div><div class="abs" style="left:${paidX}px;top:48px;width:${1060-paidX}px;height:5px;border-radius:3px;background:#2a3354"><div style="width:${bar}%;height:100%;border-radius:3px;background:${enough?'#5FD36A':'#E0B23C'}"></div></div>
+ <div class="abs" style="right:16px;top:70px;display:flex;gap:16px;align-items:center"><div class="O" style="color:${picked?'#dfe5f5':'#4a5370'};font-size:14px;letter-spacing:1px;margin-right:6px">↺ UNDO</div>${B('🛡 RAISE SHIELDS',230,44,'transparent','#7ff2dc','1.5px solid #2FE6C4')}${B(enough?'PAY 3◆':'PAY',190,44,enough?'#E0B23C':'#5a4a1c',enough?'#1a1404':'#c9b27a',0,17)}</div></div>`;
+}
+function drawTiers(){
+ const grid=document.getElementById('tiersGrid');grid.innerHTML='';
+ [['NOTHING PICKED YET','PAY is dimmed until the picked cards cover the debt (or you have picked everything you can pay with); UNDO is greyed with nothing to undo.'],['ORION PICKED (2◆ of 3◆)','The bar fills gold.'],['ENOUGH (Orion + Lyra, 3◆ of 3◆)','"Paid" turns green and PAY lights up with the amount.']]
+ .forEach(([n,d],i)=>{const H=72+128+18+120;cell(grid,n,d,ledgerShell(`<div class="abs" style="left:0;top:72px;width:100%">${tiersRow(i)}</div><div class="abs" style="left:0;top:${72+128+14}px;width:100%">${otherRows(0).replace(/1◆/g,'3◆')}</div>`,H).replace('1◆ each','3◆ each'),1160,H+40,false)});
+ fitAll();
+}
+document.getElementById('tiersBar').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;[...e.currentTarget.querySelectorAll('button')].forEach(x=>x.classList.toggle('on',x===b));tiersMode=+b.dataset.v;drawTiers()});
+drawTiers();
+
+/* tabs + fit */
+document.getElementById('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;document.querySelectorAll('#tabs button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===b.dataset.t));fitAll()});
+if(location.hash){const hs=location.hash.slice(1),di=hs.indexOf('.'),t=di<0?hs:hs.slice(0,di),o=di<0?'':hs.slice(di+1);const b=document.querySelector(`#tabs button[data-t="${t}"]`);b&&b.click();
+ if(o&&t==='tiers')document.querySelector(`#tiersBar button[data-v="${+o-1}"]`).click();
+ if(o&&t==='card'){const [ti,ar,du]=o.split('-');[['ttlBar',ti],['artBar',ar],['duoBar',du]].forEach(([id,v])=>{const x=document.querySelector(`#${id} button[data-v="${v}"]`);x&&x.click()})}}
+addEventListener('resize',fitAll);document.fonts&&document.fonts.ready.then(fitAll);fitAll();
+</script>
+</body>
+</html>

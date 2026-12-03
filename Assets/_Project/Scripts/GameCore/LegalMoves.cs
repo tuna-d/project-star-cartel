@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -39,6 +40,17 @@ namespace StarCartel.GameCore
         /// <summary>The discard the player must make at the end of their turn, or null.</summary>
         public DiscardChoice Discard { get; }
 
+        private LegalMoves(PlayerId? player, IReadOnlyList<Command> commands, IReadOnlyDictionary<int, IReadOnlyList<Command>> playsByCard,
+            PaymentChoice payment, DiscardChoice discard, PaymentChoice paymentOnDecline)
+        {
+            Player = player;
+            Commands = commands;
+            _playsByCard = playsByCard;
+            Payment = payment;
+            Discard = discard;
+            PaymentOnDecline = paymentOnDecline;
+        }
+
         private LegalMoves(PlayerId? player, IReadOnlyList<(Card Card, Command Play)> plays, IReadOnlyList<Command> otherCommands,
             PaymentChoice payment, DiscardChoice discard, PaymentChoice paymentOnDecline = null)
         {
@@ -58,6 +70,22 @@ namespace StarCartel.GameCore
         /// </summary>
         public IReadOnlyList<Command> PlaysOf(Card card) =>
             _playsByCard.TryGetValue(card.InstanceId, out var plays) ? plays : NoCommands;
+
+        /// <summary>
+        /// These moves with only the <see cref="Commands"/> that <paramref name="allowed"/> accepts, and only those plays of
+        /// each card. A payment or a discard to choose stays as it is. A narrowing of what is legal, never a widening.
+        /// </summary>
+        public LegalMoves Restrict(Func<Command, bool> allowed) => new LegalMoves(Player,
+            Commands.Where(allowed).ToArray(),
+            _playsByCard.ToDictionary(p => p.Key, p => (IReadOnlyList<Command>)p.Value.Where(allowed).ToArray()),
+            Payment, Discard, PaymentOnDecline);
+
+        /// <summary>
+        /// Whether the player a decision waits on has no real choice: a payment or a discard that is forced, or exactly one
+        /// command to submit (ending their turn with nothing to play, declining with no Raise Shields in hand).
+        /// </summary>
+        public bool HasSingleOption =>
+            Payment != null ? Payment.IsForced : Discard != null ? Discard.IsForced : Commands.Count == 1;
 
         internal static LegalMoves None { get; } = new LegalMoves(null, NoPlays, NoCommands, null, null);
 
@@ -105,6 +133,12 @@ namespace StarCartel.GameCore
             chosen.Sum(c => c.Definition.CashValue) >= Amount || chosen.Count == Cards.Count;
 
         /// <summary>
+        /// Whether the payer has no real choice: they must give everything they have (it is worth no more than the
+        /// debt), or only one of their cards is worth anything. Cards worth nothing are not a choice.
+        /// </summary>
+        public bool IsForced => Value <= Amount || Cards.Count(c => c.Definition.CashValue > 0) <= 1;
+
+        /// <summary>
         /// The cheapest cards that settle the payment: the smallest total Cash Value of at least <see cref="Amount"/>,
         /// keeping as many Planets on the Table as that allows and then paying with as few cards as it allows; all of
         /// <see cref="Cards"/> when they are worth less.
@@ -146,6 +180,9 @@ namespace StarCartel.GameCore
         public IReadOnlyList<Card> Cards { get; }
 
         public int Count { get; }
+
+        /// <summary>Whether the player has no real choice: the whole hand goes.</summary>
+        public bool IsForced => Count >= Cards.Count;
 
         public DiscardChoice(IReadOnlyList<Card> cards, int count)
         {

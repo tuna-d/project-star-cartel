@@ -83,7 +83,7 @@ namespace StarCartel.Tests
             Assert.AreEqual(CoreInfo.BountyAmount, decision.Amount);
             var view = game.ViewFor(P0);
             Assert.AreEqual(1, view.PlaysThisTurn);
-            Assert.AreEqual(1, view.DiscardPileSize);
+            Assert.AreEqual(1, view.PlayedPileSize);
             Assert.AreSame(decision, view.PendingDecision);
         }
 
@@ -347,7 +347,7 @@ namespace StarCartel.Tests
             var game = GameWhere(new[] { GalacticGala }, new CardDefinition[0], new[] { Money2 });
             OpponentsPrepare(game, new CardDefinition[0], new[] { Money2 });
 
-            var events = GameAssert.AcceptedUnshielded(game, new PlayAction(P0, InHand(game, P0, GalacticGala).InstanceId)).Events;
+            var events = GameAssert.Accepted(game, new PlayAction(P0, InHand(game, P0, GalacticGala).InstanceId)).Events;
 
             var skipped = events.OfType<PaymentMade>().Single();
             Assert.AreEqual(P1, skipped.Payer);

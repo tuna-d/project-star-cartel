@@ -64,6 +64,27 @@ namespace StarCartel.GameCore
         /// </summary>
         public static IReadOnlyList<PlanetGroup> CountedCompleteSystems(IEnumerable<PlanetGroup> groups) =>
             groups.Where(g => g.IsComplete).GroupBy(g => g.System).Select(g => g.First()).ToArray();
+
+        /// <summary>
+        /// The indexes, in <paramref name="groups"/>, of the Planet Groups whose next Planet wins the game for their owner
+        /// at Match Point: the group that Planet would join (the first of its Star System that is not complete) is one
+        /// Planet short, and its Star System differs from every counted Complete System. Empty away from Match Point.
+        /// </summary>
+        public static IReadOnlyList<int> WinningGroupIndexes(IReadOnlyList<PlanetGroup> groups)
+        {
+            var counted = CountedCompleteSystems(groups);
+            var winning = new List<int>();
+            if (!CoreInfo.IsMatchPoint(counted.Count)) return winning;
+            for (var i = 0; i < groups.Count; i++)
+            {
+                var group = groups[i];
+                if (group.IsComplete || counted.Any(c => c.System == group.System)) continue;
+                if (group.Cards.Count != StarSystems.Get(group.System).Size - 1) continue;
+                if (groups.First(g => g.System == group.System && !g.IsComplete) != group) continue;
+                winning.Add(i);
+            }
+            return winning;
+        }
     }
 
     /// <summary>

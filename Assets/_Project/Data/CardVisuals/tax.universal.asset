@@ -28,7 +28,7 @@ MonoBehaviour:
   - {r: 0.2627451, g: 0.38039216, b: 0.93333334, a: 1}
   - {r: 0.627451, g: 0.40784314, b: 0.22745098, a: 1}
   - {r: 0.70980394, g: 0.9019608, b: 0.11372549, a: 1}
-  ruleText: One opponent pays you the Tax of any Star System you own.
+  ruleText: One opponent pays your Star System's Tax.
   fullRuleText: Choose any Star System you own and one opponent. They pay you that
     system's current Tax. Play a Double Tax with it to double the amount. Or play
     into your Vault as cash.

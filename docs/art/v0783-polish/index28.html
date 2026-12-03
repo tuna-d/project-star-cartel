@@ -1,0 +1,362 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>v0.7.8.3 polish · mockups</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;800;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0A0E1A;--s1:#121A30;--s2:#1A2440;--well:#0E1528;--ac:#2FE6C4;--tx:#EEF1FB;--mu:#8C97B8;--gold:#F2C14E;--red:#FF4D6D}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:Rajdhani,sans-serif}
+header{padding:18px 20px 4px}
+h1{font-family:Orbitron;font-size:20px;margin:0 0 4px;letter-spacing:1px}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 0}
+nav a{font-family:Orbitron;font-size:11px;letter-spacing:1px;color:var(--ac);text-decoration:none;border:1px solid var(--s2);padding:5px 10px;border-radius:4px}
+section{padding:10px 20px 26px}
+section>h2{font-family:Orbitron;font-size:16px;letter-spacing:1px;margin:16px 0 4px}
+p.note{margin:0;color:var(--mu);font-size:16px;max-width:1100px;line-height:1.3}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(440px,1fr));gap:14px;margin-top:12px;max-width:1900px}
+@media (max-width:600px){header,section{padding-left:16px;padding-right:16px}.grid{grid-template-columns:1fr}.floor{zoom:.7;gap:30px}.bar{zoom:.75}.pay{zoom:.8}.tabs{zoom:.7}}
+.cell{background:linear-gradient(180deg,#101832,#0C1226);border:1px solid var(--s2);border-radius:12px;padding:16px;min-width:0;position:relative;overflow:hidden}
+.cell.cur{border-style:dashed}
+.cell h3{font-family:Orbitron;font-size:14px;letter-spacing:1px;margin:0 0 2px;color:var(--ac)}
+.cell.cur h3{color:var(--mu)}
+.cell p{margin:0 0 12px;color:var(--mu);font-size:15px;line-height:1.25}
+.toggles{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 0}
+.toggles button{font-family:Orbitron;font-size:10px;letter-spacing:1px;background:var(--s2);color:var(--mu);border:1px solid transparent;padding:6px 10px;border-radius:4px;cursor:pointer}
+.toggles button.on{color:var(--tx);border-color:var(--ac)}
+.gem{display:inline-block;width:.72em;height:.62em;margin-left:2px;vertical-align:-.02em;background:currentColor;clip-path:polygon(18% 0,82% 0,100% 30%,50% 100%,0 30%)}
+
+/* ---------- floor ---------- */
+.floor{display:flex;gap:44px;justify-content:center;align-items:flex-start;padding:6px 0 4px;min-height:330px}
+.fcol{position:relative;width:96px;display:flex;flex-direction:column;align-items:center}
+.fhead{font-family:Orbitron;font-weight:800;font-size:12px;letter-spacing:.5px;white-space:nowrap;height:18px;display:flex;align-items:center;gap:4px}
+.fhead .cnt{color:var(--tx);font-weight:700}
+.stack{position:relative;width:96px}
+.pc{position:absolute;left:0;width:96px;height:134px;border-radius:6px;border:2px solid var(--c);background:linear-gradient(170deg,color-mix(in srgb,var(--c) 18%,#121A30),#0D1328 70%);box-shadow:0 3px 10px rgba(0,0,0,.55);overflow:hidden}
+.pc .band{height:13px;background:var(--c);color:var(--bt,#0A0E1A);font-family:Orbitron;font-size:7px;font-weight:800;letter-spacing:1px;display:flex;align-items:center;justify-content:center}
+.pc .pill{position:absolute;left:4px;top:16px;font-family:Orbitron;font-size:8px;font-weight:800;background:#0D1328;border:1.5px solid #5EE0F0;border-radius:8px;padding:0 5px;color:#fff;line-height:12px}
+.pc .orb{position:absolute;left:50%;top:22px;width:30px;height:30px;margin-left:-15px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff,var(--c) 45%,#111 100%);opacity:.9}
+.pc .rows{position:absolute;left:6px;right:6px;top:62px;font-size:9.5px;line-height:12.5px;color:#C9D1EA}
+.pc .rows div{display:flex;justify-content:space-between;padding:0 3px;border-radius:3px}
+.pc .rows .top{color:var(--ac)}
+.pc .rows .now{background:rgba(242,193,78,.18);color:var(--gold);font-weight:700;box-shadow:inset 0 0 0 1px rgba(242,193,78,.55)}
+.pc .kind{position:absolute;bottom:4px;left:0;right:0;text-align:center;font-family:Orbitron;font-size:6.5px;letter-spacing:1.5px;color:#7F89A8}
+.slot{position:absolute;left:0;width:96px;height:24px;border:1.5px dashed rgba(238,241,251,.28);border-top:none}
+.slot.first{border-top:1.5px dashed rgba(238,241,251,.28)}
+.rim{position:absolute;left:-4px;top:-4px;right:-4px;border:1.5px solid var(--c);border-radius:8px;pointer-events:none;box-shadow:0 0 10px 2px color-mix(in srgb,var(--c) 60%,transparent);animation:breath 2.6s ease-in-out infinite}
+@keyframes breath{0%,100%{box-shadow:0 0 4px 0 color-mix(in srgb,var(--c) 30%,transparent)}50%{box-shadow:0 0 14px 4px color-mix(in srgb,var(--c) 75%,transparent)}}
+.taxpill{font-family:Orbitron;font-weight:800;font-size:11px;color:var(--gold)}
+.taxchip{margin-top:6px;font-family:Orbitron;font-weight:800;font-size:11px;letter-spacing:.5px;color:var(--gold);border:1px solid rgba(242,193,78,.6);background:rgba(242,193,78,.08);border-radius:10px;padding:2px 8px;white-space:nowrap}
+.taxchip small{font-size:8px;letter-spacing:1.5px;color:#C9B27A;margin-right:4px}
+.taxchip.full{background:var(--gold);color:#0A0E1A;border-color:var(--gold)}
+.taxchip.full small{color:#3B300F}
+.ladder{display:flex;gap:3px;margin-top:3px;height:16px;align-items:center}
+.ladder span{font-family:Orbitron;font-size:9px;font-weight:700;color:#5D6788;border:1px solid #2A3760;border-radius:3px;padding:0 4px;line-height:13px}
+.ladder span.now{color:#0A0E1A;background:var(--gold);border-color:var(--gold)}
+.ladder span.next{color:#C9B27A;border-color:rgba(242,193,78,.45)}
+.coin{position:absolute;right:-9px;width:30px;height:30px;border-radius:50%;background:radial-gradient(circle,#2A2410 55%,transparent 56%),conic-gradient(var(--gold) 0 10%,#fff3 0 15%,var(--gold) 0 35%,#fff3 0 40%,var(--gold) 0 60%,#fff3 0 65%,var(--gold) 0 85%,#fff3 0 90%,var(--gold) 0);
+  display:flex;align-items:center;justify-content:center;font-family:Orbitron;font-weight:900;font-size:11px;color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.6);z-index:9}
+
+/* ---------- choice bar ---------- */
+.stage{display:flex;justify-content:center;padding:18px 0 10px}
+.bar{display:flex;align-items:stretch;gap:6px;background:rgba(18,26,48,.94);border:2px solid #24546A;border-radius:6px;padding:6px;flex-wrap:wrap;justify-content:center}
+.bar .q{font-family:Rajdhani;font-weight:700;font-size:17px;padding:0 10px;display:flex;align-items:center;white-space:nowrap}
+.sbtn{position:relative;font-family:Orbitron;font-weight:700;font-size:13px;letter-spacing:.5px;background:#0F1A33;color:var(--tx);border:0;border-left:4px solid var(--c);padding:10px 14px;min-height:42px;cursor:pointer;display:flex;align-items:center;gap:8px;white-space:nowrap;transition:background .15s}
+.sbtn:hover{background:#18264A}
+.sbtn.cancel{border-left-color:transparent;background:#16203C}
+.sbtn .amt{color:var(--gold);font-weight:800}
+.sbtn .x2{font-size:9px;color:#C9B27A;margin-left:-4px}
+.sbtn.two{flex-direction:column;align-items:flex-start;gap:1px;padding:6px 14px}
+.sbtn.two .amt{font-size:11px}
+.sbtn.two .amt i{font-style:normal;font-family:Rajdhani;font-size:12px;color:#C9B27A;font-weight:600;margin-left:3px}
+.sbtn .tag{position:absolute;right:-6px;top:-9px;background:var(--gold);color:#0A0E1A;font-size:10px;font-weight:900;border-radius:9px;padding:1px 6px;box-shadow:0 2px 6px rgba(0,0,0,.5)}
+.sbtn.best{box-shadow:inset 0 0 0 1.5px var(--gold)}
+.sbtn .bestl{position:absolute;left:50%;transform:translateX(-50%);bottom:-8px;background:var(--gold);color:#0A0E1A;font-size:7px;letter-spacing:1.5px;font-weight:900;border-radius:3px;padding:0 5px;line-height:11px}
+.sbtn .chip{width:26px;height:26px;border-radius:50%;flex:none;background:radial-gradient(circle,#2A2410 56%,transparent 57%),conic-gradient(var(--gold) 0 10%,#fff4 0 15%,var(--gold) 0 35%,#fff4 0 40%,var(--gold) 0 60%,#fff4 0 65%,var(--gold) 0 85%,#fff4 0 90%,var(--gold) 0);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:900;color:#fff}
+
+/* ---------- accordion ---------- */
+.pay{display:flex;justify-content:center;align-items:flex-start;padding:10px 0 0;min-height:430px}
+.acol{position:relative;width:110px}
+.cc{position:absolute;left:0;width:110px;height:154px;border-radius:7px;border:2px solid var(--c);background:linear-gradient(170deg,color-mix(in srgb,var(--c) 40%,#121A30),#0D1328 80%);box-shadow:0 4px 12px rgba(0,0,0,.6);cursor:pointer}
+.cc .ring{position:absolute;left:50%;top:50%;width:66px;height:66px;margin:-33px 0 0 -33px;border-radius:50%;border:8px dashed var(--c);display:flex;align-items:center;justify-content:center;font-family:Orbitron;font-weight:900;font-size:20px;background:radial-gradient(circle,color-mix(in srgb,var(--c) 30%,#0D1328) 60%,transparent 61%)}
+.cc .frame{position:absolute;inset:6px;border:1px solid color-mix(in srgb,var(--c) 70%,#fff);opacity:.6;border-radius:3px}
+.readout{font-family:Orbitron;font-size:10px;letter-spacing:1px;color:var(--mu);text-align:center;margin-top:6px}
+
+/* ---------- drawer vault ---------- */
+.drawer{background:rgba(18,60,64,.55);border:2px solid #2B8F86;border-radius:6px;padding:12px 14px;max-width:440px;margin:0 auto}
+.drawer .t{font-family:Orbitron;font-weight:800;font-size:15px;color:var(--ac);letter-spacing:1px;margin-bottom:8px}
+.drawer .systems{display:flex;gap:8px;margin-bottom:12px}
+.drawer .mini{width:62px;height:28px;border:1.5px solid var(--c);border-radius:3px;background:linear-gradient(90deg,var(--c) 0 50%,#0D1328 50%);opacity:.85}
+.drawer .vl{font-family:Orbitron;font-size:10px;letter-spacing:1.5px;color:var(--mu);margin-bottom:6px}
+.drawer .vl b{color:var(--tx)}
+.oldtile{display:inline-block;width:72px;height:40px;border:2px solid #DDE3F5;border-radius:3px;background:#0B1022;font-family:Orbitron;font-size:9px;padding:2px 4px;margin-right:6px}
+.vchips{display:flex;gap:6px}
+.vchip{width:38px;height:38px;border-radius:50%;border:5px dashed var(--c);background:radial-gradient(circle,color-mix(in srgb,var(--c) 30%,#0D1328) 62%,transparent 63%);display:flex;align-items:center;justify-content:center;font-family:Orbitron;font-weight:900;font-size:13px}
+.vmini{display:flex}
+.vmini .m{width:40px;height:56px;border-radius:4px;border:1.5px solid var(--c);background:linear-gradient(170deg,color-mix(in srgb,var(--c) 40%,#121A30),#0D1328 80%);margin-right:-6px;display:flex;align-items:center;justify-content:center;box-shadow:-2px 0 6px rgba(0,0,0,.5);transition:transform .2s cubic-bezier(.2,.8,.3,1)}
+.vmini .m:hover{transform:translateY(-6px)}
+.vmini .m i{width:26px;height:26px;border-radius:50%;border:4px dashed var(--c);display:flex;align-items:center;justify-content:center;font-style:normal;font-family:Orbitron;font-weight:900;font-size:10px}
+.vtext{display:flex;gap:5px;flex-wrap:wrap}
+.vtext span{font-family:Orbitron;font-weight:800;font-size:11px;border:1.5px solid var(--c);border-radius:4px;padding:2px 7px;background:#0D1328}
+
+/* ---------- online tab ---------- */
+.tabs{display:flex;align-items:flex-end;padding:20px 0 0 20px}
+.tab{font-family:Orbitron;font-weight:700;font-size:17px;letter-spacing:2px;height:44px;display:flex;align-items:center;padding:0 34px 0 24px}
+.tab.nm{background:var(--ac);color:#0A0E1A;clip-path:polygon(0 0,100% 0,calc(100% - 18px) 100%,0 100%)}
+.tab.on{background:#3A4560;color:#9AA4C0;gap:10px;clip-path:polygon(18px 0,100% 0,calc(100% - 18px) 100%,0 100%);padding-left:34px}
+.tab.on.gap{margin-left:14px}
+.tab.on.join{margin-left:-14px}
+.tab.on svg{width:14px;height:16px}
+.panel{border:1.5px solid var(--ac);border-top:none;height:60px;margin:0 20px 0 20px;background:rgba(10,14,26,.5)}
+.tab.on.seam{margin-left:-14px;filter:drop-shadow(-3px 0 0 #0A0E1A)}
+.tab.on.bevel{margin-left:-14px;background:linear-gradient(180deg,#46526F,#2E3850);box-shadow:inset 0 2px 0 rgba(255,255,255,.12)}
+.tab.on.bevel::before{content:"";position:absolute}
+.tab.on.short{margin-left:-14px;height:36px;font-size:15px}
+.tabwrap{position:relative;display:flex;align-items:flex-end}
+.slantline{position:absolute;width:2px;background:#0A0E1A;transform:skewX(-22deg);transform-origin:bottom}
+/* ---------- pill vs name ---------- */
+.pnrow{display:flex;justify-content:center;gap:20px;padding:6px 0}
+.big{position:relative;width:170px;height:232px;border-radius:8px;border:3px solid #FF8C2B;background:linear-gradient(170deg,#2A1E18,#0D1328 70%);overflow:hidden;box-shadow:0 6px 16px rgba(0,0,0,.6)}
+.big .band{position:absolute;left:0;right:0;top:0;height:26px;background:#3A2414;border-bottom:2px solid #FF8C2B;font-family:Orbitron;font-weight:800;font-size:12px;letter-spacing:1px;color:#FF8C2B;display:flex;align-items:center;justify-content:center}
+.big .vp{position:absolute;font-family:Orbitron;font-size:12px;font-weight:800;background:#1F3B3A;border:2px solid #5EE0F0;border-radius:11px;padding:0 7px;color:#fff;line-height:18px;z-index:2}
+.big .art{position:absolute;left:30px;right:30px;top:56px;height:50px;border-radius:50% 50% 50% 50%/60% 60% 40% 40%;background:linear-gradient(120deg,transparent 30%,#FF8C2B 45%,#FFC27A 55%,transparent 70%);opacity:.9}
+.big .rows{position:absolute;left:12px;right:12px;top:126px;font-size:13px;line-height:20px;color:#C9D1EA}
+.big .rows div{display:flex;justify-content:space-between}
+.big .rows .top{color:var(--ac)}
+.big .kind{position:absolute;bottom:8px;left:0;right:0;text-align:center;font-family:Orbitron;font-size:9px;letter-spacing:2px;color:#7F89A8}
+.covered{position:relative;width:170px;height:300px}
+.covered .big{position:absolute;left:0}
+</style>
+</head>
+<body>
+<header>
+<h1>v0.7.8.3 polish · mockups</h1>
+<p class="note">Concepts the owner asked for (live Tax on the Holo Floor, Tax on the Star System choice), plus three fixes worth seeing before they are written down: the payment Accordion, the opponent drawer's Vault row and the joined ONLINE tab. Dashed cells are today's game.</p>
+<nav><a href="#tax">1 · Live Tax</a><a href="#choice">2 · Tax on the choice</a><a href="#acc">3 · Accordion</a><a href="#vault">4 · Drawer Vault</a><a href="#online">5 · Online tab</a><a href="#tabs2">6 · Joined tabs, two buttons</a><a href="#pillname">7 · Pill and name</a></nav>
+</header>
+
+<section id="tax">
+<h2>1 · LIVE TAX ON THE HOLO FLOOR</h2>
+<p class="note">Orion 2/4 demands 2, Centaurus 1/3 demands 2, Andromeda 3/3 (Complete) demands 7. Today only a Complete System with an Add-on shows it. Click "+ Planet" to see each concept move to the next row of the Tax table.</p>
+<div class="toggles" id="taxToggles"><button data-add="0">+ Planet to Orion</button><button data-add="1">+ Planet to Centaurus</button><button data-reset>Reset</button></div>
+<div class="grid" id="taxGrid"></div>
+</section>
+
+<section id="choice">
+<h2>2 · TAX ON THE STAR SYSTEM CHOICE</h2>
+<p class="note">When a Tax Levy asks "Choose a Star System", each button shows the Tax that System demands now (the amount each opponent owes; what they can actually pay is their choice). Switch the levy and Double Tax to see the wording change.</p>
+<div class="toggles" id="levyToggles"><button data-levy="u" class="on">Universal Tax Levy · one opponent</button><button data-levy="r">Regional Tax Levy (Andromeda / Orion) · every opponent</button></div>
+<p class="note" style="margin-top:6px">Double Tax is offered after the Star System is chosen (at the confirm step), so the amounts here are never doubled.</p>
+<div class="grid" id="choiceGrid"></div>
+</section>
+
+<section id="acc">
+<h2>3 · PAYMENT ACCORDION</h2>
+<p class="note">Hover the back cards of each column. Today: the cards in front drop by more than a card's height, and the motion eases one way going down and the other way coming back, so a quick pass of the pointer judders. Fix: they drop by 75 % of a card's height, with one easing that picks up from wherever the card is.</p>
+<div class="grid">
+  <div class="cell cur"><h3>TODAY</h3><p>Drop = card height × hover scale − step (≈ 1.1 card). 0.18 s, squared ease-out applied both ways.</p><div class="pay"><div class="acol" id="accOld"></div></div><div class="readout" id="accOldR"></div></div>
+  <div class="cell"><h3>FIX · 75 %</h3><p>Drop = 0.75 card. 0.22 s on one curve (fast start, soft landing) that never restarts from zero when the pointer moves to the next card.</p><div class="pay"><div class="acol" id="accNew"></div></div><div class="readout" id="accNewR"></div></div>
+</div>
+</section>
+
+<section id="vault">
+<h2>4 · OPPONENT DRAWER · VAULT ROW</h2>
+<p class="note">The marked row in KORR'S TABLE: a Crystal is drawn as an empty dark tile with a white frame and a tiny number. Three replacements; each keeps the row one line and lets the drawer end right under it.</p>
+<div class="grid" id="vaultGrid"></div>
+</section>
+
+<section id="online">
+<h2>5 · ONLINE TAB</h2>
+<p class="note">As the owner drew it: no gap; the ONLINE tab's left edge runs along NEW MISSION's slant so the two read as one strip.</p>
+<div class="grid">
+  <div class="cell cur"><h3>TODAY</h3><p>A gap between the tabs.</p><div class="tabs"><div class="tab nm">NEW MISSION</div><div class="tab on gap"><svg viewBox="0 0 14 16"><rect x="1" y="7" width="12" height="9" rx="1.5" fill="currentColor"/><path d="M4 7V5a3 3 0 0 1 6 0v2" stroke="currentColor" stroke-width="2" fill="none"/></svg>ONLINE</div></div><div class="panel"></div></div>
+  <div class="cell"><h3>FIX · JOINED</h3><p>Same slant, edges touching; the lock and the "coming soon" note stay.</p><div class="tabs"><div class="tab nm">NEW MISSION</div><div class="tab on join"><svg viewBox="0 0 14 16"><rect x="1" y="7" width="12" height="9" rx="1.5" fill="currentColor"/><path d="M4 7V5a3 3 0 0 1 6 0v2" stroke="currentColor" stroke-width="2" fill="none"/></svg>ONLINE</div></div><div class="panel"></div></div>
+</div>
+</section>
+
+<section id="tabs2">
+<h2>6 · JOINED, BUT TWO BUTTONS</h2>
+<p class="note">Round 2: no gap, yet the two tabs must still read as two buttons. Three ways to mark the join.</p>
+<div class="grid" id="tabGrid"></div>
+</section>
+
+<section id="pillname">
+<h2>7 · VALUE PILL AND NAME UNDER THE PAYMENT LEDGER</h2>
+<p class="note">Each pair is one column: a covered card behind, the front card in front, as the payment layout stacks them. v0.7.8.1 put the pill in the very top-left corner so a covered card's value still reads; today it lands on the name.</p>
+<div class="grid" id="pnGrid"></div>
+</section>
+
+<script>
+const G='<span class="gem"></span>';
+const SYS={
+  Orion:{c:'#F1F4FA',bt:'#0A0E1A',size:4,tax:[1,2,3,4],v:2},
+  Centaurus:{c:'#FFD43B',size:3,tax:[2,4,6],v:3},
+  Andromeda:{c:'#2ECC71',size:3,tax:[2,4,7],v:4},
+};
+const STEP=24;
+let held={Orion:2,Centaurus:1,Andromeda:3};
+
+function card(name,top,front,mode,h){
+  const s=SYS[name];
+  const rows=s.tax.map((t,i)=>{
+    const cls=[i===s.size-1?'top':'',mode==='lit'&&i===h-1?'now':''].join(' ');
+    return `<div class="${cls}"><span>${i+1} Planet${i?'s':''}</span><span>${t}${G}</span></div>`}).join('');
+  return `<div class="pc" style="--c:${s.c};--bt:${s.bt||'#0A0E1A'};top:${top}px;z-index:${top}">
+    <div class="band">${name.toUpperCase()}</div><div class="pill">${s.v}${G}</div>
+    ${front?`<div class="orb"></div><div class="rows">${rows}</div><div class="kind">PLANET</div>`:''}</div>`;
+}
+function column(name,mode){
+  const s=SYS[name],h=held[name],tax=s.tax[h-1],full=h>=s.size;
+  let cards='';for(let i=0;i<h;i++)cards+=card(name,i*STEP,i===h-1,mode,h);
+  const front=(h-1)*STEP+134;
+  let slots='';for(let i=0;i<s.size-h;i++)slots+=`<div class="slot ${i?'':'first'}" style="top:${front+i*STEP}px"></div>`;
+  const stackH=front+(full?0:(s.size-h)*STEP);
+  const rim=full?`<div class="rim" style="--c:${s.c};height:${front+8}px"></div>`:'';
+  let head=`<span style="color:${s.c}">${name.toUpperCase()}</span><span class="cnt">${h}/${s.size}</span>`;
+  if(mode==='today'&&false) head+='';
+  if(mode==='inline') head+=`<span class="taxpill">· ${tax}${G}</span>`;
+  let ladder='';
+  if(mode==='ladder') ladder=`<div class="ladder">${s.tax.map((t,i)=>`<span class="${i===h-1?'now':i===h?'next':''}">${t}</span>`).join('')}</div>`;
+  let coin='';
+  if(mode==='coin') coin=`<div class="coin" style="top:${(h-1)*STEP+16}px">${tax}</div>`;
+  const chip=mode==='chip'?`<div class="taxchip ${full?'full':''}"><small>TAX</small>${tax}${G}</div>`:'';
+  return `<div class="fcol"><div class="fhead">${head}</div>${ladder}<div class="stack" style="height:${stackH}px">${rim}${cards}${slots}${coin}</div>${chip}</div>`;
+}
+const TAXC=[
+  {k:'today',cur:true,t:'TODAY',d:'Name and held/size only. The card\'s own table is the only place the amount is written.'},
+  {k:'inline',t:'T1 · IN THE HEADING',d:'"ORION 2/4 · 2◆": the amount joins the heading in gold, as it was before v0.7.8.1. Nothing new on the floor; reads in one glance with the count.'},
+  {k:'chip',t:'T2 · CHIP UNDER THE STACK',d:'A gold "TAX 2◆" chip under the last empty slot, near the hand. Fills solid gold when the System is Complete. Keeps the heading short.'},
+  {k:'ladder',t:'T3 · TAX LADDER',d:'Under the heading, every step of the Tax table: the current one solid gold, the next one outlined. Shows what the next Planet earns too.'},
+  {k:'lit',t:'T4 · LIT ROW ON THE CARD',d:'No new element: the row of the front card\'s Tax table that applies now is lit gold. Points the eye where the owner\'s arrow did; smallest at the miniature scale.'},
+  {k:'coin',t:'T5 · CRYSTAL COIN',d:'A small gold chip pinned to the top-right corner of the front card, like the Vault Dial\'s number. Loudest of the five.'},
+];
+function drawTax(){
+  document.getElementById('taxGrid').innerHTML=TAXC.map(o=>`<div class="cell ${o.cur?'cur':''}"><h3>${o.t}</h3><p>${o.d}</p>
+    <div class="floor">${['Orion','Centaurus','Andromeda'].map(n=>column(n,o.k)).join('')}</div></div>`).join('');
+}
+document.getElementById('taxToggles').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.reset!==undefined){held={Orion:2,Centaurus:1,Andromeda:3}}
+  else{const n=['Orion','Centaurus'][+b.dataset.add];held[n]=Math.min(SYS[n].size,held[n]+1)}
+  drawTax();
+});
+drawTax();
+
+/* ---- choice ---- */
+let levy='u',dbl=false;
+const OWN=[['Orion',2],['Andromeda',3],['Centaurus',1]];
+function choices(){return OWN.filter(([n])=>levy==='u'||n!=='Centaurus').map(([n,h])=>({n,c:SYS[n].c,t:SYS[n].tax[h-1]*(dbl?2:1)}))}
+const CH=[
+  {k:'today',cur:true,t:'TODAY',d:'Names only; the player reads each Holo Floor column to compare.'},
+  {k:'inline',t:'S1 · AMOUNT AFTER THE NAME',d:'"ORION 2◆" in gold on the same line. With Regional it reads "7◆ each". Shortest change; the button grows by the amount\'s width.'},
+  {k:'tag',t:'S2 · CORNER TAG',d:'A gold tag on the button\'s top-right corner, like the hand cards\' value pill. Buttons keep their width.'},
+  {k:'two',t:'S3 · TWO LINES',d:'Name on top, "2◆ each" or "2◆ from one opponent" under it in smaller gold. Most words; clearest about who pays.'},
+  {k:'best',t:'S4 · CHIP + HIGHEST MARKED',d:'A Crystal chip with the amount before each name; the System that demands the most gets a gold outline and "HIGHEST". Order stays as today.'},
+];
+function btn(o,ch,best){
+  const each=levy==='r'?' each':'';
+  const x2=dbl?'<span class="x2">×2</span>':'';
+  if(o.k==='today')return `<button class="sbtn" style="--c:${ch.c}">${ch.n.toUpperCase()}</button>`;
+  if(o.k==='inline')return `<button class="sbtn" style="--c:${ch.c}">${ch.n.toUpperCase()}<span class="amt">${ch.t}${G}${each}</span>${x2}</button>`;
+  if(o.k==='tag')return `<button class="sbtn" style="--c:${ch.c}">${ch.n.toUpperCase()}<span class="tag">${ch.t}${G}${dbl?' ×2':''}</span></button>`;
+  if(o.k==='two')return `<button class="sbtn two" style="--c:${ch.c}">${ch.n.toUpperCase()}<span class="amt">${ch.t}${G}<i>${levy==='r'?'each':'from one opponent'}${dbl?' · doubled':''}</i></span></button>`;
+  return `<button class="sbtn ${best?'best':''}" style="--c:${ch.c}"><span class="chip">${ch.t}</span>${ch.n.toUpperCase()}${best?'<span class="bestl">HIGHEST</span>':''}</button>`;
+}
+function drawChoice(){
+  const cs=choices(),max=Math.max(...cs.map(c=>c.t));
+  document.getElementById('choiceGrid').innerHTML=CH.map(o=>`<div class="cell ${o.cur?'cur':''}"><h3>${o.t}</h3><p>${o.d}</p>
+    <div class="stage"><div class="bar"><span class="q">Choose a Star System</span>${cs.map(c=>btn(o,c,c.t===max)).join('')}<button class="sbtn cancel">CANCEL</button></div></div></div>`).join('');
+}
+document.getElementById('levyToggles').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.levy){levy=b.dataset.levy;document.querySelectorAll('[data-levy]').forEach(x=>x.classList.toggle('on',x===b))}
+  else{dbl=!dbl;b.classList.toggle('on',dbl);b.textContent='Double Tax: '+(dbl?'on':'off')}
+  drawChoice();
+});
+drawChoice();
+
+/* ---- accordion ---- */
+const CRY=[['#9BE7FF',1],['#2ECC71',3],['#8F7CFF',4],['#FFD43B',2],['#FF7EB6',5]];
+const H=154,ASTEP=34;
+function buildAcc(id,shift,old){
+  const col=document.getElementById(id),r=document.getElementById(id+'R');
+  col.style.height=(H+(CRY.length-1)*ASTEP+shift)+'px';
+  const els=CRY.map(([c,v],i)=>{const e=document.createElement('div');e.className='cc';e.style.cssText=`--c:${c};top:${i*ASTEP}px;z-index:${i}`;
+    e.innerHTML=`<div class="frame"></div><div class="ring">${v}</div>`;col.appendChild(e);return e});
+  let hovered=-1;
+  r.textContent=`front cards drop ${Math.round(shift)} px · card is ${H} px`;
+  if(old){
+    // Today: progress per card moves linearly, then a squared ease-out is applied to it in both directions.
+    const p=els.map(()=>0),lift=els.map(()=>0);
+    let last=performance.now();
+    function tick(now){const dt=(now-last)/1000;last=now;
+      els.forEach((e,i)=>{const tgt=hovered>=0&&i>hovered?1:0;p[i]+=Math.sign(tgt-p[i])*Math.min(Math.abs(tgt-p[i]),dt/.18);
+        const lt=hovered===i?1:0;lift[i]+=Math.sign(lt-lift[i])*Math.min(Math.abs(lt-lift[i]),dt/.18);
+        const sh=x=>1-(1-x)*(1-x);
+        e.style.transform=`translateY(${shift*sh(p[i])-8*sh(lift[i])}px) scale(${1+.08*sh(lift[i])})`});
+      requestAnimationFrame(tick)}
+    requestAnimationFrame(tick);
+  } else els.forEach(e=>e.style.transition='transform .22s cubic-bezier(.2,.8,.3,1)');
+  const apply=()=>{if(old)return;els.forEach((e,i)=>{const d=hovered>=0&&i>hovered?shift:0,l=hovered===i?-8:0;e.style.transform=`translateY(${d+l}px)`})};
+  els.forEach((e,i)=>{e.addEventListener('mouseenter',()=>{hovered=i;apply()});e.addEventListener('mouseleave',()=>{if(hovered===i){hovered=-1;apply()}})});
+}
+buildAcc('accOld',H*1.08-ASTEP+40,true);
+buildAcc('accNew',H*.75,false);
+
+/* ---- drawer vault ---- */
+const VC=[['#9BE7FF',1],['#2ECC71',3],['#8F7CFF',4]];
+const VO=[
+  {cur:true,t:'TODAY',d:'One empty tile per Crystal, value in its corner.',row:()=>`<span class="oldtile">1</span>`},
+  {t:'V1 · CHIPS',d:'Each Crystal as its own centre chip, value inside, in the Crystal\'s colour. Same visual as the card, at a third of the height.',row:()=>`<div class="vchips">${VC.map(([c,v])=>`<div class="vchip" style="--c:${c}">${v}</div>`).join('')}</div>`},
+  {t:'V2 · MINI CARDS',d:'Small upright Crystal cards fanned like the Comm Pod miniatures; hovering one lifts it (the v0.7.8.2 lift stays).',row:()=>`<div class="vmini">${VC.map(([c,v])=>`<div class="m" style="--c:${c}"><i>${v}</i></div>`).join('')}</div>`},
+  {t:'V3 · VALUE TAGS',d:'Just the values as small coloured tags on one line. Lightest; loses the card shape entirely.',row:()=>`<div class="vtext">${VC.map(([c,v])=>`<span style="--c:${c}">${v}${G}</span>`).join('')}</div>`},
+];
+document.getElementById('vaultGrid').innerHTML=VO.map(o=>{
+  const total=o.cur?1:8;
+  return `<div class="cell ${o.cur?'cur':''}"><h3>${o.t}</h3><p>${o.d}</p><div class="drawer"><div class="t">KORR'S TABLE</div>
+  <div class="systems"><div class="mini" style="--c:#2ECC71"></div><div class="mini" style="--c:#A0683A"></div><div class="mini" style="--c:#FF7EB6"></div></div>
+  <div class="vl">VAULT <b>${total}${G}</b></div>${o.cur?o.row():o.row()}</div></div>`}).join('');
+
+/* ---- joined tabs ---- */
+const LOCK='<g transform="translate(%X,15)" fill="#9AA4C0"><rect x="0" y="6" width="11" height="9" rx="1.5"/><path d="M2.5 6V4a3 3 0 0 1 6 0v2" stroke="#9AA4C0" stroke-width="2" fill="none"/></g>';
+function tabsSvg(k){
+  const nm='<polygon points="0,0 240,0 222,44 0,44" fill="#2FE6C4"/><text x="26" y="28" font-family="Orbitron" font-weight="700" font-size="16" letter-spacing="2" fill="#0A0E1A">NEW MISSION</text>';
+  let on='',extra='',dx=0,top=0;
+  if(k==='seam')dx=4;
+  if(k==='step')top=7;
+  on=`<polygon points="${240+dx-top*18/44},${top} ${420+dx-top*18/44},${top} ${402+dx},44 ${222+dx},44" fill="#3A4560"/>`;
+  if(k==='line')extra='<line x1="240" y1="0" x2="222" y2="44" stroke="#8FF5E2" stroke-width="2"/>';
+  if(k==='today')on='<polygon points="254,0 420,0 402,44 236,44" fill="#3A4560"/>'.replace(/(\d+),/g,(m,a)=>m);
+  const x=k==='today'?272:262+dx;
+  return `<svg viewBox="0 0 440 56" style="width:100%;max-width:440px;display:block;margin:14px auto 0">${nm}${on}${extra}${LOCK.replace('%X',x)}<text x="${x+18}" y="${top?31:28}" font-family="Orbitron" font-weight="700" font-size="${top?14:16}" letter-spacing="2" fill="#9AA4C0">ONLINE</text><line x1="0" y1="44" x2="0" y2="56" stroke="#2FE6C4" stroke-width="2"/><line x1="0" y1="55" x2="440" y2="55" stroke="#2FE6C4" stroke-width="0"/></svg><div class="panel" style="margin:0 auto;max-width:440px"></div>`;
+}
+const TB=[
+  {k:'joined',t:'ROUND 1 · FULLY JOINED',d:'What round 1 accepted: edges touching. The colour change is the only border, which the owner finds too much like one button.'},
+  {k:'seam',t:'O1 · DARK SEAM',d:'A 4 px seam of the background along the shared slant. No gap in the outline, but a clear cut between the two shapes.'},
+  {k:'line',t:'O2 · BRIGHT EDGE',d:'Edges touch; a thin light-teal line runs down the shared slant, like the edge of a pressed key.'},
+  {k:'step',t:'O3 · LOWER TAB',d:'Edges touch; ONLINE is 7 px shorter, so its top steps down from NEW MISSION and reads as the tab behind.'},
+];
+document.getElementById('tabGrid').innerHTML=TB.map(o=>`<div class="cell"><h3>${o.t}</h3><p>${o.d}</p>${tabsSvg(o.k)}</div>`).join('');
+
+/* ---- pill vs name ---- */
+const PEG='<div class="art"></div><div class="rows"><div><span>1 Planet</span><span>1'+G+'</span></div><div><span>2 Planets</span><span>3'+G+'</span></div><div class="top"><span>3 Planets</span><span>5'+G+'</span></div></div><div class="kind">PLANET</div>';
+function big(k,top,z){
+  let pill='',band='PEGASUS',bandStyle='';
+  if(k==='today'){pill='<div class="vp" style="left:6px;top:3px">2'+G+'</div>';bandStyle='justify-content:flex-start;padding-left:30px'}
+  if(k==='after'){pill='<div class="vp" style="left:5px;top:3px">2'+G+'</div>';bandStyle='justify-content:flex-start;padding-left:52px'}
+  if(k==='under'){pill='<div class="vp" style="left:6px;top:32px">2'+G+'</div>'}
+  if(k==='right'){pill='<div class="vp" style="right:5px;top:3px">2'+G+'</div>';bandStyle='justify-content:flex-start;padding-left:10px'}
+  return `<div class="big" style="top:${top}px;z-index:${z}"><div class="band" style="${bandStyle}">${band}</div>${pill}${PEG}</div>`;
+}
+const PN=[
+  {k:'today',cur:true,t:'TODAY',d:'Pill in the corner on top of the band: it covers the start of the name.'},
+  {k:'after',t:'P1 · NAME AFTER THE PILL',d:'Round 1 recommendation. Pill stays in the corner; the name starts right of it, left-aligned. A covered card still shows both.'},
+  {k:'under',t:'P2 · PILL UNDER THE BAND',d:'As on the Holo Floor. The name is whole, but a covered card shows only its band, so its value is hidden again (the reason v0.7.8.1 moved it).'},
+  {k:'right',t:'P3 · PILL AT THE BAND\'S RIGHT END',d:'Name left, value right, both inside the band. Reads like a ledger line; the pill leaves the corner every other card face uses.'},
+];
+document.getElementById('pnGrid').innerHTML=PN.map(o=>`<div class="cell ${o.cur?'cur':''}"><h3>${o.t}</h3><p>${o.d}</p><div class="pnrow"><div class="covered">${big(o.k,0,1)}${big(o.k,40,2)}</div></div></div>`).join('');
+</script>
+</body>
+</html>

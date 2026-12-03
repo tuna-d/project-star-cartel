@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Linq;
 using NUnit.Framework;
+using StarCartel.GameCore;
 using StarCartel.Interaction;
 using StarCartel.Presentation;
 using TMPro;
@@ -19,6 +20,57 @@ namespace StarCartel.Tests
     {
         private Mouse _mouse;
         private Keyboard _keyboard;
+
+        [UnityTest]
+        public IEnumerator EscapeClosesTheVaultShelfBeforeOpeningPause()
+        {
+            GameLaunch.Setup = new GameSetup(2, seed: 7UL);
+            yield return Open(GameLaunch.GameScene);
+            yield return FinishPlayback();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var vault = renderer.VaultOf(renderer.Viewer);
+            yield return Click((RectTransform)vault.Find(VaultBubble.CrystalName));
+            var shelf = vault.GetComponent<VaultBubble>();
+            var pause = Object.FindFirstObjectByType<PauseScreen>();
+            Assert.IsTrue(shelf.IsOpen);
+
+            yield return Tap(_keyboard.escapeKey);
+            Assert.IsFalse(shelf.IsOpen);
+            Assert.IsFalse(pause.IsPaused);
+
+            yield return Tap(_keyboard.escapeKey);
+            Assert.IsTrue(pause.IsPaused);
+        }
+
+        [UnityTest]
+        public IEnumerator PauseAndItsPages_UseTheLedgerGlass()
+        {
+            yield return Open(GameLaunch.GameScene);
+            yield return Tap(_keyboard.pKey);
+            AssertModalGlass("Pause");
+            yield return Click("SETTINGS");
+            AssertModalGlass("Settings");
+            yield return Click("BACK");
+            yield return Click("HOW TO PLAY");
+            AssertModalGlass("How to Play");
+            yield return Tap(_keyboard.escapeKey);
+            yield return Click("MAIN MENU");
+            AssertModalGlass("Pause");
+        }
+
+        private static void AssertModalGlass(string name)
+        {
+            var panel = Object.FindObjectsByType<RectTransform>(FindObjectsSortMode.None)
+                .Single(t => t.gameObject.activeInHierarchy && t.name == name && t.parent.name == "Pause page");
+            Assert.IsNull(panel.GetComponent<Image>(), "No flat panel behind the glass.");
+            var glass = panel.Find("Glass");
+            Assert.IsNotNull(glass, name + " uses the shared glass.");
+            Assert.AreSame(Surfaces.LedgerGlass, glass.GetComponent<Image>().sprite);
+            Assert.IsNotNull(panel.Find("Glass rim"));
+            Assert.IsNotNull(panel.Find("Glass sheen"));
+            Assert.IsNotNull(panel.Find("Glass top edge"));
+            Assert.IsNotNull(panel.Find("Glass shadow"));
+        }
 
         [TearDown]
         public void ForgetSetup()
@@ -44,9 +96,10 @@ namespace StarCartel.Tests
             var card = Object.FindObjectsByType<CardView>(FindObjectsSortMode.None)
                 .First(view => view.isActiveAndEnabled && view.Definition.Id == "action.bounty" && view.GetComponent<CardPointer>() != null);
             yield return Click((RectTransform)card.transform);
+            yield return new WaitForSecondsRealtime(0.35f);
             Assert.IsTrue(ShowsBountyPlay());
             yield return Click("HOW IT WORKS");
-            Assert.IsTrue(Shows("14 / 22"));
+            Assert.IsTrue(Shows("9 / 14"));
             yield return Tap(_keyboard.escapeKey);
             AssertReturnedToGame();
             Assert.IsFalse(ShowsBountyPlay() || Shows("HOW IT WORKS"));
@@ -62,6 +115,7 @@ namespace StarCartel.Tests
                 .First(view => view.isActiveAndEnabled && view.Definition.Id == "action.bounty" && view.GetComponent<CardPointer>() != null);
             var hand = (RectTransform)card.transform.parent;
             yield return Click((RectTransform)card.transform);
+            yield return new WaitForSecondsRealtime(0.35f);
 
             var button = (RectTransform)HowItWorksButtons().Single().transform;
             var corners = new Vector3[4];
@@ -78,12 +132,13 @@ namespace StarCartel.Tests
             yield return Open(GameLaunch.GameScene);
             yield return FinishPlayback();
             yield return Click((RectTransform)HandBounty().transform);
+            yield return new WaitForSecondsRealtime(0.35f);
             yield return Click((RectTransform)HandBounty().transform, _mouse.rightButton);
             Assert.IsTrue(Object.FindFirstObjectByType<CardZoom>().IsOpen);
 
             var middle = HowItWorksButtons().Single(b => b.GetComponentsInParent<Transform>().Any(t => t.name == "Backdrop"));
             yield return Click((RectTransform)middle.transform);
-            Assert.IsTrue(Shows("14 / 22"));
+            Assert.IsTrue(Shows("9 / 14"));
             yield return Tap(_keyboard.escapeKey);
             AssertReturnedToGame();
             Assert.IsTrue(ShowsBountyPlay(), "Only the play menu's own HOW IT WORKS gives up the selection.");
@@ -94,22 +149,29 @@ namespace StarCartel.Tests
             .First(view => view.isActiveAndEnabled && view.Definition.Id == "action.bounty" && view.GetComponent<CardPointer>() != null);
 
         private static Button[] HowItWorksButtons() => Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
-            .Where(b => b.isActiveAndEnabled && b.GetComponentInChildren<TMP_Text>()?.text == "HOW IT WORKS").ToArray();
+            .Where(b => b.isActiveAndEnabled && b.LabelText() == "HOW IT WORKS").ToArray();
 
         private static bool ShowsBountyPlay() => Object.FindObjectsByType<TMP_Text>(FindObjectsSortMode.None)
             .Any(label => label.isActiveAndEnabled && label.text.StartsWith("Charge a player "));
 
         [UnityTest]
-        public IEnumerator HowItWorks_IsAvailableOnTheTable_AndInAnOpponentPanel()
+        public IEnumerator HowItWorks_IsAvailableOnTheTable_AndInACommPod()
         {
             GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.TablesInPlay));
             yield return Open(GameLaunch.GameScene);
             yield return FinishPlayback();
+            // The viewer's Planets lie face up in the column of their Planet Group on the Holo Floor.
+            var node = Object.FindFirstObjectByType<ScreenRenderer>().FloorColumns[0];
+            UnityEngine.EventSystems.ExecuteEvents.Execute(node.gameObject,
+                new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current), UnityEngine.EventSystems.ExecuteEvents.pointerClickHandler);
+            yield return null;
             var table = Object.FindObjectsByType<CardView>(FindObjectsSortMode.None)
                 .First(card => card.isActiveAndEnabled && card.Definition.Id == "planet.orion"
                     && card.GetComponent<CardPointer>() != null && card.GetComponentsInParent<Transform>().Any(t => t.name == "Table"));
             yield return ExplainPlanet((RectTransform)table.transform);
 
+            Object.FindFirstObjectByType<ScreenRenderer>().ToggleCommPod(new PlayerId(1));
+            yield return null;
             var opponent = Object.FindObjectsByType<CardPointer>(FindObjectsSortMode.None)
                 .First(pointer => pointer.isActiveAndEnabled && pointer.GetComponent<CardView>() == null
                     && pointer.name.StartsWith("planet.lyra#"));
@@ -117,16 +179,18 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator HowItWorks_IsAvailableInTheDiscardPile()
+        public IEnumerator HowItWorks_IsAvailableInThePlayedPile()
         {
             GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.PaymentDue));
             yield return Open(GameLaunch.GameScene);
             yield return FinishPlayback();
-            var card = Object.FindFirstObjectByType<ScreenRenderer>().DiscardPile.GetComponentsInChildren<CardView>().Last();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            yield return Click(renderer.PlayedPile);
+            var card = renderer.OverlayArea.GetComponentsInChildren<CardView>().Last();
             yield return Click((RectTransform)card.transform, _mouse.rightButton);
             Assert.IsTrue(Shows("HOW IT WORKS"));
             yield return Click("HOW IT WORKS");
-            Assert.IsTrue(Shows("14 / 22"));
+            Assert.IsTrue(Shows("9 / 14"));
             yield return Tap(_keyboard.escapeKey);
             AssertReturnedToGame();
         }
@@ -141,9 +205,9 @@ namespace StarCartel.Tests
             yield return null;
             Release(_mouse.rightButton);
             yield return null;
-            Assert.IsTrue(Shows("HOW IT WORKS"));
+            Assert.IsTrue(Shows("HOW IT WORKS"), "for " + card.name + " in " + card.parent.name + " at " + _mouse.position.ReadValue());
             yield return Click("HOW IT WORKS");
-            Assert.IsTrue(Shows("6 / 22"));
+            Assert.IsTrue(Shows("3 / 6"));
             Assert.AreEqual(0f, Time.timeScale);
             yield return Tap(_keyboard.escapeKey);
             Assert.IsFalse(Object.FindFirstObjectByType<CardZoom>().IsOpen);
@@ -159,7 +223,7 @@ namespace StarCartel.Tests
             yield return Click((RectTransform)sample.transform, _mouse.rightButton);
             Assert.IsFalse(Object.FindFirstObjectByType<CardZoom>().IsOpen);
             Assert.IsFalse(Shows("HOW IT WORKS"));
-            Assert.IsTrue(Shows("14 / 22"));
+            Assert.IsTrue(Shows("9 / 14"));
             yield return Click("X");
             AssertReturnedToGame();
         }
@@ -176,14 +240,14 @@ namespace StarCartel.Tests
             Assert.IsTrue(Shows("HOW IT WORKS"));
             yield return Click("HOW IT WORKS");
             Assert.IsFalse(Object.FindFirstObjectByType<CardZoom>().IsOpen);
-            Assert.IsTrue(Shows("14 / 22") && Shows("Bounty"));
+            Assert.IsTrue(Shows("9 / 14") && Shows("Bounty"));
             Assert.IsTrue(Object.FindFirstObjectByType<PauseScreen>().IsPaused);
             Assert.AreEqual(0f, Time.timeScale);
         }
 
         private static void AssertReturnedToGame()
         {
-            Assert.IsFalse(Shows("14 / 22") || Shows("PAUSED"));
+            Assert.IsFalse(Shows("9 / 14") || Shows("PAUSED"));
             Assert.IsFalse(Object.FindFirstObjectByType<CardZoom>().IsOpen);
             Assert.IsFalse(Object.FindFirstObjectByType<PauseScreen>().IsPaused);
             Assert.AreEqual(1f, Time.timeScale);
@@ -211,7 +275,7 @@ namespace StarCartel.Tests
             var pages = new[]
             {
                 (button: "SETTINGS", marker: "AI SPEED"),
-                (button: "HOW TO PLAY", marker: "1 / 22"),
+                (button: "HOW TO PLAY", marker: "1 / 6"),
                 (button: "MAIN MENU", marker: "MAIN MENU?"),
                 (button: "QUIT", marker: "QUIT?")
             };
@@ -262,10 +326,11 @@ namespace StarCartel.Tests
             yield return Open(GameLaunch.GameScene);
             yield return FinishPlayback();
             yield return Click((RectTransform)HandBounty().transform);
+            yield return new WaitForSecondsRealtime(0.35f);
             Assert.IsTrue(ShowsBountyPlay());
             var charge = Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
                 .Single(button => button.isActiveAndEnabled
-                    && button.GetComponentInChildren<TMP_Text>()?.text.StartsWith("Charge a player ") == true);
+                    && button.LabelText()?.StartsWith("Charge a player ") == true);
             yield return Click((RectTransform)charge.transform);
             Assert.IsTrue(Shows("Choose a player"));
 
@@ -306,9 +371,13 @@ namespace StarCartel.Tests
             var playback = Object.FindFirstObjectByType<EventPlayer>();
             Assert.IsTrue(playback.IsPlaying);
             yield return Tap(_keyboard.pKey);
-            var flights = playback.transform.Find("Flights").GetComponentsInChildren<CardView>()
-                .Where(card => card.isActiveAndEnabled).Select(card => card.transform).ToArray();
+            var flightLayer = playback.transform.Find("Flights");
+            var flights = flightLayer.Cast<Transform>()
+                .Where(card => card.name == "Card back" && card.gameObject.activeInHierarchy).ToArray();
             Assert.IsNotEmpty(flights, "Pause catches the initial deal in flight.");
+            Assert.IsTrue(flights.All(card => card.GetComponentsInChildren<Image>()
+                .Any(image => image.sprite != null && image.sprite.texture.name == "card-back")),
+                "Initial deal flights show the shared card back.");
             var positions = flights.Select(card => card.position).ToArray();
             var scales = flights.Select(card => card.localScale).ToArray();
             var alphas = flights.Select(card => card.GetComponent<CanvasGroup>().alpha).ToArray();
@@ -318,8 +387,12 @@ namespace StarCartel.Tests
             CollectionAssert.AreEqual(scales, flights.Select(card => card.localScale).ToArray());
             CollectionAssert.AreEqual(alphas, flights.Select(card => card.GetComponent<CanvasGroup>().alpha).ToArray());
             yield return Tap(_keyboard.pKey);
+            yield return new WaitForSecondsRealtime(0.06f);
+            Assert.IsTrue(flights.Where((card, index) => card == null || card.position != positions[index]
+                || card.localScale != scales[index] || card.GetComponent<CanvasGroup>().alpha != alphas[index]).Any(),
+                "Resuming lets the paused card backs move or complete their flights.");
             yield return FinishPlayback();
-            Assert.IsEmpty(playback.transform.Find("Flights").GetComponentsInChildren<CardView>(), "Every flight is removed after landing.");
+            Assert.AreEqual(0, flightLayer.childCount, "Every flight is removed after landing.");
         }
 
         [UnityTest]
@@ -342,30 +415,6 @@ namespace StarCartel.Tests
                     .HandOf(new StarCartel.GameCore.PlayerId(0)).GetComponentsInChildren<CardView>().Length);
             }
             Assert.Less(durations[1], durations[0] * 0.6f, "Fast changes the running animation and subsequent events.");
-        }
-
-        [UnityTest]
-        public IEnumerator SkippingDuringTheDeal_RevealsTheHand_AndLeavesNoMotionRunning()
-        {
-            GameLaunch.Setup = new GameSetup(2, seed: 7UL);
-            yield return Open(GameLaunch.GameScene);
-            var playback = Object.FindFirstObjectByType<EventPlayer>();
-            Assert.IsTrue(playback.IsPlaying);
-            playback.SetSpeed(PlaybackSpeed.Fast);
-            yield return null;
-            playback.SetSpeed(PlaybackSpeed.Skip);
-            yield return null;
-            Assert.IsFalse(playback.IsPlaying);
-            Assert.IsEmpty(playback.transform.Find("Flights").GetComponentsInChildren<CardView>());
-            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
-            var hand = renderer.HandOf(new StarCartel.GameCore.PlayerId(0));
-            var cards = hand.GetComponentsInChildren<CardView>();
-            Assert.AreEqual(7, cards.Length, "The Starting Player has the five dealt cards and two drawn cards.");
-            Assert.IsTrue(cards.All(card => card.GetComponent<CanvasGroup>() == null
-                || card.GetComponent<CanvasGroup>().alpha == 1f));
-            yield return new WaitForSecondsRealtime(0.5f);
-            Assert.IsEmpty(playback.transform.Find("Flights").GetComponentsInChildren<CardView>());
-            Assert.AreEqual(Vector3.one, renderer.TurnText.localScale);
         }
 
         [UnityTest]
@@ -403,27 +452,27 @@ namespace StarCartel.Tests
             yield return Tap(_keyboard.escapeKey);
             yield return Click("HOW TO PLAY");
 
-            Assert.IsTrue(Shows("Goal") && Shows("1 / 22"));
+            Assert.IsTrue(Shows("Goal") && Shows("1 / 6"));
             Assert.AreEqual(0f, Time.timeScale);
             yield return Tap(_keyboard.rightArrowKey);
-            Assert.IsTrue(Shows("2 / 22"));
+            Assert.IsTrue(Shows("2 / 6"));
             yield return Tap(_keyboard.leftArrowKey);
-            Assert.IsTrue(Shows("1 / 22"));
+            Assert.IsTrue(Shows("1 / 6"));
 
             yield return Tap(_keyboard.escapeKey);
             Assert.IsTrue(Shows("PAUSED"));
-            Assert.IsFalse(Shows("1 / 22"));
+            Assert.IsFalse(Shows("1 / 6"));
             Assert.AreEqual(0f, Time.timeScale);
 
             yield return Click("HOW TO PLAY");
-            yield return Click("Actions");
-            Assert.IsTrue(Shows("11 / 22"));
+            yield return Click("Reference");
+            Assert.IsTrue(Shows("1 / 14"));
             yield return Click("X");
             Assert.IsTrue(Shows("PAUSED"));
             Assert.AreEqual(0f, Time.timeScale);
 
             yield return Click("HOW TO PLAY");
-            Assert.IsTrue(Shows("1 / 22"), "Every opening starts at page 1.");
+            Assert.IsTrue(Shows("1 / 6"), "Every opening starts at page 1.");
             yield return Click("X");
             yield return Tap(_keyboard.escapeKey);
             Assert.AreEqual(1f, Time.timeScale);
@@ -437,18 +486,21 @@ namespace StarCartel.Tests
             yield return FinishPlayback();
             yield return Tap(_keyboard.escapeKey);
             yield return Click("HOW TO PLAY");
-            var turn = Object.FindObjectsByType<TMP_Text>(FindObjectsSortMode.None)
-                .Single(label => label.name == "Turn");
-            var pausedTime = turn.text;
-            StringAssert.Contains(":", pausedTime, "The Turn Timer is displayed.");
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var timer = renderer.GetComponentInChildren<TurnTimerDisplay>();
+            var seconds = timer.transform.Find("Turn timer/Seconds").GetComponent<TMP_Text>();
+            var pausedTime = seconds.text;
+            Assert.IsTrue(timer.transform.Find("Turn timer/Ring").GetComponent<Image>().isActiveAndEnabled,
+                "The Turn Timer ring is displayed.");
+            Assert.IsTrue(int.TryParse(pausedTime, out _), "The Turn Timer seconds are displayed.");
 
             yield return new WaitForSecondsRealtime(1.5f);
-            Assert.AreEqual(pausedTime, turn.text, "Reading How to Play costs no time.");
+            Assert.AreEqual(pausedTime, seconds.text, "Reading How to Play costs no time.");
 
             yield return Click("X");
             yield return Click("RESUME");
             yield return new WaitForSecondsRealtime(1.5f);
-            Assert.AreNotEqual(pausedTime, turn.text, "The Turn Timer runs again after resuming.");
+            Assert.AreNotEqual(pausedTime, seconds.text, "The Turn Timer runs again after resuming.");
         }
 
         [UnityTest]
@@ -460,18 +512,18 @@ namespace StarCartel.Tests
             yield return Tap(_keyboard.escapeKey);
             yield return Click("HOW TO PLAY");
             var log = Object.FindFirstObjectByType<MoveLogView>();
-            var before = log.GetComponentsInChildren<TMP_Text>().Select(label => label.text).ToArray();
+            var before = log.GetComponentInChildren<ScrollRect>(true).content.GetComponentsInChildren<TMP_Text>(true).Select(label => label.text).ToArray();
 
             yield return Tap(_keyboard.spaceKey);
             yield return new WaitForSecondsRealtime(3f);
-            CollectionAssert.AreEqual(before, log.GetComponentsInChildren<TMP_Text>().Select(label => label.text).ToArray(),
+            CollectionAssert.AreEqual(before, log.GetComponentInChildren<ScrollRect>(true).content.GetComponentsInChildren<TMP_Text>(true).Select(label => label.text).ToArray(),
                 "No AI move or playback advances while How to Play is open.");
 
             yield return Click("X");
             yield return Click("RESUME");
             yield return Tap(_keyboard.spaceKey);
             yield return new WaitForSecondsRealtime(3f);
-            CollectionAssert.AreNotEqual(before, log.GetComponentsInChildren<TMP_Text>().Select(label => label.text).ToArray(),
+            CollectionAssert.AreNotEqual(before, log.GetComponentInChildren<ScrollRect>(true).content.GetComponentsInChildren<TMP_Text>(true).Select(label => label.text).ToArray(),
                 "AI Players continue after resuming.");
         }
 
@@ -482,6 +534,9 @@ namespace StarCartel.Tests
 
             yield return Click("SETTINGS");
             Assert.IsTrue(Shows("AI SPEED") && Shows("AUTO END TURN"), "The main menu opens the Settings screen.");
+            var panel = Object.FindObjectsByType<Image>(FindObjectsSortMode.None).Single(i => i.name == "Settings");
+            Assert.AreSame(Surfaces.Glass, panel.sprite, "Main menu Settings retain their original surface.");
+            Assert.IsNull(panel.transform.Find("Glass"));
 
             yield return Click("BACK");
             Assert.IsFalse(Shows("AI SPEED"), "Back closes it.");
@@ -525,6 +580,48 @@ namespace StarCartel.Tests
             Assert.IsTrue(Shows("QUIT"));
             yield return Click("SETTINGS");
             Assert.IsTrue(Shows("DISPLAY") && Shows("RESOLUTION"));
+        }
+
+        [UnityTest]
+        public IEnumerator FullscreenResolution_ShowsTheMonitorWithDimmedArrows_FromBothMenus()
+        {
+            var settings = GameLaunch.Settings;
+            var beforeMode = settings.DisplayMode;
+            var beforeResolution = settings.Resolution;
+            var savedWindowSize = new DisplayResolution(Display.main.systemWidth / 2, Display.main.systemHeight / 2);
+            var monitorSize = $"{Display.main.systemWidth} × {Display.main.systemHeight}";
+            GameLaunch.Capabilities = PlatformCapabilities.Windows;
+            settings.DisplayMode = DisplayMode.Fullscreen;
+            settings.Resolution = savedWindowSize;
+            try
+            {
+                foreach (var scene in new[] { GameLaunch.MainMenuScene, GameLaunch.GameScene })
+                {
+                    yield return Open(scene);
+                    if (scene == GameLaunch.GameScene) yield return Tap(_keyboard.escapeKey);
+                    yield return Click("SETTINGS");
+
+                    var resolution = GameObject.Find("Resolution").GetComponent<TMP_Text>();
+                    Assert.AreEqual(monitorSize, resolution.text, scene);
+                    foreach (var glyph in new[] { "<", ">" })
+                    {
+                        var arrow = resolution.transform.parent.Find(glyph).GetComponent<Button>();
+                        Assert.IsFalse(arrow.IsInteractable(), $"{scene}: the {glyph} arrow is disabled.");
+                        var label = arrow.GetComponentInChildren<TMP_Text>();
+                        Assert.Less(label.color.grayscale * label.color.a, resolution.color.grayscale * 0.5f,
+                            $"{scene}: the {glyph} arrow is visibly dimmer than the resolution.");
+                        yield return Click((RectTransform)arrow.transform);
+                        Assert.AreEqual(savedWindowSize, settings.Resolution, scene);
+                        Assert.AreEqual(monitorSize, resolution.text, scene);
+                    }
+                }
+            }
+            finally
+            {
+                settings.DisplayMode = beforeMode;
+                settings.Resolution = beforeResolution;
+                GameLaunch.SaveSettings();
+            }
         }
 
         [UnityTest]
@@ -652,8 +749,15 @@ namespace StarCartel.Tests
         private IEnumerator FinishPlayback()
         {
             var playback = Object.FindFirstObjectByType<EventPlayer>();
-            for (var frame = 0; playback.IsPlaying && frame < 120; frame++)
-                yield return Tap(_keyboard.spaceKey);
+            // Holding Space plays the deal fast.
+            Press(_keyboard.spaceKey);
+            var started = Time.realtimeSinceStartup;
+            while (playback.IsPlaying && Time.realtimeSinceStartup - started < 10f) yield return null;
+            Release(_keyboard.spaceKey);
+            // A queue that starts as the key goes up (the deal's last step handing over) still plays out at Normal.
+            started = Time.realtimeSinceStartup;
+            do yield return null;
+            while (playback.IsPlaying && Time.realtimeSinceStartup - started < 10f);
             Assert.IsFalse(playback.IsPlaying, "The initial deal has finished before testing the timer or AI wait.");
         }
 
@@ -668,7 +772,7 @@ namespace StarCartel.Tests
         private IEnumerator Click(string label)
         {
             var button = Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
-                .First(b => b.isActiveAndEnabled && b.GetComponentInChildren<TMP_Text>()?.text == label);
+                .First(b => b.isActiveAndEnabled && b.LabelText() == label);
             yield return Click((RectTransform)button.transform);
         }
 

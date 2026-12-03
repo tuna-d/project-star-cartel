@@ -1,3 +1,4 @@
+using System.Linq;
 using NUnit.Framework;
 using StarCartel.GameCore;
 using StarCartel.Interaction;
@@ -154,7 +155,7 @@ namespace StarCartel.Tests
         [Test]
         public void TheReshuffleAndTheWin_AreAnnounced()
         {
-            Assert.AreEqual("The discard pile was shuffled into a new draw pile of 12 cards.", Describe(new DrawPileReshuffled(12)));
+            Assert.AreEqual("The Played Pile was shuffled into a new draw pile of 12 cards.", Describe(new DrawPileReshuffled(12)));
             Assert.AreEqual("Linus wins!", Describe(new GameEnded(new GameOutcome(new[] { P2 }, GameEnding.ThreeCompleteSystems))));
         }
 
@@ -165,6 +166,28 @@ namespace StarCartel.Tests
             Assert.AreEqual("The cards ran out. Ada and Linus tie!", Describe(new GameEnded(new GameOutcome(new[] { P0, P2 }, GameEnding.DeckExhaustion))));
             Assert.AreEqual("The cards ran out. Ada, Grace and Linus tie!",
                 Describe(new GameEnded(new GameOutcome(new[] { P0, P1, P2 }, GameEnding.DeckExhaustion))));
+        }
+
+        // Payment Ledger text
+
+        private static LedgerRow RowOf(int? owedBy, params Card[] given)
+        {
+            var events = new System.Collections.Generic.List<GameEvent>();
+            if (owedBy != null)
+            {
+                events.Add(new TaxLevied(P0, C(Universal), new Card[0], StarSystemId.Lyra, owedBy.Value));
+                events.Add(new PaymentRequired(P1, P0, owedBy.Value));
+            }
+            events.Add(new PaymentMade(P1, P0, given));
+            return PaymentBreakdown.Of(events).Single().Rows.Single();
+        }
+
+        [Test]
+        public void TheLedgerNotes_NameOverpaymentPlanetsAndNothingToPayWith()
+        {
+            StringAssert.Contains("Overpaid by " + Crystals.Format(2), Notifications.PaymentNotes(RowOf(3, C(Money5))));
+            StringAssert.Contains("Paid with a Planet", Notifications.PaymentNotes(RowOf(3, C(Money5), C(Draco))));
+            Assert.AreEqual("Nothing to pay with", Notifications.PaymentNotes(RowOf(3)));
         }
     }
 }

@@ -10,9 +10,17 @@ namespace StarCartel.GameCore
         protected Command(PlayerId player) => Player = player;
     }
 
+    /// <summary>
+    /// Ends the turn; over the hand limit the player then discards (see <see cref="DiscardDecision"/>). While the player has
+    /// plays left and more than <see cref="CoreInfo.MaxHandSizeAtTurnEnd"/> cards it is rejected (ADR 0007), unless it is
+    /// <see cref="Forced"/>: the turn then ends whatever the hand and plays. A forced End Turn is never a legal move; only
+    /// the side that owns the Turn Timer sends it, when time runs out.
+    /// </summary>
     public sealed class EndTurn : Command
     {
-        public EndTurn(PlayerId player) : base(player) { }
+        public bool Forced { get; }
+
+        public EndTurn(PlayerId player, bool forced = false) : base(player) => Forced = forced;
     }
 
     /// <summary>Answer to a <see cref="DiscardDecision"/>: the instance ids of the cards to discard.</summary>
@@ -32,7 +40,7 @@ namespace StarCartel.GameCore
     }
 
     /// <summary>
-    /// Plays an action card from the hand for its effect; the card then goes to the discard pile. Uses one of the turn's
+    /// Plays an action card from the hand for its effect; the card then goes to the Played Pile. Uses one of the turn's
     /// plays. Actions aimed at one player (Bounty) name them as <see cref="Target"/>; the others take no target.
     /// </summary>
     public sealed class PlayAction : Command
@@ -49,7 +57,7 @@ namespace StarCartel.GameCore
 
     /// <summary>
     /// Plays a Spy Satellite from the hand to take <see cref="PlanetId"/>, a Planet an opponent holds in a Star System
-    /// that is not complete, onto the player's table. Uses one of the turn's plays; the card goes to the discard pile.
+    /// that is not complete, onto the player's table. Uses one of the turn's plays; the card goes to the Played Pile.
     /// </summary>
     public sealed class PlaySpySatellite : Command
     {
@@ -66,7 +74,7 @@ namespace StarCartel.GameCore
     /// <summary>
     /// Plays a Planet Swap from the hand to trade <see cref="GivenPlanetId"/>, one of the player's Planets, for
     /// <see cref="TakenPlanetId"/>, an opponent's Planet; neither may be in a Complete System. Uses one of the turn's
-    /// plays; the card goes to the discard pile.
+    /// plays; the card goes to the Played Pile.
     /// </summary>
     public sealed class PlayPlanetSwap : Command
     {
@@ -85,7 +93,7 @@ namespace StarCartel.GameCore
     /// <summary>
     /// Plays a System Invasion from the hand to take an opponent's whole Complete System, with its add-ons, onto the
     /// player's table. <see cref="PlanetId"/> names any Planet of that Complete System. Uses one of the turn's plays; the
-    /// card goes to the discard pile.
+    /// card goes to the Played Pile.
     /// </summary>
     public sealed class PlaySystemInvasion : Command
     {
@@ -103,7 +111,7 @@ namespace StarCartel.GameCore
     /// Plays a Regional or Universal Tax Levy from the hand, charging the current Tax of <see cref="System"/>: a Regional
     /// Tax Levy names one of its two printed Star Systems and charges every opponent, a Universal Tax Levy names any Star
     /// System and charges the one opponent in <see cref="Target"/>. Each Double Tax in <see cref="DoubleTaxCardIds"/>
-    /// doubles the amount. The Tax Levy and every Double Tax each use one of the turn's plays and go to the discard pile.
+    /// doubles the amount. The Tax Levy and every Double Tax each use one of the turn's plays and go to the Played Pile.
     /// </summary>
     public sealed class PlayTaxLevy : Command
     {
@@ -137,7 +145,7 @@ namespace StarCartel.GameCore
 
     /// <summary>
     /// Answer to a <see cref="ShieldDecision"/>: plays a Raise Shields from the hand to cancel the action, or to restore
-    /// it when answering the target's Raise Shields. The card goes to the discard pile. It uses one of the turn's plays
+    /// it when answering the target's Raise Shields. The card goes to the Played Pile. It uses one of the turn's plays
     /// only when the active player plays it.
     /// </summary>
     public sealed class PlayRaiseShields : Command

@@ -1,0 +1,5 @@
+# Feedback cues may carry the public cards a visible event moves
+
+A Feedback cue used to name no card, so it could not reveal one. The animations of System Invasion, Planet Swap and Spy Satellite need to fly the exact Planets or Planet Group between two Tables, so those cues now carry them: `FeedbackCue.TransferredGroup`, `TransferredCard` and `CounterpartCard`. This stays safe because every such card is already public by the event that moves it: Planets and Planet Groups lie face up on a Table, and the cue is planned only from the events as the viewer sees them (`GameEvent.SeenBy`). A cue never carries a card of a hand, the draw pile or a Vault, and no cue is built from anything but the visible events. The rule for new cues is the same: carry a card only when the event that causes it shows that card to every player.
+
+We passed on looking the cards up in the event again at playback time: it would split what one animation needs across two places and let Presentation read the event to decide what to draw, which belongs in the planner.

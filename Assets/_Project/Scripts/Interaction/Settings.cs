@@ -32,6 +32,14 @@ namespace StarCartel.Interaction
         Windowed,
     }
 
+    /// <summary>How big the interface text is drawn, as a percentage of its normal size; card faces keep their size.</summary>
+    public enum TextSize
+    {
+        Percent100 = 100,
+        Percent115 = 115,
+        Percent130 = 130,
+    }
+
     /// <summary>A screen resolution, in pixels.</summary>
     public readonly struct DisplayResolution : IEquatable<DisplayResolution>
     {
@@ -67,7 +75,8 @@ namespace StarCartel.Interaction
     /// <summary>
     /// The player's settings, each with a default, loaded from and saved to an <see cref="ISettingsStore"/>: the Human
     /// Player's name, which the main menu prefills and remembers when a game starts, Auto end turn, AI speed, and the
-    /// display mode and resolution, which the game applies to the window, and the Music and Sound volumes, and Reduce Motion.
+    /// display mode and resolution, which the game applies to the window, and the Music and Sound volumes, Reduce Motion,
+    /// Text Size, Tips with the Tips already shown, and Action Summary.
     /// </summary>
     public sealed class Settings
     {
@@ -79,6 +88,11 @@ namespace StarCartel.Interaction
         private const string MusicVolumeKey = "MusicVolume";
         private const string SoundVolumeKey = "SoundVolume";
         private const string ReduceMotionKey = "ReduceMotion";
+        private const string TextSizeKey = "TextSize";
+        private const string TipsOnKey = "TipsOn";
+        private const string TipsSeenKey = "TipsSeen";
+        private const string ActionSummaryOnKey = "ActionSummaryOn";
+        private const string TutorialOfferedKey = "TutorialOffered";
 
         private int _musicVolume = 60;
         private int _soundVolume = 80;
@@ -130,6 +144,28 @@ namespace StarCartel.Interaction
         /// </summary>
         public bool ReduceMotion { get; set; }
 
+        /// <summary>
+        /// How big every text except those on card faces is drawn: 100, 115 or 130 percent; 100 by default.
+        /// </summary>
+        public TextSize TextSize { get; set; } = TextSize.Percent100;
+
+        /// <summary><see cref="TextSize"/> as a factor: 1, 1.15 or 1.3.</summary>
+        public float TextScale => (int)TextSize / 100f;
+        /// <summary>The Tips setting: on by default, and which Tips the player has been shown (see <see cref="TipBook"/>).</summary>
+        public TipBook Tips { get; } = new TipBook();
+
+        /// <summary>Whether to show the Action Summary after actions against the viewer. On by default.</summary>
+        public bool ActionSummaryOn { get; set; } = true;
+
+        /// <summary>Whether the game still offers the Tutorial Game: on the first launch only, until <see cref="MarkTutorialOffered"/> and a save remember it was offered.</summary>
+        public bool OffersTutorial => !TutorialOffered;
+
+        /// <summary>Whether the Tutorial Game was offered or started before; saved with the other settings.</summary>
+        public bool TutorialOffered { get; set; }
+
+        /// <summary>Remembers that the Tutorial Game was offered or started, so it is not offered again once the settings are saved.</summary>
+        public void MarkTutorialOffered() => TutorialOffered = true;
+
         /// <summary><see cref="MusicVolume"/> as a gain from 0 (silent) to 1.</summary>
         public float MusicLevel => _musicVolume / 100f;
 
@@ -152,6 +188,13 @@ namespace StarCartel.Interaction
             if (store.TryGet(MusicVolumeKey, out var music) && int.TryParse(music, out var musicVolume)) settings.MusicVolume = musicVolume;
             if (store.TryGet(SoundVolumeKey, out var sound) && int.TryParse(sound, out var soundVolume)) settings.SoundVolume = soundVolume;
             if (store.TryGet(ReduceMotionKey, out var reduceMotion) && bool.TryParse(reduceMotion, out var reduced)) settings.ReduceMotion = reduced;
+            if (store.TryGet(TextSizeKey, out var textSize) && int.TryParse(textSize, out var percent) && Enum.IsDefined(typeof(TextSize), percent))
+                settings.TextSize = (TextSize)percent;
+            if (store.TryGet(TipsOnKey, out var tipsOn) && bool.TryParse(tipsOn, out var tipsAreOn)) settings.Tips.On = tipsAreOn;
+            if (store.TryGet(TipsSeenKey, out var tipsSeen)) settings.Tips.LoadSeen(tipsSeen);
+            if (store.TryGet(ActionSummaryOnKey, out var actionSummaryOn) && bool.TryParse(actionSummaryOn, out var summariesAreOn))
+                settings.ActionSummaryOn = summariesAreOn;
+            if (store.TryGet(TutorialOfferedKey, out var tutorialOffered) && bool.TryParse(tutorialOffered, out var offered)) settings.TutorialOffered = offered;
             return settings;
         }
 
@@ -166,6 +209,11 @@ namespace StarCartel.Interaction
             store.Set(MusicVolumeKey, MusicVolume.ToString());
             store.Set(SoundVolumeKey, SoundVolume.ToString());
             store.Set(ReduceMotionKey, ReduceMotion.ToString());
+            store.Set(TextSizeKey, ((int)TextSize).ToString());
+            store.Set(TipsOnKey, Tips.On.ToString());
+            store.Set(TipsSeenKey, Tips.StoreSeen());
+            store.Set(ActionSummaryOnKey, ActionSummaryOn.ToString());
+            store.Set(TutorialOfferedKey, TutorialOffered.ToString());
             store.Save();
         }
 
@@ -200,20 +248,40 @@ namespace StarCartel.Interaction
         public static IReadOnlyList<DisplayResolution> ResolutionChoices(IEnumerable<DisplayResolution> available) =>
             available.Distinct().OrderBy(r => r.Width).ThenBy(r => r.Height).ToList();
 
+        /// <summary>The supported sizes that fit the work area after allowing for the window frame.</summary>
+        public static IReadOnlyList<DisplayResolution> ResolutionChoices(IEnumerable<DisplayResolution> available, DisplayResolution clientArea) =>
+            ResolutionChoices(available.Where(r => Fits(r, clientArea)));
+
+        /// <summary>The size to apply. Fullscreen uses the monitor size; a window must fit inside the available client area.</summary>
+        public DisplayResolution DisplayResolutionFor(DisplayResolution native, DisplayResolution current, IReadOnlyList<DisplayResolution> choices,
+            DisplayResolution clientArea)
+        {
+            if (DisplayMode == DisplayMode.Fullscreen) return native;
+            if (Resolution.HasValue && Fits(Resolution.Value, clientArea)) return Resolution.Value;
+            if (Fits(current, clientArea)) return current;
+            var smaller = ResolutionChoices(choices, clientArea);
+            return smaller.Count > 0 ? smaller[smaller.Count - 1]
+                : new DisplayResolution(Math.Max(1, clientArea.Width * 4 / 5), Math.Max(1, clientArea.Height * 4 / 5));
+        }
+
+        private static bool Fits(DisplayResolution size, DisplayResolution clientArea) =>
+            size.Width <= clientArea.Width && size.Height <= clientArea.Height;
+
         /// <summary>
-        /// Chooses the resolution <paramref name="step"/> places after the one showing (<see cref="Resolution"/>, or
-        /// <paramref name="current"/> when none is chosen) among <paramref name="choices"/>, wrapping around; from a
-        /// resolution that is not among them it starts at the first choice going forward or the last going back.
+        /// Chooses the resolution <paramref name="step"/> places after <paramref name="current"/>
+        /// among <paramref name="choices"/>, wrapping around. From a resolution outside the list it starts
+        /// at the first choice going forward or the last going back.
         /// </summary>
         public void StepResolution(IReadOnlyList<DisplayResolution> choices, DisplayResolution current, int step)
         {
             if (choices.Count == 0) return;
-            var index = choices.ToList().IndexOf(Resolution ?? current);
+            var index = choices.ToList().IndexOf(current);
             var next = index < 0 ? (step > 0 ? 0 : choices.Count - 1) : ((index + step) % choices.Count + choices.Count) % choices.Count;
             Resolution = choices[next];
         }
 
-        private static float StepDelayOf(AISpeed speed)
+        /// <summary>Seconds an AI Player waits before each step at <paramref name="speed"/>.</summary>
+        public static float StepDelayOf(AISpeed speed)
         {
             switch (speed)
             {

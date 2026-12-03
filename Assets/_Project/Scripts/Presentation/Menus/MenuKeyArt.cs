@@ -5,26 +5,15 @@ using UnityEngine.UI;
 
 namespace StarCartel.Presentation
 {
-    /// <summary>The three key art layers, back to front, as a screen's scene builder wires them in.</summary>
+    /// <summary>The six replaceable Horizon Arena images, in depth order.</summary>
     [Serializable]
     public sealed class MenuKeyArtSprites
     {
-        public Sprite background;
-        public Sprite mid;
-        public Sprite foreground;
-
-        /// <summary>Whether all three layers are there.</summary>
-        public bool Complete => background != null && mid != null && foreground != null;
+        public Sprite background, station, gasGiant, moon, horizon, foreground;
+        public bool Complete => background != null && station != null && gasGiant != null && moon != null && horizon != null && foreground != null;
     }
 
-    /// <summary>
-    /// The layered key art behind the main menu and the splash: a background, a mid and a foreground layer that shift at
-    /// different speeds, which reads as depth (parallax). On a desktop the layers follow the mouse pointer; with no mouse
-    /// (a touch device) or no pointer they drift slowly instead. Reduce Motion holds them still. The shift is a cheap
-    /// per-frame offset on three rects, eased so it never jumps. The layers are drawn a little larger than the screen
-    /// (the art keeps a 12.5 % margin for this), so no edge shows at the largest shift. A dark scrim between the
-    /// background and the mid layer keeps the wordmark and the buttons readable over the art.
-    /// </summary>
+    /// <summary>The Horizon Arena's painted layers, slow drift and pointer parallax. Reduce Motion freezes the scene.</summary>
     public sealed class MenuKeyArt : MonoBehaviour
     {
         /// <summary>The size of the view the art was drawn for; the layers are 12.5 % larger.</summary>
@@ -33,8 +22,8 @@ namespace StarCartel.Presentation
         /// <summary>The size of a layer image, in pixels.</summary>
         public static readonly Vector2 LayerSize = new Vector2(2880f, 1620f);
 
-        /// <summary>How far, in canvas units, each layer (background, mid, foreground) moves at the largest shift. The nearer, the further.</summary>
-        public static readonly float[] Reach = { 10f, 24f, 48f };
+        /// <summary>How far, in canvas units, each layer in depth order moves at the largest shift. The nearer, the further.</summary>
+        public static readonly float[] Reach = { 4f, 8f, 12f, 20f, 32f, 48f };
 
         /// <summary>How opaque the background colour is over the background layer, 0 clear to 1 solid, to keep the text readable.</summary>
         public const float ScrimAlpha = 0.4f;
@@ -47,8 +36,11 @@ namespace StarCartel.Presentation
 
         private RectTransform[] _layers;
         private Vector2 _current;
+        private Vector2[] _origins;
+        private Image[] _beacons;
+        private Image _horizon;
 
-        /// <summary>The shift now, -1 to 1 on each axis, which the layers are at (eased towards the target).</summary>
+        /// <summary>The eased pointer shift plus a small idle drift, which the layers are at (eased towards the target).</summary>
         public Vector2 Shift => _current;
 
         /// <summary>
@@ -60,14 +52,46 @@ namespace StarCartel.Presentation
             var holder = Ui.Stretch(Ui.Rect("Key art", root));
             var scale = Mathf.Max(root.rect.width / ViewSize.x, root.rect.height / ViewSize.y);
             var size = LayerSize * scale;
-            var layers = new RectTransform[3];
+            var layers = new RectTransform[6];
             layers[0] = Layer("Key art background", holder, sprites.background, size);
             var background = Tokens.Colors.Background;
             Ui.Stretch(Ui.Panel("Key art scrim", holder, new Color(background.r, background.g, background.b, ScrimAlpha)).rectTransform);
-            layers[1] = Layer("Key art mid", holder, sprites.mid, size);
-            layers[2] = Layer("Key art foreground", holder, sprites.foreground, size);
+            // Place objects from their own edge in portrait, so a centre crop never loses them.
+            var view = root.rect.size;
+            var stageScale = Mathf.Min(view.x / 1920f, view.y / 1080f);
+            if (view.y > view.x) stageScale = view.x / 1080f;
+            layers[1] = Layer("Key art station", holder, sprites.station, new Vector2(220, 110) * stageScale);
+            layers[1].anchoredPosition = new Vector2(-view.x / 2 + 200 * stageScale, view.y / 2 - 315 * stageScale);
+            layers[2] = Layer("Key art gas giant", holder, sprites.gasGiant, new Vector2(640, 400) * stageScale);
+            layers[2].anchoredPosition = new Vector2(view.x / 2 - 280 * stageScale, view.y / 2 - 360 * stageScale);
+            if (view.y > view.x)
+            {
+                // Below the title and beside the crew controls, with room for the full parallax/drift reach.
+                layers[2].sizeDelta = new Vector2(320, 200) * stageScale;
+                layers[2].anchoredPosition = new Vector2(view.x / 2 - 20 * stageScale, view.y / 2 - 340 - 100 * stageScale);
+            }
+            layers[3] = Layer("Key art moon", holder, sprites.moon, new Vector2(104, 104) * stageScale);
+            layers[3].anchoredPosition = new Vector2(-view.x / 2 + 190 * stageScale, view.y / 2 - 550 * stageScale);
+            var horizonWidth = Mathf.Max(view.x * 1.5f, view.y * 1.3f);
+            layers[4] = Layer("Key art horizon", holder, sprites.horizon, new Vector2(horizonWidth, horizonWidth / 4));
+            layers[4].anchoredPosition = new Vector2(0, -view.y / 2 + horizonWidth / 8 - 40 * stageScale);
+            layers[5] = Layer("Key art foreground", holder, sprites.foreground, view + Vector2.one * 120f);
             var art = holder.gameObject.AddComponent<MenuKeyArt>();
             art._layers = layers;
+            art._origins = new Vector2[6];
+            for (var i = 0; i < layers.Length; i++) art._origins[i] = layers[i].anchoredPosition;
+            art._horizon = layers[4].GetComponent<Image>();
+            art._beacons = new Image[3];
+            var positions = new[] { new Vector2(-90, 0), new Vector2(90, 0), new Vector2(0, 46) };
+            var colours = new[] { new Color(1f, 0.3f, 0.4f), Tokens.Colors.Accent, new Color(1f, 0.72f, 0.29f) };
+            for (var i = 0; i < 3; i++)
+            {
+                var beacon = Ui.Panel("Station beacon " + i, layers[1], colours[i]);
+                beacon.rectTransform.anchorMin = beacon.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
+                beacon.rectTransform.sizeDelta = new Vector2(3, 3) * stageScale;
+                beacon.rectTransform.anchoredPosition = positions[i] * stageScale;
+                art._beacons[i] = beacon;
+            }
             holder.SetAsFirstSibling();
             return art;
         }
@@ -96,15 +120,23 @@ namespace StarCartel.Presentation
             return new Vector2(Mathf.Sin(time * DriftSpeed), Mathf.Cos(time * DriftSpeed * 0.7f) * 0.6f);
         }
 
-        /// <summary>The offset of layer <paramref name="layer"/> (0 background, 1 mid, 2 foreground) for a shift of <paramref name="shift"/>.</summary>
+        /// <summary>The offset of layer <paramref name="layer"/> (0 background through 5 foreground) for a shift of <paramref name="shift"/>.</summary>
         public static Vector2 Offset(int layer, Vector2 shift) => shift * Reach[layer];
 
         private void Update()
         {
             var reduce = GameLaunch.Settings.ReduceMotion;
-            var target = Target(PointerPosition(), Time.unscaledTime, reduce);
+            var target = Target(PointerPosition(), Time.unscaledTime, reduce) + (reduce ? Vector2.zero : Target(null, Time.unscaledTime, false) * 0.15f);
             _current = reduce ? Vector2.zero : Vector2.Lerp(_current, target, 1f - Mathf.Exp(-Ease * Time.unscaledDeltaTime));
-            for (var i = 0; i < _layers.Length; i++) _layers[i].anchoredPosition = Offset(i, _current);
+            for (var i = 0; i < _layers.Length; i++) _layers[i].anchoredPosition = _origins[i] + Offset(i, _current);
+            for (var i = 0; i < _beacons.Length; i++)
+            {
+                var colour = _beacons[i].color;
+                colour.a = reduce ? 0.8f : 0.35f + 0.65f * Mathf.Pow((Mathf.Sin(Time.unscaledTime * 3f + i * 2f) + 1f) / 2f, 3f);
+                _beacons[i].color = colour;
+            }
+            var brightness = reduce ? 1f : 0.96f + 0.04f * Mathf.Sin(Time.unscaledTime * 0.7f);
+            _horizon.color = new Color(brightness, brightness, brightness, 1f);
         }
 
         /// <summary>The mouse pointer across the window from its centre, -1 to 1, or none with no mouse or with the pointer outside the window.</summary>

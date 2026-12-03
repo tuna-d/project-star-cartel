@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>v0.7.8.4 polish · mockups</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;800;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0A0E1A;--s1:#121A30;--s2:#1A2440;--ac:#2FE6C4;--tx:#EEF1FB;--mu:#8C97B8;--gold:#F2C14E;--warn:#F5A623;--red:#FF4D6D}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:Rajdhani,sans-serif}
+header{padding:18px 20px 4px}
+h1{font-family:Orbitron;font-size:20px;margin:0 0 4px;letter-spacing:1px}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 0}
+nav a{font-family:Orbitron;font-size:11px;letter-spacing:1px;color:var(--ac);text-decoration:none;border:1px solid var(--s2);padding:5px 10px;border-radius:4px}
+section{padding:10px 20px 26px}
+section>h2{font-family:Orbitron;font-size:16px;letter-spacing:1px;margin:16px 0 4px}
+p.note{margin:0;color:var(--mu);font-size:16px;max-width:1100px;line-height:1.3}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:14px;margin-top:12px;max-width:1900px}
+@media (max-width:600px){header,section{padding-left:16px;padding-right:16px}.grid{grid-template-columns:1fr}.scale{zoom:.7}}
+.cell{background:linear-gradient(180deg,#101832,#0C1226);border:1px solid var(--s2);border-radius:12px;padding:16px;min-width:0;position:relative;overflow:hidden}
+.cell.cur{border-style:dashed}
+.cell.pick{border-color:var(--ac)}
+.cell h3{font-family:Orbitron;font-size:14px;letter-spacing:1px;margin:0 0 2px;color:var(--ac)}
+.cell.cur h3{color:var(--mu)}
+.cell p{margin:0 0 12px;color:var(--mu);font-size:15px;line-height:1.25}
+.toggles{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 0}
+.toggles button{font-family:Orbitron;font-size:10px;letter-spacing:1px;background:var(--s2);color:var(--mu);border:1px solid transparent;padding:6px 10px;border-radius:4px;cursor:pointer}
+.toggles button.on{color:var(--tx);border-color:var(--ac)}
+
+/* ---------- lock ---------- */
+.lockrow{display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.tab{font-family:Orbitron;font-weight:700;font-size:17px;letter-spacing:2px;height:44px;display:inline-flex;align-items:center;gap:10px;padding:0 34px 0 34px;background:#3A4560;color:rgba(238,241,251,.7);clip-path:polygon(18px 0,100% 0,calc(100% - 18px) 100%,0 100%)}
+.tab svg{width:16px;height:16px;flex:none}
+.key{display:inline-flex;align-items:center;gap:8px;height:46px;padding:0 18px 0 10px;background:linear-gradient(180deg,#1A2440,#121A30);border:1px solid #2A3760;transform:skewX(-14deg);font-family:Orbitron;font-weight:800;font-size:17px;letter-spacing:1px;color:rgba(238,241,251,.55)}
+.key>*{transform:skewX(14deg)}
+.key svg{width:14px;height:14px;flex:none}
+.zoom{display:flex;gap:10px;align-items:center}
+.zoom svg{width:64px;height:64px;background:#0D1328;border-radius:6px;padding:6px;image-rendering:auto}
+.zoom small{font-family:Orbitron;font-size:9px;letter-spacing:1px;color:var(--mu)}
+
+/* ---------- cards ---------- */
+.pc{position:absolute;left:0;border-radius:6px;border:2px solid var(--c);background:linear-gradient(170deg,color-mix(in srgb,var(--c) 18%,#121A30),#0D1328 70%);overflow:hidden}
+.pc .band{height:13px;background:var(--c);color:#0A0E1A;font-family:Orbitron;font-size:7px;font-weight:800;letter-spacing:1px;display:flex;align-items:center;justify-content:center}
+.pc .orb{position:absolute;left:50%;top:24px;width:30px;height:30px;margin-left:-15px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#fff,var(--c) 45%,#111 100%);opacity:.9}
+.pc .rows{position:absolute;left:8px;right:8px;top:64px;font-size:9.5px;line-height:12.5px;color:#C9D1EA}
+.pc .kind{position:absolute;bottom:4px;left:0;right:0;text-align:center;font-family:Orbitron;font-size:6.5px;letter-spacing:1.5px;color:#7F89A8}
+.stack{position:relative}
+/* rim glow: --g = reach in px, brightest at the card edge, breathing between --lo and --hi */
+.glow{position:absolute;pointer-events:none;border-radius:8px;animation:breath 2.6s ease-in-out infinite}
+@keyframes breath{0%,100%{opacity:var(--lo)}50%{opacity:var(--hi)}}
+.glow::before{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:0 0 calc(var(--g) * 1px) calc(var(--g) * .35px) var(--c)}
+.line{position:absolute;border:1.5px solid color-mix(in srgb,var(--c) 70%,transparent);border-radius:8px;pointer-events:none}
+.taxchip{position:absolute;left:50%;transform:translateX(-50%);font-family:Orbitron;font-weight:800;font-size:10px;color:#0A0E1A;background:var(--gold);border-radius:9px;padding:1px 7px;white-space:nowrap}
+.taxchip.open{background:rgba(242,193,78,.08);color:var(--gold);border:1px solid rgba(242,193,78,.6)}
+.refl{position:absolute;left:0;right:0;height:26px;background:linear-gradient(180deg,color-mix(in srgb,var(--c) 30%,transparent),transparent);filter:blur(2px)}
+.fhead{position:absolute;left:-20px;right:-20px;top:-22px;text-align:center;font-family:Orbitron;font-weight:800;font-size:12px;color:var(--c);white-space:nowrap}
+.fhead b{color:var(--tx);font-weight:700}
+.floor{position:relative;height:330px;margin:20px auto 0}
+#crowdToday .fhead,#crowdNew .fhead{font-size:7px;left:0;right:0;top:-14px;overflow:hidden}
+.slot{position:absolute;left:0;border:1.5px dashed color-mix(in srgb,var(--c) 45%,transparent);border-top:none}
+
+/* ---------- comm pod ---------- */
+.pod{position:relative;width:272px;height:228px;margin:6px auto 0}
+.podbox{position:absolute;left:0;top:0;width:272px;height:80px;background:rgba(18,26,48,.92);border:1.5px solid #2E3B63;border-radius:4px;display:flex;align-items:center;gap:10px;padding:0 12px}
+.podbox .av{width:46px;height:46px;border-radius:50%;border:3px solid #E9774E;display:flex;align-items:center;justify-content:center;font-family:Orbitron;font-weight:900;font-size:20px;color:#E9774E}
+.podbox .nm{font-family:Orbitron;font-weight:800;font-size:17px;letter-spacing:1px}
+.podbox .vt{font-size:14px;color:var(--mu)}
+.mcount{position:absolute;font-family:Orbitron;font-weight:800;font-size:10px;text-align:center;white-space:nowrap}
+.mcount.full{color:#0A0E1A;background:var(--c);border-radius:3px}
+.mini .pc{border-width:1.5px;border-radius:3px}
+.mini .pc .band{height:5px;font-size:0}
+.mini .pc .orb{top:12px;width:14px;height:14px;margin-left:-7px}
+.mini .pc .rows,.mini .pc .kind{display:none}
+.mini .pc .ln{position:absolute;left:5px;right:5px;height:2px;background:#4A5478;border-radius:1px}
+.mini .glow,.mini .line{border-radius:4px}
+.ruler{position:absolute;font-family:Orbitron;font-size:8px;color:var(--mu);letter-spacing:.5px}
+
+/* ---------- hint ---------- */
+.screen{position:relative;width:100%;max-width:880px;aspect-ratio:16/7;margin:6px auto 0;border-radius:8px;overflow:hidden;background:radial-gradient(ellipse at 50% 120%,#5B2B8E 0,#1B1440 35%,#0A0E1A 70%)}
+.screen.portrait{aspect-ratio:9/12;max-width:340px}
+.hint{position:absolute;font-family:Rajdhani;font-weight:700;font-size:11px;background:rgba(10,14,26,.9);border-radius:6px;padding:4px 12px;white-space:nowrap}
+.hand{position:absolute;bottom:-18%;left:24%;right:24%;height:34%;display:flex;justify-content:center}
+.hand i{width:13%;height:100%;margin:0 -1.2%;border-radius:6px;border:2px solid var(--c);background:#121A30;transform:rotate(var(--r));transform-origin:bottom center}
+.strip{position:absolute;font-family:Orbitron;font-size:9px;letter-spacing:1px;color:var(--mu);background:rgba(18,26,48,.9);border:1px solid #2A3760;border-radius:3px;padding:2px 10px}
+.endturn{position:absolute;font-family:Orbitron;font-weight:800;font-size:11px;letter-spacing:1px;color:rgba(238,241,251,.55);background:linear-gradient(180deg,#1A2440,#121A30);border:1px solid #2A3760;transform:skewX(-14deg);padding:7px 14px}
+.timer{position:absolute;display:flex;gap:3px}
+.timer i{width:12px;height:3px;background:#3A4560}
+.fl{position:absolute;display:flex;gap:6%}
+.fl .c{width:44px;position:relative}
+.fl .c .card{height:60px;border:1.5px solid var(--c);border-radius:3px;background:#121A30}
+.fl .c .r{height:12px;margin-top:10px;background:linear-gradient(180deg,color-mix(in srgb,var(--c) 45%,transparent),transparent)}
+.fl .c .t{position:absolute;left:50%;transform:translateX(-50%);top:62px;font-family:Orbitron;font-size:6px;font-weight:800;color:var(--gold);border:1px solid rgba(242,193,78,.6);border-radius:5px;padding:0 3px;white-space:nowrap}
+.vault{position:absolute;width:56px;height:56px;border-radius:50%;border:4px solid #2FE6C4;box-shadow:0 0 16px rgba(47,230,196,.5);display:flex;align-items:center;justify-content:center;font-family:Orbitron;font-weight:900;font-size:18px}
+.sorter{position:absolute;width:24px;height:24px;border-radius:50%;background:var(--ac)}
+</style>
+</head>
+<body>
+<header>
+<h1>v0.7.8.4 POLISH · MOCKUPS</h1>
+<p class="note">Drawn at game-screen pixels, not final art. Each fix next to how v0.7.8.3 draws it (dashed border). The picks from the grilling are outlined in teal. The glows breathe as in the game (2.6 s).</p>
+<nav><a href="#lock">1 · Lock</a><a href="#rim">2 · Complete rim</a><a href="#mini">3 · Comm Pod miniatures</a><a href="#crowd">4 · Crowded Holo Floor</a><a href="#hint">5 · Speed-up hint</a></nav>
+</header>
+
+<!-- ======================================================= 1 LOCK -->
+<section id="lock">
+<h2>1 · LOCK</h2>
+<p class="note">One padlock for the ONLINE tab (16 px, dimmed label colour) and the locked End Turn key (14 px, warning colour). On the right, each at four times its size.</p>
+<div class="grid" id="locks"></div>
+</section>
+
+<!-- ======================================================= 2 RIM -->
+<section id="rim">
+<h2>2 · COMPLETE SYSTEM RIM ON THE HOLO FLOOR</h2>
+<p class="note">Today a 1.5 px line stands about 5 px outside the cards, so dark background shows between the card's own border and the line (the "extra black border"), and a 16 px glow breathes between 45 % and 90 %. New: no line and no gap. The glow starts at the card's own edge, reaches 10 px and breathes between 30 % and 60 %. The sheen stays.</p>
+<div class="grid">
+  <div class="cell cur"><h3>TODAY · v0.7.8.3</h3><p>Line 5 px out, glow 16 px, 45–90 %.</p><div class="floor scale" style="width:320px" id="rimToday"></div></div>
+  <div class="cell pick"><h3>NEW</h3><p>Glow from the card edge, 10 px, 30–60 %.</p><div class="floor scale" style="width:320px" id="rimNew"></div></div>
+</div>
+</section>
+
+<!-- ======================================================= 3 MINI -->
+<section id="mini">
+<h2>3 · COMM POD MINIATURES</h2>
+<p class="note">Rule: a miniature's glow stays inside its own room. It never touches the Comm Pod box and never meets the next column's glow. Today it reaches 12 px (3 px line gap and a 9 px glow) across a 6 px gap and 4 px under the box. Two Complete Systems side by side, as in Korr's pod.</p>
+<div class="grid" id="minis"></div>
+</section>
+
+<!-- ======================================================= 4 CROWD -->
+<section id="crowd">
+<h2>4 · CROWDED HOLO FLOOR</h2>
+<p class="note">The Holo Floor's column gap is a third of a card width (about 48 px) and shrinks to 8 px when many columns must fit. A glow never reaches past half the gap, so at 8 px it is 4 px.</p>
+<div class="grid">
+  <div class="cell cur"><h3>TODAY · 8 PX GAP</h3><p>Two 16 px glows meet and blend between the columns.</p><div class="floor scale" style="width:400px;height:260px" id="crowdToday"></div></div>
+  <div class="cell pick"><h3>NEW · 8 PX GAP</h3><p>Each glow is 4 px; a dark line stays between them.</p><div class="floor scale" style="width:400px;height:260px" id="crowdNew"></div></div>
+</div>
+</section>
+
+<!-- ======================================================= 5 HINT -->
+<section id="hint">
+<h2>5 · "HOLD SPACE TO SPEED UP"</h2>
+<p class="note">Today the hint sits over the middle of the hand, on top of the bottom row's reflections. New: right above End Turn and its timer, right edges aligned, in both layouts. It still shows only during AI turns, with the same words.</p>
+<div class="grid">
+  <div class="cell cur"><h3>TODAY · LANDSCAPE</h3><p>Covers the Reflections of the columns above it.</p><div class="screen" id="hlToday"></div></div>
+  <div class="cell pick"><h3>NEW · LANDSCAPE</h3><p>Above End Turn; the Reflections show in full.</p><div class="screen" id="hlNew"></div></div>
+  <div class="cell cur"><h3>TODAY · PORTRAIT</h3><p>On the Reflection, above the Vault.</p><div class="screen portrait" id="hpToday"></div></div>
+  <div class="cell pick"><h3>NEW · PORTRAIT</h3><p>Above End Turn on the right.</p><div class="screen portrait" id="hpNew"></div></div>
+</div>
+</section>
+
+<script>
+/* ---------------- locks ---------------- */
+const LOCKS = {
+  today: {name:'TODAY · v0.7.8.3', note:'Four hard rectangles: square shackle corners, no keyhole.', cur:true, svg:c=>`
+    <rect x="1.6" y="7.2" width="12.8" height="8" fill="${c}"/>
+    <rect x="3.5" y="0.8" width="2.3" height="6.4" fill="${c}"/>
+    <rect x="10.2" y="0.8" width="2.3" height="6.4" fill="${c}"/>
+    <rect x="3.5" y="0.8" width="9" height="1.9" fill="${c}"/>`},
+  L1: {name:'L1 · CLASSIC', note:'Rounded body, round shackle arch, keyhole cut through the body.', pick:true, svg:(c,id)=>`
+    <defs><mask id="k${id}"><rect width="16" height="16" fill="#fff"/><circle cx="8" cy="10.4" r="1.35" fill="#000"/><rect x="7.35" y="10.4" width="1.3" height="2.6" rx=".5" fill="#000"/></mask></defs>
+    <path d="M4.6 7.4V5.2a3.4 3.4 0 0 1 6.8 0V7.4" fill="none" stroke="${c}" stroke-width="1.9" stroke-linecap="round"/>
+    <rect x="2.2" y="7" width="11.6" height="8.4" rx="2" fill="${c}" mask="url(#k${id})"/>`},
+  L2: {name:'L2 · SOLID', note:'Heavier shackle, plain body: reads best at 14 px, says less.', svg:c=>`
+    <path d="M4.4 7.6V5.4a3.6 3.6 0 0 1 7.2 0V7.6" fill="none" stroke="${c}" stroke-width="2.5" stroke-linecap="round"/>
+    <rect x="1.8" y="7" width="12.4" height="8.6" rx="1.6" fill="${c}"/>`},
+  L3: {name:'L3 · OUTLINE', note:'Line drawing with a dot keyhole: lighter, matches the LOG icon\'s thin lines.', svg:c=>`
+    <path d="M4.8 7.2V5.2a3.2 3.2 0 0 1 6.4 0V7.2" fill="none" stroke="${c}" stroke-width="1.5" stroke-linecap="round"/>
+    <rect x="2.6" y="7.4" width="10.8" height="7.6" rx="1.8" fill="none" stroke="${c}" stroke-width="1.5"/>
+    <circle cx="8" cy="11.2" r="1.2" fill="${c}"/>`},
+};
+let lockId = 0;
+const lockSvg = (k,c)=>`<svg viewBox="0 0 16 16">${LOCKS[k].svg(c, lockId++)}</svg>`;
+document.getElementById('locks').innerHTML = Object.keys(LOCKS).map(k=>{
+  const L = LOCKS[k];
+  return `<div class="cell ${L.cur?'cur':''} ${L.pick?'pick':''}"><h3>${L.name}</h3><p>${L.note}</p>
+    <div class="lockrow">
+      <div style="display:flex;flex-direction:column;gap:14px">
+        <span class="tab">${lockSvg(k,'rgba(238,241,251,.7)')}ONLINE</span>
+        <span class="key"><span style="display:inline-flex;gap:8px;align-items:center">${lockSvg(k,'#F5A623')}END TURN</span></span>
+      </div>
+      <div class="zoom"><div>${lockSvg(k,'rgba(238,241,251,.7)')}<br><small>16 PX ×4</small></div><div>${lockSvg(k,'#F5A623')}<br><small>14 PX ×4</small></div></div>
+    </div></div>`;
+}).join('');
+
+/* ---------------- floor columns ---------------- */
+function card(c, name, top, w, h, full){
+  return `<div class="pc" style="--c:${c};top:${top}px;width:${w}px;height:${h}px"><div class="band">${name}</div>${full?`<div class="orb"></div><div class="rows"><div>1 Planet · 1</div><div>2 Planets · 2</div><div style="color:#2FE6C4">3 Planets · 4</div></div><div class="kind">PLANET</div>`:''}</div>`;
+}
+// mode: 'today' | 'new'; reach = glow px
+function rim(mode, c, x, y, w, h, reach, lo, hi){
+  if (mode === 'today'){
+    const m = 5;
+    return `<div class="glow" style="--c:${c};--g:${reach};--lo:${lo};--hi:${hi};left:${x-m}px;top:${y-m}px;width:${w+2*m}px;height:${h+2*m}px"></div>
+            <div class="line" style="--c:${c};left:${x-m}px;top:${y-m}px;width:${w+2*m}px;height:${h+2*m}px"></div>`;
+  }
+  return `<div class="glow" style="--c:${c};--g:${reach};--lo:${lo};--hi:${hi};left:${x}px;top:${y}px;width:${w}px;height:${h}px;border-radius:6px"></div>`;
+}
+function floorColumn(mode, c, name, x, n, complete, w=96, h=134, step=22, reach, lo, hi, chip=true){
+  const stackH = h + (n-1)*step;
+  let s = `<div style="position:absolute;left:${x}px;top:30px;width:${w}px">`;
+  s += `<div class="fhead" style="--c:${c}">${name} <b>${n}/3</b></div>`;
+  if (complete) s += rim(mode, c, 0, 0, w, stackH, reach, lo, hi);
+  s += `<div class="stack" style="width:${w}px;height:${stackH}px">`;
+  for (let i=0;i<n;i++) s += card(c, name, i*step, w, h, i===n-1);
+  s += `</div>`;
+  if (chip) s += `<div class="taxchip ${complete?'':'open'}" style="top:${stackH+6}px">TAX ${complete?4:1}◆</div>`;
+  s += `<div class="refl" style="--c:${c};top:${stackH+26}px"></div></div>`;
+  return s;
+}
+document.getElementById('rimToday').innerHTML = floorColumn('today','#FF8A1F','PEGASUS',30,3,true,96,134,22,16,.45,.9) + floorColumn('today','#FF6FB5','AQUILA',190,1,false);
+document.getElementById('rimNew').innerHTML   = floorColumn('new','#FF8A1F','PEGASUS',30,3,true,96,134,22,10,.3,.6) + floorColumn('new','#FF6FB5','AQUILA',190,1,false);
+
+/* crowded floor: narrow columns, 8 px gap */
+function crowd(mode, reach){
+  const cols = [['#B6F23A','PHOENIX',true],['#2FE6C4','ANDROMEDA',true],['#FF6FB5','AQUILA',false],['#A15CFF','CASSIOPEIA',false],['#F2C14E','CENTAURUS',true]];
+  const w=64, h=90, gap=8;
+  return cols.map((k,i)=>floorColumn(mode, k[0], k[1], 10+i*(w+gap), k[2]?2:1, k[2], w, h, 16, mode==='today'?16:reach, mode==='today'?.45:.3, mode==='today'?.9:.6, false)).join('');
+}
+document.getElementById('crowdToday').innerHTML = crowd('today');
+document.getElementById('crowdNew').innerHTML = crowd('new', 4);
+
+/* ---------------- miniatures ---------------- */
+const MINIS = {
+  today:{name:'TODAY · v0.7.8.3', cur:true, note:'12 px of glow across a 6 px gap and onto the box.', mode:'today', reach:9, gap:6, drop:0, scale:.28, lo:.45, hi:.9},
+  A:{name:'A · SMALL GLOW', note:'3 px glow, layout unchanged. Clean, but the breath is hard to see.', mode:'new', reach:3, gap:6, drop:0, scale:.28, lo:.3, hi:.6},
+  B:{name:'B · ROOM OPENS', note:'6 px glow, 12 px gap beside a Complete System, floor lower. Columns shrink sooner.', mode:'new', reach:6, gap:12, drop:6, scale:.265, lo:.3, hi:.6},
+  C:{name:'C · MIX (DEFAULT)', pick:true, note:'4 px glow, 8 px gap, floor 4 px lower. Columns barely shrink.', mode:'new', reach:4, gap:8, drop:4, scale:.28, lo:.3, hi:.6},
+};
+function miniPod(m){
+  const cols = [['#E9EEF8',4,4,true],['#2FE6C4',3,3,true],['#FF6FB5',1,3,false],['#A15CFF',1,3,false]];
+  const w = Math.round(200*m.scale), h = Math.round(280*m.scale), step = 9;
+  const top = 80 + 4 + m.drop;
+  // gaps: wider only beside a Complete System
+  let x = 8, s = `<div class="podbox"><div class="av">K</div><div><div class="nm">KORR</div><div class="vt">Vault 27◆ · 4 cards</div></div></div><div class="mini">`;
+  cols.forEach((k,i)=>{
+    const [c,n,size,complete] = k;
+    const stackH = h + (n-1)*step;
+    if (complete) s += m.mode==='today'
+      ? `<div class="glow" style="--c:${c};--g:${m.reach};--lo:${m.lo};--hi:${m.hi};left:${x-3}px;top:${top-3}px;width:${w+6}px;height:${stackH+6}px"></div><div class="line" style="--c:${c};left:${x-3}px;top:${top-3}px;width:${w+6}px;height:${stackH+6}px"></div>`
+      : `<div class="glow" style="--c:${c};--g:${m.reach};--lo:${m.lo};--hi:${m.hi};left:${x}px;top:${top}px;width:${w}px;height:${stackH}px;border-radius:3px"></div>`;
+    for (let j=0;j<n;j++) s += `<div class="pc" style="--c:${c};left:${x}px;top:${top+j*step}px;width:${w}px;height:${h}px"><div class="band"></div>${j===n-1?'<div class="orb"></div><div class="ln" style="top:34px"></div><div class="ln" style="top:40px"></div><div class="ln" style="top:46px"></div>':''}</div>`;
+    s += `<div class="mcount ${n===size?'full':''}" style="--c:${c};left:${x}px;width:${w}px;top:${top+stackH+6}px;color:${n===size?'#0A0E1A':c}">${n}/${size}</div>`;
+    const nextComplete = cols[i+1] && cols[i+1][3];
+    x += w + ((complete || nextComplete) ? m.gap : 6);
+  });
+  return s + `</div><div class="ruler" style="left:8px;top:${80+4+m.drop+h+3*9+26}px">glow ${m.reach} px · gap ${m.gap} px</div>`;
+}
+document.getElementById('minis').innerHTML = Object.values(MINIS).map(m=>
+  `<div class="cell ${m.cur?'cur':''} ${m.pick?'pick':''}"><h3>${m.name}</h3><p>${m.note}</p><div class="pod scale">${miniPod(m)}</div></div>`).join('');
+
+/* ---------------- hint ---------------- */
+function scene(el, portrait, fixed){
+  const fan = ['#FF8A1F','#4A6CFF','#FF6FB5','#FF4D6D','#FF4D6D','#8C97B8','#FF4FA8'];
+  let s = `<div class="hand">${fan.map((c,i)=>`<i style="--c:${c};--r:${(i-3)*5}deg"></i>`).join('')}</div>`;
+  const floorCols = ['#A15CFF','#B6F23A','#FF8A1F'];
+  if (!portrait){
+    s += `<div class="fl" style="left:33%;bottom:34%">${floorCols.map(c=>`<div class="c" style="--c:${c}"><div class="card"></div><div class="t">TAX 1◆</div><div class="r"></div></div>`).join('')}</div>`;
+    s += `<div class="strip" style="left:50%;transform:translateX(-50%);bottom:18%">HAND ▮▮▮▮▮▮▯ 6/7</div>`;
+    s += `<div class="sorter" style="right:17%;bottom:36%"></div>`;
+    s += `<div class="endturn" style="right:2.5%;bottom:6%">END TURN ›››</div>`;
+    s += `<div class="timer" style="right:3.2%;bottom:16%"><i></i><i></i><i></i></div>`;
+    s += fixed
+      ? `<div class="hint" style="right:2.5%;bottom:20%">Hold SPACE to speed up</div>`
+      : `<div class="hint" style="left:50%;transform:translateX(-50%);bottom:25%">Hold SPACE to speed up</div>`;
+  } else {
+    s += `<div class="fl" style="left:38%;bottom:44%"><div class="c" style="--c:#E9EEF8"><div class="card"></div><div class="t">TAX 3◆</div><div class="r"></div></div></div>`;
+    s += `<div class="vault" style="left:50%;margin-left:-28px;bottom:21%">5</div>`;
+    s += `<div class="strip" style="left:50%;transform:translateX(-50%);bottom:15%">HAND 7/7</div>`;
+    s += `<div class="endturn" style="right:3%;bottom:26%">END TURN ›››</div>`;
+    s += `<div class="timer" style="right:4%;bottom:33%"><i></i><i></i><i></i></div>`;
+    s += fixed
+      ? `<div class="hint" style="right:3%;bottom:36.5%">Hold to speed up</div>`
+      : `<div class="hint" style="left:50%;transform:translateX(-50%);bottom:37%">Hold to speed up</div>`;
+  }
+  document.getElementById(el).innerHTML = s;
+}
+scene('hlToday', false, false); scene('hlNew', false, true);
+scene('hpToday', true, false);  scene('hpNew', true, true);
+</script>
+</body>
+</html>

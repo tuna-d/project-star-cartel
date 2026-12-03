@@ -5,7 +5,7 @@ namespace StarCartel.GameCore
 {
     /// <summary>
     /// What one player may see: their own hand, but only the sizes of the other hands and of the draw pile. Every
-    /// player's table (add-ons and Unassigned Rogue Planets included) and Vault, the discard pile's cards (it is face up), the turn, the pending
+    /// player's table (add-ons and Unassigned Rogue Planets included) and Vault, the Played Pile's cards (it is face up), the turn, the pending
     /// decision and what is still to be resolved after it are public. Hidden cards are the only thing it leaves out, so
     /// a possible game can be built from it alone (see <see cref="Game.Determinize"/>).
     /// A snapshot: later commands do not change it.
@@ -23,10 +23,10 @@ namespace StarCartel.GameCore
         public IReadOnlyDictionary<PlayerId, IReadOnlyList<Card>> Vaults { get; }
         public int DrawPileSize { get; }
 
-        /// <summary>The discard pile's cards in the order they were discarded, the top card last.</summary>
-        public IReadOnlyList<Card> DiscardPile { get; }
+        /// <summary>The Played Pile's cards in the order they were discarded, the top card last.</summary>
+        public IReadOnlyList<Card> PlayedPile { get; }
 
-        public int DiscardPileSize => DiscardPile.Count;
+        public int PlayedPileSize => PlayedPile.Count;
         public PlayerId ActivePlayer { get; }
 
         /// <summary>
@@ -67,7 +67,7 @@ namespace StarCartel.GameCore
             IReadOnlyDictionary<PlayerId, IReadOnlyList<Card>> unassignedRoguePlanets,
             IReadOnlyDictionary<PlayerId, IReadOnlyList<Card>> vaults,
             int drawPileSize,
-            IReadOnlyList<Card> discardPile,
+            IReadOnlyList<Card> playedPile,
             PlayerId activePlayer,
             int playsThisTurn,
             PendingDecision pendingDecision,
@@ -82,7 +82,7 @@ namespace StarCartel.GameCore
             UnassignedRoguePlanets = unassignedRoguePlanets;
             Vaults = vaults;
             DrawPileSize = drawPileSize;
-            DiscardPile = discardPile;
+            PlayedPile = playedPile;
             ActivePlayer = activePlayer;
             PlaysThisTurn = playsThisTurn;
             PendingDecision = pendingDecision;
@@ -93,14 +93,14 @@ namespace StarCartel.GameCore
 
         /// <summary>
         /// Every card the view shows: the viewer's hand, every table (add-ons and Unassigned Rogue Planets included), every
-        /// Vault and the discard pile. The rest of the deck is unseen.
+        /// Vault and the Played Pile. The rest of the deck is unseen.
         /// </summary>
         public IEnumerable<Card> ShownCards =>
             Hand
                 .Concat(Tables.Values.SelectMany(groups => groups.SelectMany(g => g.Cards.Concat(g.AddOns))))
                 .Concat(UnassignedRoguePlanets.Values.SelectMany(cards => cards))
                 .Concat(Vaults.Values.SelectMany(vault => vault))
-                .Concat(DiscardPile);
+                .Concat(PlayedPile);
 
         /// <summary>Total Cash Value of the cards in a player's Vault.</summary>
         public int VaultValue(PlayerId player) => Vaults[player].Sum(c => c.Definition.CashValue);
@@ -110,6 +110,15 @@ namespace StarCartel.GameCore
 
         /// <summary>A player's Complete Systems that count towards winning, one per Star System, in the order of their Table.</summary>
         public IReadOnlyList<PlanetGroup> CountedCompleteSystems(PlayerId player) => PlanetGroup.CountedCompleteSystems(Tables[player]);
+
+        /// <summary>Whether a player holds one counted Complete System fewer than it takes to win (see <see cref="CoreInfo.IsMatchPoint"/>).</summary>
+        public bool IsAtMatchPoint(PlayerId player) => CoreInfo.IsMatchPoint(CountedCompleteSystems(player).Count);
+
+        /// <summary>
+        /// The indexes, in the player's Planet Groups, of those one Planet short of the Complete System that wins them the
+        /// game (see <see cref="PlanetGroup.WinningGroupIndexes"/>).
+        /// </summary>
+        public IReadOnlyList<int> WinningGroupIndexes(PlayerId player) => PlanetGroup.WinningGroupIndexes(Tables[player]);
 
         /// <summary>What a Tax Levy on a Star System charges for its owner, played with <paramref name="doubleTaxes"/> Double Taxes.</summary>
         public int TaxLevyAmount(PlayerId owner, StarSystemId system, int doubleTaxes) =>

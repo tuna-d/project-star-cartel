@@ -18,17 +18,45 @@ namespace StarCartel.Tests
         private const float Patience = 6f;
 
         [UnityTest]
-        public IEnumerator Launching_ShowsTheSplashWithEmblemAndWordmark()
+        public IEnumerator Launching_ShowsEclipseOutlineWordmarkAndHorizon([Values(false, true)] bool portrait)
         {
             SceneManager.LoadScene(GameLaunch.SplashScene);
             yield return null;
             yield return null;
 
             Assert.AreEqual(GameLaunch.SplashScene, SceneManager.GetActiveScene().name);
-            Assert.IsNotNull(Object.FindFirstObjectByType<SplashScreen>(), "The splash scene runs the splash.");
-            var sprites = Object.FindObjectsByType<Image>(FindObjectsSortMode.None).Select(image => image.sprite?.name).ToArray();
-            CollectionAssert.Contains(sprites, "Emblem");
-            CollectionAssert.Contains(sprites, "Wordmark");
+            var splash = Object.FindFirstObjectByType<SplashScreen>();
+            Assert.IsNotNull(splash, "The splash scene runs the splash.");
+            splash.enabled = false;
+            var canvas = splash.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            var canvasRect = (RectTransform)canvas.transform;
+            canvasRect.sizeDelta = portrait ? new Vector2(720f, 1280f) : new Vector2(1920f, 1080f);
+            canvasRect.localScale = Vector3.one;
+            yield return null;
+            yield return WaitSeconds(1.2f);
+            Canvas.ForceUpdateCanvases();
+            var sprites = Object.FindObjectsByType<Image>(FindObjectsSortMode.None).Select(image => image.sprite != null ? image.sprite.name : null).ToArray();
+            CollectionAssert.Contains(sprites, "Eclipse", "The emblem is the single replaceable Eclipse sprite.");
+            CollectionAssert.DoesNotContain(sprites, "Emblem");
+            CollectionAssert.DoesNotContain(sprites, "Wordmark");
+            var title = splash.GetComponentsInChildren<TMP_Text>().Single(t => t.text == "STAR CARTEL");
+            Assert.That(title.font.name, Does.Contain("Orbitron"));
+            Assert.GreaterOrEqual(title.characterSpacing, 18f, "The wordmark has the mockup's wide tracking.");
+            Assert.AreEqual(0f, title.fontSharedMaterial.GetColor("_FaceColor").a, 0.001f);
+            Assert.Greater(title.fontSharedMaterial.GetFloat("_OutlineWidth"), 0f);
+            Assert.IsTrue(title.fontSharedMaterial.HasProperty("_GlowOuter"), "The shader supports a real glow.");
+            Assert.IsTrue(title.fontSharedMaterial.IsKeywordEnabled("GLOW_ON"));
+            title.ForceMeshUpdate();
+            Assert.IsFalse(title.isTextTruncated, "The whole wordmark fits in both layouts.");
+            var backdrop = splash.GetComponentsInChildren<TableSurface>().Single();
+            var rim = backdrop.transform.Find("Planet rim").GetComponent<Image>();
+            Assert.AreEqual("planet-rim", rim.sprite.texture.name);
+            var rimRect = rim.rectTransform;
+            Assert.AreEqual(0f, rimRect.anchoredPosition.x, 0.1f);
+            Assert.GreaterOrEqual(rimRect.rect.width, canvasRect.rect.width);
+            Assert.IsFalse(splash.GetComponentsInChildren<Image>().Any(i => i.sprite != null && i.sprite.name.StartsWith("menu.")),
+                "The splash uses the game-screen horizon instead of the old menu key art.");
         }
 
         [UnityTest]
@@ -186,7 +214,7 @@ namespace StarCartel.Tests
         }
 
         private static Button ButtonLabelled(string label) => Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
-            .First(button => button.GetComponentInChildren<TMP_Text>()?.text == label);
+            .First(button => button.LabelText() == label);
 
         private static bool Shows(string text) =>
             Object.FindObjectsByType<TMP_Text>(FindObjectsSortMode.None).Any(label => label.isActiveAndEnabled && label.text == text);

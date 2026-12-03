@@ -85,6 +85,43 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void ScreenShowcase_StagesFourPlayersWithTheViewersFloorHandAndVaultFilled()
+        {
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.ScreenShowcase), openHands: true);
+
+            var screen = session.Screen;
+            var p3 = new PlayerId(3);
+            Assert.AreEqual(P0, screen.Viewer);
+            Assert.AreEqual(4, screen.View.Tables.Count);
+            Assert.AreEqual(CoreInfo.MaxPlaysPerTurn, screen.View.PlaysLeft);
+            Assert.AreEqual(CoreInfo.MaxHandSizeAtTurnEnd, screen.View.Hand.Count);
+
+            var table = screen.View.Tables[P0];
+            Assert.AreEqual(5, table.Count);
+            var lyra = table.Single(g => g.System == StarSystemId.Lyra);
+            Assert.IsTrue(lyra.IsComplete);
+            Assert.IsNotNull(lyra.SpaceStation);
+            Assert.IsTrue(table.Single(g => g.System == StarSystemId.Phoenix).IsComplete);
+            Assert.AreEqual(1, screen.View.UnassignedRoguePlanets[P0].Count);
+            Assert.AreEqual(5, screen.View.VaultValue(P0));
+
+            foreach (var opponent in new[] { P1, P2, p3 })
+            {
+                Assert.IsNotEmpty(screen.View.Tables[opponent], opponent.ToString());
+                Assert.Greater(screen.View.VaultValue(opponent), 0, opponent.ToString());
+            }
+        }
+
+        [Test]
+        public void ScreenShowcase_IsTheSameSceneEveryTime()
+        {
+            var first = HotSeatSession.Start(Scenarios.Find(Scenarios.ScreenShowcase), openHands: true).Screen.View.Hand.Select(c => c.Definition.Id);
+            var second = HotSeatSession.Start(Scenarios.Find(Scenarios.ScreenShowcase), openHands: true).Screen.View.Hand.Select(c => c.Definition.Id);
+
+            CollectionAssert.AreEqual(first, second);
+        }
+
+        [Test]
         public void OverTheHandLimit_OpensOnTheFirstPlayersDiscard()
         {
             var session = HotSeatSession.Start(Scenarios.Find(Scenarios.OverTheHandLimit), openHands: true);
@@ -120,7 +157,7 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void PaymentDue_OpensOnTheSecondPlayersPaymentPanel()
+        public void PaymentDue_OpensOnTheSecondPlayersPaymentLedger()
         {
             var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PaymentDue), openHands: true);
 
@@ -178,7 +215,7 @@ namespace StarCartel.Tests
             }
 
             session.SelectCard(screen.View.Hand.First(c => c.Definition.ActionType == ActionType.OrbitalColony).InstanceId);
-            Assert.AreEqual(1, session.Screen.PlayOptions.Count, "An Orbital Colony needs a Space Station first.");
+            Assert.AreEqual(1, session.Screen.PlayOptions.Count(o => !o.IsLocked), "An Orbital Colony needs a Space Station first.");
 
             Assert.IsTrue(screen.View.Tables[P0].Single(g => g.System == StarSystemId.Lyra).IsComplete);
             CollectionAssert.Contains(screen.View.Tables[P1].SelectMany(g => g.Cards).Select(c => c.Definition.Kind), CardKind.DualPlanet);

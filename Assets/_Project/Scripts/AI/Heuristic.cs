@@ -109,7 +109,7 @@ namespace StarCartel.AI
                 foreach (var addOn in seat.AddOnsIn(s)) value += AddOnStrength(addOn);
             }
             if (completes >= CoreInfo.CompleteSystemsToWin) return Win;
-            if (completes == CoreInfo.CompleteSystemsToWin - 1) value += OneShortOfWinning;
+            if (CoreInfo.IsMatchPoint(completes)) value += OneShortOfWinning;
 
             value += seat.UnassignedRoguePlanets.Count * UnassignedRoguePlanet;
             value += Cash(seat.VaultValue());
@@ -131,10 +131,7 @@ namespace StarCartel.AI
             return scarce * ScarceCashWeight + plain + surplus * SurplusCashWeight;
         }
 
-        private static int AddOnTax(Card addOn) =>
-            addOn.Definition.ActionType == ActionType.SpaceStation ? CoreInfo.SpaceStationTax : CoreInfo.OrbitalColonyTax;
-
-        private static double AddOnStrength(Card addOn) => addOn.Definition.CashValue + AddOnTaxWeight * AddOnTax(addOn);
+        private static double AddOnStrength(Card addOn) => addOn.Definition.CashValue + AddOnTaxWeight * CoreInfo.AddOnTaxOf(addOn.Definition);
 
         /// <summary>
         /// How much a card counts kept in the viewer's hand, for what it can do later: Raise Shields and System Invasion

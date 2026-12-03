@@ -7,6 +7,76 @@ namespace StarCartel.Interaction
     /// <summary>The English line the Move Log shows for an event, such as "Grace paid Ada 5 Cr with Bounty."</summary>
     public static class Notifications
     {
+        /// <summary>The notes under a paid Payment Ledger row, one per line: nothing to pay with, overpaid (no change is given), paid with Planets.</summary>
+        public static string PaymentNotes(LedgerRow row)
+        {
+            var lines = new List<string>();
+            if (row.GaveNothing)
+                lines.Add(row.HeldOnlyRoguePlanets ? "Only Rogue Planets, which can't pay" : "Nothing to pay with");
+            if (row.Overpaid > 0) lines.Add($"Overpaid by {Crystals.Format(row.Overpaid)}, no change");
+            if (row.PaidWithPlanets) lines.Add(row.Planets.Count == 1 ? "Paid with a Planet" : $"Paid with {row.Planets.Count} Planets");
+            return string.Join("\n", lines);
+        }
+
+        /// <summary>What a Payment Ledger row says while its payer is still choosing what to pay with.</summary>
+        public const string Deciding = "deciding…";
+
+        /// <summary>Where a Payment Ledger row's payer stands, such as "waiting…" or "raised shields".</summary>
+        public static string LedgerState(PayerState state)
+        {
+            switch (state)
+            {
+                case PayerState.Waiting: return "waiting…";
+                case PayerState.Paying: return "paying…";
+                case PayerState.Shielded: return "raised shields";
+                default: return "paid";
+            }
+        }
+
+        /// <summary>
+        /// The viewer's progress while they pay, such as "Selected 6 / owes 5◆": what the chosen cards are worth against what is
+        /// owed. "Paid" is for after the payment is made.
+        /// </summary>
+        public static string LedgerSelected(LedgerRow row) =>
+            $"Selected {row.ChosenTotal} / owes {Crystals.Format(row.Owed ?? 0)}";
+
+        /// <summary>
+        /// The line under "Selected x / owes y◆" once something is chosen: how many Planets go to <paramref name="creditor"/>
+        /// (or, with no Planet chosen, the Crystals that do), and "overpaid z◆, no change" when the choice overpays. Null
+        /// while nothing is chosen.
+        /// </summary>
+        public static string PaymentOutcome(LedgerRow row, string creditor)
+        {
+            if (row.Chosen.Count == 0) return null;
+            var planets = row.Chosen.Count(c => c.Definition.IsPlanet);
+            var parts = new List<string>
+            {
+                planets == 0 ? $"{Crystals.Format(row.ChosenTotal)} goes to {creditor}"
+                    : planets == 1 ? $"1 Planet goes to {creditor}" : $"{planets} Planets go to {creditor}",
+            };
+            var overpaid = row.Owed != null && row.ChosenTotal > row.Owed.Value ? row.ChosenTotal - row.Owed.Value : 0;
+            if (overpaid > 0) parts.Add($"overpaid {Crystals.Format(overpaid)}, no change");
+            return string.Join(" · ", parts);
+        }
+
+        /// <summary>The header of a Payment Ledger, such as "TAX LEVY  Draco  6 each  DOUBLE TAX x1".</summary>
+        public static string PaymentTitle(PaymentLedger scene)
+        {
+            var each = scene.Rows.Count > 1 ? " each" : "";
+            switch (scene.Kind)
+            {
+                case PaymentKind.TaxLevy:
+                    var title = $"TAX LEVY  {StarSystems.Get(scene.ChargedSystem.Value).Name}  {Crystals.Format(scene.Amount)}{each}";
+                    return scene.DoubleTaxes.Count > 0 ? title + $"  DOUBLE TAX x{scene.DoubleTaxes.Count}" : title;
+                case PaymentKind.Bounty:
+                    return $"BOUNTY  {Crystals.Format(scene.Amount)}{each}";
+                case PaymentKind.GalacticGala:
+                    return $"GALACTIC GALA  {Crystals.Format(scene.Amount)}{each}";
+                default:
+                    return "PAYMENT";
+            }
+        }
+
         /// <summary>The line for <paramref name="gameEvent"/>, naming players by <paramref name="names"/> in seat order; null for an event without one.</summary>
         public static string Describe(GameEvent gameEvent, IReadOnlyList<string> names)
         {
@@ -21,7 +91,7 @@ namespace StarCartel.Interaction
                 case CardsDrawn drawn:
                     return $"{Name(drawn.Player)} drew {Cards(drawn.Count)}.";
                 case DrawPileReshuffled reshuffled:
-                    return $"The discard pile was shuffled into a new draw pile of {Cards(reshuffled.CardCount)}.";
+                    return $"The Played Pile was shuffled into a new draw pile of {Cards(reshuffled.CardCount)}.";
                 case DiscardRequired required:
                     return $"{Name(required.Player)} must discard {Cards(required.Count)}.";
                 case CardsDiscarded discarded:

@@ -12,9 +12,9 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void GemFirstAmountsTintOnlyTheGem()
+        public void TintedAmountsTintOnlyTheTrailingGem()
         {
-            Assert.AreEqual("<color=#8C7BFF><sprite=\"CutGem\" name=\"cut-gem\" tint=1></color>4", Crystals.FormatGemFirst(4, "8C7BFF"));
+            Assert.AreEqual("4<color=#8C7BFF><sprite=\"CutGem\" name=\"cut-gem\" tint=1></color>", Crystals.Format(4, "8C7BFF"));
         }
 
         [Test]

@@ -24,6 +24,10 @@ namespace StarCartel.EditorTools
         private const string FontsFolder = "Assets/_Project/Art/Fonts";
         private static readonly Vector2 CardSize = new Vector2(200f, 280f);
 
+        /// <summary>How wide the card's frame is and how round its corners are at table size (the face sprite's corner is 5 units).</summary>
+        private const float FrameThickness = 4f;
+        private const float CornerRadius = 5f;
+
         [MenuItem("Star Cartel/Cards/Build Card Prefabs", priority = 1)]
         public static void BuildAll()
         {
@@ -37,23 +41,37 @@ namespace StarCartel.EditorTools
 
         private static void Build(string path, float scale, bool zoomed)
         {
-            var root = new GameObject(zoomed ? "CardZoomed" : "Card", typeof(RectTransform), typeof(Image), typeof(CardView));
+            var root = new GameObject(zoomed ? "CardZoomed" : "Card", typeof(RectTransform), typeof(CardEdge), typeof(CardView));
             var rootRect = (RectTransform)root.transform;
-            rootRect.sizeDelta = CardSize * scale;
-            var frame = root.GetComponent<Image>();
-            Rounded(frame, scale);
+            rootRect.sizeDelta = zoomed ? new Vector2(480f, 760f) : CardSize * scale;
+            // The frame and, over the face, a rim in its colour draw the card's edges soft (CardEdgeMesh): a card tilted in the
+            // hand's fan, dragged or enlarged shows no stairs, and the game is drawn without multisampling.
+            var frame = root.GetComponent<CardEdge>();
+            frame.Configure(CardEdge.Part.Frame, FrameThickness * scale, CornerRadius * scale);
 
-            var face = Stretch(Child("Face", root.transform, typeof(Image)), 4f * scale, 4f * scale, 4f * scale, 4f * scale);
+            var face = Stretch(Child("Face", root.transform, typeof(Image)), FrameThickness * scale, FrameThickness * scale, FrameThickness * scale, FrameThickness * scale);
             var faceImage = face.GetComponent<Image>();
             Rounded(faceImage, scale);
             faceImage.color = CardPalette.Surface;
             faceImage.raycastTarget = false;
+            var rimRect = Stretch(Child("Rim", root.transform, typeof(CardEdge)), 0f, 0f, 0f, 0f);
+            var rim = rimRect.GetComponent<CardEdge>();
+            rim.Configure(CardEdge.Part.Rim, FrameThickness * scale, (CornerRadius + FrameThickness) * scale);
+            rim.raycastTarget = false;
 
             // The illustration bleeds from the card's top edge and fades at its bottom; Dual Planets without an illustration of
-            // their own and Regional Tax Levies layer a second illustration over the first.
+            // their own layer a second illustration over the first.
             var material = IllustrationMaterial();
             var artFirst = Illustration("ArtFirst", face, material, scale);
             var artSecond = Illustration("ArtSecond", face, material, scale);
+            var taxFieldRect = Child("TaxField", face, typeof(RegionalTaxField));
+            taxFieldRect.anchorMin = new Vector2(0f, 1f);
+            taxFieldRect.anchorMax = Vector2.one;
+            taxFieldRect.offsetMin = new Vector2(0f, -CardView.ArtHeight * scale);
+            taxFieldRect.offsetMax = Vector2.zero;
+            var taxField = taxFieldRect.GetComponent<RegionalTaxField>();
+            taxField.raycastTarget = false;
+            taxField.gameObject.SetActive(false);
 
             // A money card's sheen (the value colour fading diagonally into the dark face) and its thin frame line.
             var chipSheen = Stretch(Child("ChipSheen", face, typeof(Image)), 0f, 0f, 0f, 0f).GetComponent<Image>();
@@ -64,21 +82,21 @@ namespace StarCartel.EditorTools
             chipFrame.raycastTarget = false;
             chipFrame.gameObject.SetActive(false);
 
-            // The full-colour cards' inner frame: four thin dark lines inside the edge.
-            var innerFrame = Stretch(Child("InnerFrame", face), 7f * scale, 7f * scale, 7f * scale, 7f * scale);
-            var line = 2.5f * scale;
-            Edge(innerFrame, "Top", new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -line), Vector2.zero);
-            Edge(innerFrame, "Bottom", new Vector2(0f, 0f), new Vector2(1f, 0f), Vector2.zero, new Vector2(0f, line));
-            Edge(innerFrame, "Left", new Vector2(0f, 0f), new Vector2(0f, 1f), Vector2.zero, new Vector2(line, 0f));
-            Edge(innerFrame, "Right", new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(-line, 0f), Vector2.zero);
+            // The full-colour cards' inner frame: one thin dark line inside the edge, soft like the chip frame (a hard-edged line
+            // turns into stairs when the card is tilted). Its middle lies where the old 2.5-pixel line did.
+            var innerFrame = Stretch(Child("InnerFrame", face, typeof(ChipFrame)), 7f * scale, 7f * scale, 7f * scale, 7f * scale);
+            var innerLine = innerFrame.GetComponent<ChipFrame>();
+            innerLine.Configure(-1.25f, 2.5f + 1f, scale);
+            innerLine.color = CardPalette.Background;
+            innerLine.raycastTarget = false;
 
             // The name plate: the card's colours across its full width, right under the illustration.
             var plate = Strip(TopStrip(Child("NamePlate", face, typeof(HorizontalLayoutGroup), typeof(StripEdge)), CardView.ArtHeight * scale, CardView.PlateHeight * scale, 0f));
 
-            var name = Text("Name", face, "Orbitron-ExtraBold", 15f * scale, CardPalette.Text, TextAlignmentOptions.Center);
+            var name = Text("Name", face, "Orbitron-ExtraBold", 13.5f / Tokens.Type.CardScale * scale, CardPalette.Text, TextAlignmentOptions.Center);
             NameOnPlate(name, scale);
             // A Dual Planet's plate holds a second name in its right half.
-            var nameSecond = Text("NameSecond", face, "Orbitron-ExtraBold", 15f * scale, CardPalette.Text, TextAlignmentOptions.Center);
+            var nameSecond = Text("NameSecond", face, "Orbitron-ExtraBold", 13.5f / Tokens.Type.CardScale * scale, CardPalette.Text, TextAlignmentOptions.Center);
             NameOnPlate(nameSecond, scale);
             nameSecond.rectTransform.anchorMin = new Vector2(0.5f, 1f);
             nameSecond.gameObject.SetActive(false);
@@ -100,9 +118,10 @@ namespace StarCartel.EditorTools
             bodyLayout.childForceExpandHeight = false;
 
             var rule = Text("Rule", body, "Rajdhani-Medium", 17f * scale, CardPalette.Text, TextAlignmentOptions.Center);
-            rule.enableAutoSizing = true;
-            rule.fontSizeMin = 10f * scale;
-            rule.fontSizeMax = (zoomed ? 13f : 17f) * scale;
+            rule.enableAutoSizing = false;
+            rule.fontSize = (zoomed ? 13f : 17f) * scale * Tokens.Type.CardScale;
+            rule.fontSizeMin = 10f * scale * Tokens.Type.CardScale;
+            rule.fontSizeMax = (zoomed ? 13f : 17f) * scale * Tokens.Type.CardScale;
             var ruleLayout = rule.gameObject.AddComponent<LayoutElement>();
             ruleLayout.minHeight = ruleLayout.preferredHeight = 20f * scale;
             ruleLayout.flexibleHeight = 1f;
@@ -127,21 +146,17 @@ namespace StarCartel.EditorTools
             categoryRect.anchorMin = new Vector2(0f, 0f);
             categoryRect.anchorMax = new Vector2(1f, 0f);
             categoryRect.pivot = new Vector2(0.5f, 0f);
-            categoryRect.offsetMin = new Vector2(10f * scale, 7f * scale);
-            categoryRect.offsetMax = new Vector2(-10f * scale, 25f * scale);
+            categoryRect.offsetMax = new Vector2(-6f * scale, 27f * scale);
+            categoryRect.offsetMin = new Vector2(6f * scale, 5f * scale);
             category.fontStyle = FontStyles.UpperCase;
             category.characterSpacing = 8f;
 
-            // A Regional Tax Levy's Tax emblem in the middle of its split art.
-            var taxEmblem = Child("TaxEmblem", face, typeof(Image));
+            // A large Tax emblem centred over the Regional Tax Levy's two-tone field.
+            var taxEmblem = Child("TaxEmblem", face);
             taxEmblem.anchorMin = taxEmblem.anchorMax = new Vector2(0.5f, 1f);
-            taxEmblem.sizeDelta = new Vector2(40f, 40f) * scale;
+            taxEmblem.sizeDelta = new Vector2(72f, 72f) * scale;
             taxEmblem.anchoredPosition = new Vector2(0f, -CardView.ArtHeight / 2f) * scale;
-            var emblemDisc = taxEmblem.GetComponent<Image>();
-            emblemDisc.sprite = AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/Knob.psd");
-            emblemDisc.color = CardPalette.WithAlpha(CardPalette.Background, 0.85f);
-            emblemDisc.raycastTarget = false;
-            var taxEmblemIcon = Stretch(Child("TaxEmblemIcon", taxEmblem, typeof(Image)), 7f * scale, 7f * scale, 7f * scale, 7f * scale).GetComponent<Image>();
+            var taxEmblemIcon = Stretch(Child("TaxEmblemIcon", taxEmblem, typeof(Image)), 0f, 0f, 0f, 0f).GetComponent<Image>();
             taxEmblemIcon.preserveAspect = true;
             taxEmblemIcon.raycastTarget = false;
             taxEmblem.gameObject.SetActive(false);
@@ -169,27 +184,13 @@ namespace StarCartel.EditorTools
             var crystalValue = Text("Value", chipContainer, "Orbitron-Black", 38f * scale, Color.white, TextAlignmentOptions.Center);
             var crystalValueRect = (RectTransform)crystalValue.transform;
             crystalValueRect.anchorMin = crystalValueRect.anchorMax = new Vector2(0.5f, 0.5f);
-            crystalValueRect.sizeDelta = new Vector2(84f, 44f) * scale;
-            crystalValueRect.anchoredPosition = new Vector2(0f, 12f) * scale;
-            crystalValue.enableAutoSizing = true;
-            crystalValue.fontSizeMin = 28f * scale;
-            crystalValue.fontSizeMax = 38f * scale;
+            crystalValueRect.sizeDelta = new Vector2(96f, 60f) * scale;
+            crystalValueRect.anchoredPosition = new Vector2(0f, 20f) * scale;
+            crystalValue.enableAutoSizing = false;
+            crystalValue.fontSizeMin = 28f * scale * Tokens.Type.CardScale;
+            crystalValue.fontSizeMax = 38f * scale * Tokens.Type.CardScale;
             crystalValue.textWrappingMode = TextWrappingModes.NoWrap;
             chipContainer.gameObject.SetActive(false);
-
-            // Corner values: top-left and bottom-right, both upright, inside the frame line.
-            var corners = new TMP_Text[2];
-            for (var i = 0; i < corners.Length; i++)
-            {
-                var corner = Text("Corner" + i, face, "Orbitron-Black", 17f * scale, CardPalette.Crystal, i == 0 ? TextAlignmentOptions.Left : TextAlignmentOptions.Right);
-                var cornerRect = (RectTransform)corner.transform;
-                var bottomRight = i == 1;
-                cornerRect.anchorMin = cornerRect.anchorMax = new Vector2(bottomRight ? 1f : 0f, bottomRight ? 0f : 1f);
-                cornerRect.sizeDelta = new Vector2(50f, 22f) * scale;
-                cornerRect.anchoredPosition = new Vector2(bottomRight ? -39f : 39f, bottomRight ? 25f : -25f) * scale;
-                corner.textWrappingMode = TextWrappingModes.NoWrap;
-                corners[i] = corner;
-            }
 
             // The Cash Value badge: a glass pill over the top-left corner, as wide as its text. Its border, its glow and its gem
             // take the value colour; the Fill is the dark translucent glass.
@@ -208,6 +209,7 @@ namespace StarCartel.EditorTools
             var view = root.GetComponent<CardView>();
             var serialized = new SerializedObject(view);
             serialized.FindProperty("frame").objectReferenceValue = frame;
+            serialized.FindProperty("rim").objectReferenceValue = rim;
             serialized.FindProperty("face").objectReferenceValue = faceImage;
             serialized.FindProperty("innerFrame").objectReferenceValue = innerFrame.gameObject;
             serialized.FindProperty("plate").objectReferenceValue = plate;
@@ -226,6 +228,7 @@ namespace StarCartel.EditorTools
             serialized.FindProperty("categoryLabel").objectReferenceValue = category;
             serialized.FindProperty("artFirst").objectReferenceValue = artFirst;
             serialized.FindProperty("artSecond").objectReferenceValue = artSecond;
+            serialized.FindProperty("taxField").objectReferenceValue = taxField;
             serialized.FindProperty("taxEmblem").objectReferenceValue = taxEmblem.gameObject;
             serialized.FindProperty("taxEmblemIcon").objectReferenceValue = taxEmblemIcon;
             serialized.FindProperty("chipFrame").objectReferenceValue = chipFrame;
@@ -236,14 +239,14 @@ namespace StarCartel.EditorTools
             serialized.FindProperty("chipNotches").objectReferenceValue = chipNotches;
             serialized.FindProperty("chipDisc").objectReferenceValue = chipDisc;
             serialized.FindProperty("chipRim").objectReferenceValue = chipRim;
-            serialized.FindProperty("cornerValues").arraySize = corners.Length;
-            for (var i = 0; i < corners.Length; i++) serialized.FindProperty("cornerValues").GetArrayElementAtIndex(i).objectReferenceValue = corners[i];
             serialized.FindProperty("crystalEmblem").objectReferenceValue = emblemImage;
             serialized.FindProperty("crystalValue").objectReferenceValue = crystalValue;
             serialized.FindProperty("zoomed").boolValue = zoomed;
             serialized.FindProperty("taxTables").objectReferenceValue = taxTables;
             serialized.FindProperty("scale").floatValue = scale;
-            serialized.FindProperty("taxTableFontSize").floatValue = (zoomed ? 9.5f : 13f) * scale;
+            serialized.FindProperty("taxTableFontSize").floatValue = (zoomed ? 9.5f : 13f) * scale * Tokens.Type.CardScale;
+            serialized.FindProperty("dualTaxTableFontSize").floatValue = DualTaxFontSize(
+                (body.rect.width - tablesLayout.spacing) / 2f, (zoomed ? 9.5f : 13f) * scale * Tokens.Type.CardScale);
             serialized.ApplyModifiedPropertiesWithoutUndo();
 
             // Show a sample so the prefab looks like a card when opened in the editor.
@@ -292,10 +295,36 @@ namespace StarCartel.EditorTools
         {
             TopStrip(name.rectTransform, CardView.ArtHeight * scale, CardView.PlateHeight * scale, 6f * scale);
             name.fontStyle = FontStyles.UpperCase;
-            name.enableAutoSizing = true;
-            name.fontSizeMin = 7f * scale;
-            name.fontSizeMax = 15f * scale;
-            name.textWrappingMode = TextWrappingModes.NoWrap;
+            name.enableAutoSizing = false;
+            name.fontSizeMin = 7f * scale * Tokens.Type.CardScale;
+            name.fontSizeMax = 13.5f * scale;
+            name.textWrappingMode = TextWrappingModes.Normal;
+        }
+
+        // Bake one size for every dual card, measured with the same fonts and content as CardView's rows.
+        private static float DualTaxFontSize(float columnWidth, float maximum)
+        {
+            var measurement = new GameObject("Tax row measurement");
+            var planets = Text("Planets", measurement.transform, "Rajdhani-Medium", maximum / Tokens.Type.CardScale,
+                CardPalette.Text, TextAlignmentOptions.Left);
+            var tax = Text("Tax", measurement.transform, "Rajdhani-Bold", maximum / Tokens.Type.CardScale,
+                CardPalette.Text, TextAlignmentOptions.Right);
+            planets.textWrappingMode = tax.textWrappingMode = TextWrappingModes.NoWrap;
+            var widest = 0f;
+            foreach (var definition in DeckFactory.CreateDeck())
+            {
+                if (definition.Kind != CardKind.DualPlanet) continue;
+                foreach (var id in definition.Systems)
+                {
+                    var system = StarSystems.Get(id);
+                    widest = Mathf.Max(widest, tax.GetPreferredValues(system.Name).x * 0.8f);
+                    foreach (var row in CardVisualDefaults.TaxTable(system))
+                        widest = Mathf.Max(widest, planets.GetPreferredValues(row.Planets).x + tax.GetPreferredValues(row.Tax).x);
+                }
+            }
+            Object.DestroyImmediate(measurement);
+            // A small inset keeps glyph rounding inside the two columns, including the Crystal sprite.
+            return maximum * Mathf.Min(1f, (columnWidth - 0.5f) / widest);
         }
 
         /// <summary>A card's illustration layer: from the card's top edge, <see cref="CardView.ArtHeight"/> tall, the shader's material on it.</summary>
@@ -342,18 +371,6 @@ namespace StarCartel.EditorTools
             return strip;
         }
 
-        private static void Edge(RectTransform parent, string name, Vector2 anchorMin, Vector2 anchorMax, Vector2 offsetMin, Vector2 offsetMax)
-        {
-            var edge = Child(name, parent, typeof(Image));
-            edge.anchorMin = anchorMin;
-            edge.anchorMax = anchorMax;
-            edge.offsetMin = offsetMin;
-            edge.offsetMax = offsetMax;
-            var image = edge.GetComponent<Image>();
-            image.color = CardPalette.Background;
-            image.raycastTarget = false;
-        }
-
         private static RectTransform Stretch(RectTransform rect, float left, float top, float right, float bottom)
         {
             rect.anchorMin = Vector2.zero;
@@ -377,7 +394,7 @@ namespace StarCartel.EditorTools
         {
             var text = Child(name, parent, typeof(TextMeshProUGUI)).GetComponent<TextMeshProUGUI>();
             text.font = Font(font);
-            text.fontSize = size;
+            text.fontSize = size * Tokens.Type.CardScale;
             text.color = colour;
             text.alignment = alignment;
             text.raycastTarget = false;

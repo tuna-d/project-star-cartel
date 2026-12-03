@@ -13,7 +13,7 @@ The Crystal's symbol: a cut gem seen from the side, drawn after every Crystal am
 _Avoid_: Diamond, currency icon
 
 **Cash Value**:
-The Crystal amount a card is worth when it sits in a Vault or is used for payment.
+The Crystal amount a card is worth when it sits in a Vault or is used for payment. A Crystal card shows it once, in the middle of the card; every other card shows it in a small pill.
 _Avoid_: Price, worth
 
 **Vault**:
@@ -128,9 +128,21 @@ _Avoid_: Pass Go
 
 ## End of game
 
+**Match Point**:
+The state of a player who holds Complete Systems of two different Star Systems, so one more wins the game.
+_Avoid_: Game point, one away
+
+**Winning Hint**:
+What the screen shows a viewer at Match Point who can win now: a Planet Group one Planet short of a Star System they do not yet hold is marked "1 Planet to win", and the hand cards the rules let complete it are raised and glow. It never shows when no hand card can complete such a group, and during Handoff.
+_Avoid_: Win hint, lethal marker
+
 **Deck Exhaustion**:
-The end of a game in which the draw pile, the discard pile and every hand are empty at once, so nobody can draw or play again. The player with the most Complete Systems wins, then the one with the highest Vault value.
+The end of a game in which the draw pile, the Played Pile and every hand are empty at once, so nobody can draw or play again. The player with the most Complete Systems wins, then the one with the highest Vault value.
 _Avoid_: Stalemate, deck-out, running out
+
+**Played Pile**:
+The face-up pile every action and Tax Levy goes to when it is played, and every card a player discards to get down to the Hand limit. When the draw pile runs out it is shuffled and becomes the new draw pile.
+_Avoid_: Discard pile, graveyard, used pile
 
 **Tie**:
 The result of a Deck Exhaustion in which several players share the most Complete Systems and the highest Vault value; they all win together.
@@ -143,7 +155,7 @@ _Avoid_: Stats, scoreboard, match report
 ## Hidden information
 
 **Player View**:
-What one player may see of the game: their own hand; every table, add-on and Vault; the other players' hand sizes; the draw pile size; the discard pile's cards; whose turn it is, the plays left, the pending decision and what is still to be resolved after it (the rest of an action's targets). Never another player's hand or the draw pile's order.
+What one player may see of the game: their own hand; every table, add-on and Vault; the other players' hand sizes; the draw pile size; the Played Pile's cards; whose turn it is, the plays left, the pending decision and what is still to be resolved after it (the rest of an action's targets). Never another player's hand or the draw pile's order.
 _Avoid_: Game state (for what a player sees)
 
 **Determinization**:
@@ -161,7 +173,7 @@ A player whose decisions are made by a person at the screen.
 _Avoid_: User, local player
 
 **AI Player**:
-A player whose decisions are made by the computer from its own Player View only, at a chosen Difficulty. At every Difficulty it keeps Raise Shields and System Invasion out of its Vault, unless ending the turn would make it discard one of them while it has a play left, and it discards them after every other card.
+A player whose decisions are made by the computer from its own Player View only, at a chosen Difficulty. At every Difficulty it keeps Raise Shields and System Invasion out of its Vault, unless ending the turn would make it discard one of them while it has a play left, and over the Hand limit it discards cards it cannot use now first, then the smallest Crystals, then those two, and Planets only when nothing else is left. While a Planet can be placed it plays that before any Warp Jump. At every Difficulty it pays a debt from its Vault first, gives Planets only when its Vault cannot cover the debt, and never gives a Planet that would complete one of the receiver's Planet Groups while anything else would cover it.
 _Avoid_: Bot, CPU, NPC (the Random policy the simulation and tournaments play with, and auto-play, are developer tools, not AI Players)
 
 **Difficulty**:
@@ -177,7 +189,7 @@ How the computer picks a move from a Player View and the legal moves: the Random
 _Avoid_: Strategy, brain
 
 **Settings**:
-The player's choices that last between runs of the game, each with a default: the Human Player's name, which prefills the first Human Player seat in the main menu and is remembered when a game starts, Auto end turn, AI speed, Reduce Motion, Music volume and Sound volume (60% and 80% by default; zero mutes), and on a computer the display mode (fullscreen or windowed) and resolution. Changed on the Settings screen, which the main menu and the Pause menu both open, and saved at once. Not the developer settings, which only the last game's setup carries.
+The player's choices that last between runs of the game, each with a default: the Human Player's name, which prefills the first Human Player seat in the main menu and is remembered when a game starts, Auto end turn, AI speed, Reduce Motion, Tips, Action Summary, Music volume and Sound volume (60% and 80% by default; zero mutes), and on a computer the display mode (fullscreen or windowed) and resolution. Fullscreen always fills the monitor at its own size, so the resolution is the window's size, kept for when the game is windowed again. Changed on the Settings screen, which the main menu and the Pause menu both open, and saved at once. Not the developer settings, which only the last game's setup carries.
 _Avoid_: Preferences, options, config
 
 **Auto end turn**:
@@ -185,11 +197,11 @@ A setting, on by default: a Human Player's turn ends on its own once ending it i
 _Avoid_: Auto pass, auto skip
 
 **AI speed**:
-A setting, Normal by default: how long AI Players pause before each step, so their moves can be followed. Slow, Normal or Fast; Normal waits 1.2 seconds, twice v0.3's pause. A card an AI Player plays flies from their panel to where it lands and stays highlighted there for half that pause, large enough to read. The speed-up key still makes an AI Player move at once and plays their cards faster.
+A setting, Normal by default: how long AI Players pause before each step, so their moves can be followed. Slow, Normal or Fast; Normal waits 1.2 seconds, twice v0.3's pause. A card an AI Player plays flies from their panel to where it lands and stays highlighted there for half that pause, large enough to read. Holding the speed-up key makes AI Players move at once and plays everything fast until it is let go.
 _Avoid_: Game speed, animation speed
 
 **Reduce Motion**:
-A setting, off by default: while it is on, the screen leaves out its shakes, flashes and bursts, and cards stop swaying in the hand. Cards still move to where they go, so every move can be followed.
+A setting, off by default: while it is on, the screen leaves out its shakes, flashes and bursts, cards stop swaying in the hand, the sky and the Holo Floor stand still, and the spaceships that fly across the sky are left out. Cards still move to where they go, so every move can be followed.
 _Avoid_: Disable animations, low effects, screen shake toggle
 
 **Turn Timer**:
@@ -197,32 +209,68 @@ A per-game choice made when the game is set up: Off (the default), 60, 90 or 120
 _Avoid_: Clock, time limit, chess clock
 
 **Shields Window**:
-The few seconds a Human Player gets to raise shields against an action that demands no payment (Spy Satellite, Planet Swap, System Invasion) before it goes through; they may also let it through at once. Against an action that demands a payment, raising shields is offered beside the payment instead, and paying lets the action through. Every Human Player targeted is asked, holding Raise Shields or not, for the same time, so the question never tells anyone what is in their hand; without Raise Shields the option is there but cannot be taken.
+The eight seconds a Human Player gets to raise shields against an action that demands no payment (Spy Satellite, Planet Swap, System Invasion) before it goes through; they may also let it through at once. Against an action that demands a payment, raising shields is offered beside the payment instead, and paying lets the action through. Every Human Player targeted is asked, holding Raise Shields or not, for the same time, so the question never tells anyone what is in their hand; without Raise Shields the button is there but dimmed, with "Not in hand" under it. The window opens centred on the screen and shows who the action comes from, the action, what it is aimed at and a countdown ring with the seconds left. The one exception is a payer with nothing to pay: everyone can see that, so no player, Human or AI, is asked, and the payment simply goes through as nothing.
 _Avoid_: Accept prompt, shield question, reaction window
 
 **Pause menu**:
 The small menu over a game that Esc, the pause button or the Android back button opens, once Esc has nothing nearer to close or cancel: Resume, Settings, Main Menu and Quit, the last two asking for confirmation. While it is open nothing in the game happens: playback stands still and AI Players wait. Esc closes it again.
 _Avoid_: Options menu, escape menu
 
+**Hand limit**:
+The seven cards a player may keep at the end of their turn. While they still have plays left they cannot end their turn with more than that in hand; once their plays are spent they discard the excess. A Turn Timer that runs out still ends the turn.
+_Avoid_: Max hand, card cap
+
 **Hand order**:
-The order a Human Player arranges their hand in by dragging its cards. It lasts the whole game: cards that leave the hand drop out and new ones join on the right. Each Human Player has their own; it is the screen's, not a rule of the game.
+The order a Human Player arranges their hand in by dragging its cards. It lasts the whole game: cards that leave the hand drop out and new ones join on the right. Each Human Player has their own; it is the screen's, not a rule of the game, so it can be changed at any time, also on an AI Player's turn.
 _Avoid_: Sorting, hand layout
 
 **Auto-sort**:
-A toggle on the game screen, off at the start of every game: while it is on, the Human Player's hand is kept in a fixed order (Raise Shields and System Invasion, then Planets, then the other actions and Tax Levies, then Money) and every drawn card joins in its place. Dropping a dragged card back inside the hand turns it off and leaves the hand as it is, which becomes the Hand order; dragging a card out to play it does not.
+A toggle on the game screen, off at the start of every game: while it is on, the Human Player's hand is kept in a fixed order (Raise Shields and System Invasion, then Planets, then the other actions and Tax Levies, then Money) and every drawn card joins in its place. It can be switched at any time the hand is on screen, also on an AI Player's turn. Dropping a dragged card back inside the hand turns it off and leaves the hand as it is, which becomes the Hand order; dragging a card out to play it does not.
 _Avoid_: Auto-arrange, sort button
 
 **Drop Zone**:
-A place on the game screen where a dragged card can be let go to act on it: the Vault, the Table, one of its Planet Groups or its Unassigned Rogue Planet, the discard pile, the payment area of an open payment. While a card is held, the Drop Zones it can go to light up; letting it go on one does what choosing that play by clicking would do, and anywhere else it returns to where it came from. Dropping it back inside the hand only changes the Hand order.
+A place on the game screen where a dragged card can be let go to act on it: the Vault, the Table, one of its Planet Groups or its Unassigned Rogue Planet, the Played Pile, the viewer's row of an open Payment Ledger. While a card is held, the Drop Zones it can go to light up, and over one the card shrinks and says what letting it go there does; letting it go on one does what choosing that play by clicking would do, and anywhere else it returns to where it came from. Dropping it back inside the hand only changes the Hand order.
 _Avoid_: Target area, slot, drop target
 
+**Holo Floor**:
+The dark glass floor in the middle of the game screen where the viewer's own Table lies face up: each Planet Group is a column of its cards, in the order they were started, under its Star System, how many Planets it holds of how many and, beneath those, its current Tax, Add-ons included, with a faint outline for each missing Planet; their Unassigned Rogue Planets lie together at the end. Any empty part of it is the Drop Zone that starts a new Planet Group: while a Planet is held the whole floor lights up, and the Planet Groups it fits light up too.
+_Avoid_: Orbit Rail, orbit map, board, mat, slots
+
+**Comm Pod**:
+The badge at the top of the game screen that stands for one opponent: their name, their avatar, whose three ring segments light up one per Complete System, their hand size, their Vault value and a small Holo Floor of their Planet Groups, each with its Tax. Opening it shows that player's Table and Vault card by card in a drawer, which a click on empty space or Esc closes, and which folds away while a choice asks for the viewer's own cards.
+_Avoid_: Player Orb, opponent panel, avatar, portrait
+
+**Payment Ledger**:
+The glass panel at the top of the game screen that shows a Tax Levy, Bounty or Galactic Gala being paid: the played card and one row per payer with the cards they gave and, until they have paid, what they owe, then what they paid. On the viewer's turn to pay, their row holds the cards chosen so far, "Selected x / owes y", Pay and Raise Shields, and the viewer's whole Table, Vault first, is laid out under it with each card's value; a card covered by others there shows whole when hovered, the cards in front of it making room; a card chosen to pay with lifts out of that layout, and choosing it again takes it back. Meanwhile their hand waits below the screen behind a HAND button that raises it over the Table; only a card playable right then, such as Raise Shields, can be played from it. It stays open until every payer has paid.
+_Avoid_: Payment panel, payment box, bill, invoice
+
+**Vault Shelf**:
+The row the viewer's Vault cards slide out onto, under the Vault icon, when the viewer opens their Vault to look at it; it folds back when closed. Not used for paying: during a payment the Vault cards are laid out with the Table under the Payment Ledger.
+_Avoid_: Vault fan, Vault drawer, rack
+
+**Sky Traffic**:
+The spaceships that fly across the sky of the game screen behind everything else, for atmosphere only: Cartel ships, Pirate ships that only appear to dogfight them, and neutral ships that pass by. At most three are in the sky at once. They have nothing to do with the game.
+_Avoid_: Ambient ships, background units, NPC ships
+
 **Move Log**:
-The list of what happened in the game, as the viewer may see it: shown on the table, it scrolls back through every entry to the start and follows the newest one unless the viewer has scrolled back.
+The list of what happened in the game, as the viewer may see it. On the game screen it sits closed behind a small LOG pill that shows no entry; opened, a window over the game scrolls back through every entry to the start and follows the newest one unless the viewer has scrolled back.
 _Avoid_: History, feed, notification strip
 
 **How to Play**:
-The rules explained page by page with real cards, the digital form of the four rule cards left out of the deck. Six sections (Basics, Paying, Planets, Actions, Tax Levies, Fine print) of 22 short pages, each with a title, the cards it talks about and a few points, turned one page at a time with the previous and next buttons or the arrow keys and counted (`3 / 22`). Opened from the main menu, from the Pause menu, and at a card's own page from an enlarged card; Esc, the Android back button or its X closes it back to where it was opened. It teaches by reading, not by playing, and shows only sample cards, never anyone's hand.
-_Avoid_: Tutorial (kept for a possible played tutorial), rulebook, help
+The rules explained page by page with real cards, the digital form of the four rule cards left out of the deck. Two tabs: Basics, six pages that are enough to play (Goal, Your Turn, Planets & Star Systems, Vault & Paying, Actions & Tax Levies, Raise Shields), and Reference, everything else (the house rules for Dual and Rogue Planets, add-ons, the fine print). Each page has a title, the cards it talks about and a few points, and is turned one at a time with the previous and next buttons or the arrow keys and counted within its tab (`3 / 6`). Opened from the main menu, from the Pause menu, and at a card's own page from an enlarged card; Esc, the Android back button or its X closes it back to where it was opened. It teaches by reading, not by playing, and shows only sample cards, never anyone's hand.
+_Avoid_: Tutorial (that is the Tutorial Game), rulebook, help
+
+**Tutorial Game**:
+A short scripted game against one AI Player that teaches by playing, started from the main menu and suggested on first launch. The deck is dealt in a fixed order and the opponent's moves are fixed, so every Tutorial Game is the same: a coach message asks for one move at a time (place a Planet, put money in the Vault, charge a Tax, pay, raise shields, complete a Star System) and only that move can be made. It ends at the first Complete System, not at three, and counts toward no Stats.
+_Avoid_: Tutorial mode, Training, Flight School, practice match
+
+**Tip**:
+A short hint shown once, the first time something happens to a Human Player in a real game: their first payment, first Dual Planet in hand, first Rogue Planet, first time over the Hand limit, first Shields Window, an opponent's first Match Point. The Tips setting, on by default, turns them off, and Reset tips shows them all again.
+_Avoid_: Hint, tooltip, contextual help
+
+**Action Summary**:
+The card that slides in from the right, under the LOG pill, when an action against the viewer has resolved: the avatar of the player who acted, one line saying what happened, the cards that changed hands and VIEW IN LOG, which opens the Move Log at that entry. It holds for a few seconds and slides out. Its own setting, Action Summary, on by default, turns it off; then what happened is in the Move Log only.
+_Avoid_: Log window, toast, notification, summary card
 
 ## Hot-seat play
 

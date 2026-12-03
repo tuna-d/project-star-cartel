@@ -8,6 +8,32 @@ namespace StarCartel.Tests
     public class SettingsTests
     {
         [Test]
+        public void ActionSummary_DefaultsToOn_EvenWithTipsOffInAnOlderSave()
+        {
+            var store = new InMemorySettingsStore();
+            store.Set("TipsOn", "False");
+
+            var loaded = Settings.Load(store);
+            Assert.IsTrue(new Settings().ActionSummaryOn);
+            Assert.IsTrue(loaded.ActionSummaryOn);
+            Assert.IsFalse(loaded.Tips.On);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ActionSummary_LoadsBackAsSaved(bool on)
+        {
+            var store = new InMemorySettingsStore();
+            new Settings { ActionSummaryOn = !on }.Save(store);
+            var settings = Settings.Load(store);
+
+            settings.ActionSummaryOn = on;
+            settings.Save(store);
+
+            Assert.AreEqual(on, Settings.Load(store).ActionSummaryOn);
+        }
+
+        [Test]
         public void ByDefault_ThePlayerNameIsBlank()
         {
             Assert.AreEqual("", new Settings().PlayerName);
@@ -180,6 +206,59 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void WindowedChoices_FitInsideTheWorkAreaWithRoomForTheFrame()
+        {
+            var workArea = new DisplayResolution(1920, 1040);
+            var frame = new DisplayResolution(16, 40);
+            var available = new[] { new DisplayResolution(1280, 720), new DisplayResolution(1904, 1000),
+                new DisplayResolution(1905, 1000), new DisplayResolution(1904, 1001), new DisplayResolution(1920, 1080),
+                new DisplayResolution(1280, 720) };
+            CollectionAssert.AreEqual(new[] { new DisplayResolution(1280, 720), new DisplayResolution(1904, 1000) },
+                Settings.ResolutionChoices(available, new DisplayResolution(workArea.Width - frame.Width, workArea.Height - frame.Height)));
+        }
+
+        [Test]
+        public void Fullscreen_AlwaysSelectsNativeDespiteASavedWindowSize()
+        {
+            var native = new DisplayResolution(1920, 1080);
+            var settings = new Settings { Resolution = new DisplayResolution(2560, 1440) };
+            Assert.AreEqual(native, settings.DisplayResolutionFor(native, new DisplayResolution(1280, 720),
+                new[] { new DisplayResolution(1600, 900) }, new DisplayResolution(1904, 1000)));
+        }
+
+        [Test]
+        public void SwitchingToFullscreenAndBack_RestoresTheSavedWindowSize()
+        {
+            var store = new InMemorySettingsStore();
+            var native = new DisplayResolution(1920, 1080);
+            var clientArea = new DisplayResolution(1904, 1000);
+            var saved = new DisplayResolution(1600, 900);
+            var choices = new[] { new DisplayResolution(1280, 720), saved };
+            var settings = new Settings { DisplayMode = DisplayMode.Windowed, Resolution = saved };
+
+            settings.DisplayMode = DisplayMode.Fullscreen;
+            Assert.AreEqual(native, settings.DisplayResolutionFor(native, saved, choices, clientArea));
+            settings.Save(store);
+
+            settings = Settings.Load(store);
+            Assert.AreEqual(DisplayMode.Fullscreen, settings.DisplayMode);
+            Assert.AreEqual(saved, settings.Resolution);
+            settings.DisplayMode = DisplayMode.Windowed;
+            Assert.AreEqual(saved, settings.DisplayResolutionFor(native, native, choices, clientArea));
+        }
+
+        [Test]
+        public void WindowedResolution_FallsBackToAFittingSizeWhenSavedAndCurrentAreTooLarge()
+        {
+            var native = new DisplayResolution(1920, 1080);
+            var settings = new Settings { DisplayMode = DisplayMode.Windowed, Resolution = new DisplayResolution(1600, 1024) };
+            var fitting = new DisplayResolution(1600, 900);
+            var choices = new[] { fitting, new DisplayResolution(1920, 1000) };
+
+            Assert.AreEqual(fitting, settings.DisplayResolutionFor(native, native, choices, new DisplayResolution(1904, 1000)));
+        }
+
+        [Test]
         public void StepResolution_ChoosesTheNextOrPreviousChoice_FromTheResolutionShowing()
         {
             var choices = new[] { new DisplayResolution(1280, 720), new DisplayResolution(1600, 900), new DisplayResolution(1920, 1080) };
@@ -189,7 +268,7 @@ namespace StarCartel.Tests
             Assert.AreEqual(new DisplayResolution(1920, 1080), settings.Resolution, "Without a chosen one, it steps from the current resolution.");
 
             settings.StepResolution(choices, new DisplayResolution(1600, 900), -1);
-            Assert.AreEqual(new DisplayResolution(1600, 900), settings.Resolution, "A chosen resolution wins over the current one.");
+            Assert.AreEqual(new DisplayResolution(1280, 720), settings.Resolution, "After a resize, stepping starts from the current size.");
         }
 
         [Test]
@@ -201,7 +280,7 @@ namespace StarCartel.Tests
             settings.StepResolution(choices, new DisplayResolution(1920, 1080), 1);
             Assert.AreEqual(new DisplayResolution(1280, 720), settings.Resolution);
 
-            settings.StepResolution(choices, new DisplayResolution(1920, 1080), -1);
+            settings.StepResolution(choices, new DisplayResolution(1280, 720), -1);
             Assert.AreEqual(new DisplayResolution(1920, 1080), settings.Resolution);
         }
 
@@ -357,6 +436,53 @@ namespace StarCartel.Tests
             store.Set("ReduceMotion", "maybe");
 
             Assert.IsFalse(Settings.Load(store).ReduceMotion);
+        }
+
+        [Test]
+        public void ByDefault_TextSizeIs100Percent()
+        {
+            Assert.AreEqual(TextSize.Percent100, new Settings().TextSize);
+            Assert.AreEqual(TextSize.Percent100, Settings.Load(new InMemorySettingsStore()).TextSize);
+            Assert.AreEqual(1f, new Settings().TextScale);
+        }
+
+        [TestCase(TextSize.Percent100, 1f)]
+        [TestCase(TextSize.Percent115, 1.15f)]
+        [TestCase(TextSize.Percent130, 1.3f)]
+        public void TextSize_Chosen_LoadsBackAndScalesText(TextSize size, float scale)
+        {
+            var store = new InMemorySettingsStore();
+
+            new Settings { TextSize = size }.Save(store);
+
+            var loaded = Settings.Load(store);
+            Assert.AreEqual(size, loaded.TextSize);
+            Assert.AreEqual(scale, loaded.TextScale, 0.0001f);
+        }
+
+        [TestCase("115", TextSize.Percent115)]
+        [TestCase("130", TextSize.Percent130)]
+        [TestCase("100", TextSize.Percent100)]
+        [TestCase("120", TextSize.Percent100)]
+        [TestCase("big", TextSize.Percent100)]
+        [TestCase("", TextSize.Percent100)]
+        public void TextSize_IsStoredAsAPercentage_AndAnUnknownOneLoadsAsTheDefault(string stored, TextSize expected)
+        {
+            var store = new InMemorySettingsStore();
+            store.Set("TextSize", stored);
+
+            Assert.AreEqual(expected, Settings.Load(store).TextSize);
+        }
+
+        [Test]
+        public void TextSize_IsSavedAsAPercentage()
+        {
+            var store = new InMemorySettingsStore();
+
+            new Settings { TextSize = TextSize.Percent115 }.Save(store);
+
+            store.TryGet("TextSize", out var stored);
+            Assert.AreEqual("115", stored);
         }
 
         /// <summary>A store kept in memory, counting how often it was written out.</summary>

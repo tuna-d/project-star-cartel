@@ -1,0 +1,177 @@
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using NUnit.Framework;
+using StarCartel.Interaction;
+using StarCartel.Presentation;
+using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.UI;
+using UnityEngine.TestTools;
+using UnityEngine.UI;
+using Object = UnityEngine.Object;
+
+namespace StarCartel.Tests
+{
+    /// <summary>
+    /// The Payment Ledger never lies over the Pause button or the LOG pill, in any window shape: the Tutorial Game's payment step
+    /// (step 7) in a wide window, in a phone's portrait layout and in a tall desktop window (a computer always uses the landscape
+    /// layout, so a window of 551 × 900 is the landscape layout squeezed into a narrow canvas).
+    /// </summary>
+    public class PaymentLedgerControlsScreenTests : PlayModeInputFixture
+    {
+        private bool _reduceMotionBefore;
+
+        [SetUp]
+        public void RememberSettings() => _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+
+        [TearDown]
+        public void ForgetSetup()
+        {
+            GameLaunch.Setup = null;
+            GameLaunch.Settings.ReduceMotion = _reduceMotionBefore;
+        }
+
+        public enum WindowShape { Wide, TallDesktop, Phone }
+
+        private static (DevicePlatform platform, float dp, int width, int height) Window(WindowShape shape) => shape switch
+        {
+            WindowShape.Wide => (DevicePlatform.Desktop, 800f, 1920, 1080),
+            WindowShape.TallDesktop => (DevicePlatform.Desktop, 551f, 551, 900),
+            _ => (DevicePlatform.Mobile, 360f, 720, 1280),
+        };
+
+        [UnityTest]
+        public IEnumerator AtTheTutorialPaymentStep_TheLedgerLeavesThePauseButtonAndTheLogPillFree_AndBothTakeAClick(
+            [Values(WindowShape.Wide, WindowShape.TallDesktop, WindowShape.Phone)] WindowShape shape)
+        {
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = GameSetup.ForTutorialGame("Ada");
+            yield return PlayModeWait.OpenGameScene();
+            var mouse = InputSystem.AddDevice<Mouse>();
+            var module = Object.FindFirstObjectByType<InputSystemUIInputModule>();
+            module.enabled = false;
+            module.enabled = true;
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+
+            var (platform, dp, width, height) = Window(shape);
+            yield return UseWindow(layout, platform, dp, width, height);
+            // The test draws the screen itself from here on.
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            renderer.OneCommPodAtATime = layout.Layout == ScreenLayout.Portrait;
+            var session = TutorialWalkthrough.PlayToTheEnd(6);
+            renderer.Render(session.Screen, false);
+            yield return PlayModeWait.Until(() => renderer.Ledger != null, "the Payment Ledger to be drawn");
+            Canvas.ForceUpdateCanvases();
+
+            Assert.IsNotNull(renderer.Ledger, "The payment step shows the Payment Ledger.");
+            var canvas = (RectTransform)layout.GetComponent<Canvas>().transform;
+            var sheet = GameAreas.LocalRect(canvas, renderer.Ledger.Root);
+            var pause = FindIn<Button>(renderer, "Pause");
+            var log = FindIn<Button>(renderer, "Move Log pill");
+            Assert.IsTrue(pause.gameObject.activeInHierarchy, $"The Pause button is shown: {shape}.");
+            Assert.IsTrue(log.gameObject.activeInHierarchy, $"The LOG pill is shown: {shape}.");
+            Assert.IsFalse(sheet.Overlaps(GameAreas.LocalRect(canvas, (RectTransform)pause.transform)),
+                $"The Ledger {sheet} does not cover the Pause button: {shape}.");
+            Assert.IsFalse(sheet.Overlaps(GameAreas.LocalRect(canvas, (RectTransform)log.transform)),
+                $"The Ledger {sheet} does not lie under the LOG pill: {shape}.");
+            if (layout.Layout == ScreenLayout.Portrait)
+                Assert.GreaterOrEqual(canvas.rect.yMax - sheet.yMax, GameAreas.PortraitPauseRowBottom - 0.5f,
+                    "In the portrait layout the sheet starts under the row of the Pause button and the LOG pill.");
+
+            Assert.AreSame(pause.gameObject, TopHit(Centre((RectTransform)pause.transform)), $"A click on Pause reaches it: {shape}.");
+            Assert.AreSame(log.gameObject, TopHit(Centre((RectTransform)log.transform)), $"A click on the LOG pill reaches it: {shape}.");
+            var moveLog = Object.FindFirstObjectByType<MoveLogView>();
+            Assert.IsFalse(moveLog.IsOpen);
+            yield return Click(mouse, Centre((RectTransform)log.transform), () => moveLog.IsOpen, "the Move Log to open");
+            Assert.IsTrue(moveLog.IsOpen, $"Clicking the LOG pill opens the Move Log: {shape}.");
+        }
+
+        [UnityTest]
+        public IEnumerator WithoutRaiseShieldsInHand_TheLedgerDisablesTheButtonAndShowsWhy(
+            [Values(WindowShape.Wide, WindowShape.TallDesktop, WindowShape.Phone)] WindowShape shape)
+        {
+            GameLaunch.Settings.ReduceMotion = true;
+            var payment = Scenarios.Find(Scenarios.PaymentDue);
+            var scenario = new Scenario(payment.Name, payment.Description, payment.PlayerCount, payment.Deck,
+                payment.Script.Take(payment.Script.Count - 1).ToArray());
+            GameLaunch.Setup = new GameSetup(scenario);
+            yield return PlayModeWait.OpenGameScene();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var (platform, dp, width, height) = Window(shape);
+            yield return UseWindow(layout, platform, dp, width, height);
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var session = HotSeatSession.Start(scenario, openHands: true);
+            session.ClickCard(session.Screen.View.Tables[session.Screen.Viewer].SelectMany(g => g.Cards)
+                .First(c => c.Definition.Id == "planet.draco").InstanceId);
+            renderer.Render(session.Screen, false);
+            yield return PlayModeWait.Until(() => renderer.Ledger?.ViewerRow != null, "the viewer's Ledger row to be drawn");
+            Canvas.ForceUpdateCanvases();
+
+            var ledger = renderer.Ledger.Root;
+            var shields = ledger.GetComponentsInChildren<Button>().Single(b => b.name == "RAISE SHIELDS");
+            Assert.IsFalse(shields.IsInteractable());
+            var reason = ledger.GetComponentsInChildren<TMP_Text>().SingleOrDefault(t => t.text == "Not in hand");
+            Assert.IsNotNull(reason, "The Ledger explains why Raise Shields is disabled.");
+            var note = ledger.GetComponentsInChildren<TMP_Text>().Single(t => t.text == session.Screen.PaymentOutcome);
+            var buttonBounds = GameAreas.LocalRect(ledger, (RectTransform)shields.transform);
+            var reasonBounds = GameAreas.LocalRect(ledger, reason.rectTransform);
+            Assert.LessOrEqual(reasonBounds.yMax, buttonBounds.yMin, "The reason sits under Raise Shields.");
+            Assert.GreaterOrEqual(reasonBounds.yMin, GameAreas.LocalRect(ledger, renderer.Ledger.ViewerRow).yMin - 0.5f);
+            Assert.GreaterOrEqual(GameAreas.LocalRect(ledger, note.rectTransform).yMin, buttonBounds.yMax,
+                "The Planet note has its own room above the controls.");
+        }
+
+        private static T FindIn<T>(ScreenRenderer renderer, string name) where T : Component =>
+            renderer.transform.GetComponentsInChildren<T>(true).First(c => c.name == name);
+
+        /// <summary>Makes the canvas a world-space canvas of the size the canvas scaler gives a window this big, seen by a camera, so the pointer can reach it.</summary>
+        private static IEnumerator UseWindow(DeviceLayout layout, DevicePlatform platform, float dp, int width, int height)
+        {
+            var canvas = layout.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            var versionBefore = layout.Version;
+            var drawsBefore = Object.FindFirstObjectByType<ScreenRenderer>().DrawCount;
+            layout.Simulate(platform, dp, new Vector2Int(width, height), new Rect(0f, 0f, width, height));
+            var scaler = layout.GetComponent<CanvasScaler>();
+            var reference = scaler.referenceResolution;
+            var scale = Mathf.Exp(Mathf.Lerp(Mathf.Log(width / reference.x), Mathf.Log(height / reference.y), scaler.matchWidthOrHeight));
+            var rect = (RectTransform)canvas.transform;
+            rect.sizeDelta = new Vector2(width, height) / scale;
+            var fit = Mathf.Min(1f, Mathf.Min(Screen.width / (float)width, Screen.height / (float)height));
+            rect.localScale = new Vector3(fit, fit, 1f) * scale;
+            rect.position = new Vector3(Screen.width / 2f, Screen.height / 2f, 0f);
+            var camera = new GameObject("Window camera", typeof(Camera)).GetComponent<Camera>();
+            camera.orthographic = true;
+            camera.orthographicSize = Screen.height / 2f;
+            camera.transform.position = new Vector3(Screen.width / 2f, Screen.height / 2f, -100f);
+            canvas.worldCamera = camera;
+            yield return PlayModeWait.ForRedrawAfterSimulating(versionBefore, drawsBefore);
+            Canvas.ForceUpdateCanvases();
+        }
+
+        private static Vector2 Centre(RectTransform area) =>
+            RectTransformUtility.WorldToScreenPoint(Object.FindFirstObjectByType<Canvas>().worldCamera, area.TransformPoint(area.rect.center));
+
+        private static GameObject TopHit(Vector2 point)
+        {
+            var hits = new List<RaycastResult>();
+            EventSystem.current.RaycastAll(new PointerEventData(EventSystem.current) { position = point }, hits);
+            return hits.Count > 0 ? hits[0].gameObject : null;
+        }
+
+        private IEnumerator Click(Mouse mouse, Vector2 at, System.Func<bool> done, string what)
+        {
+            Set(mouse.position, at);
+            yield return PlayModeWait.Until(() => mouse.position.ReadValue() == at, "the pointer to move");
+            Press(mouse.leftButton);
+            yield return PlayModeWait.Until(() => mouse.leftButton.isPressed, "the button to go down");
+            Release(mouse.leftButton);
+            yield return PlayModeWait.Until(done, what);
+        }
+    }
+}

@@ -36,6 +36,13 @@ namespace StarCartel.Tests
             GameAssert.Accepted(game, AddOn(game, SpaceStation, StarSystemId.Lyra));
         }
 
+        [Test]
+        public void EachAddOn_StatesTheTaxItAdds()
+        {
+            Assert.AreEqual(3, CoreInfo.AddOnTaxOf(SpaceStation));
+            Assert.AreEqual(4, CoreInfo.AddOnTaxOf(OrbitalColony));
+        }
+
         // --- Space Station ---
 
         [Test]

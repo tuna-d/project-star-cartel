@@ -13,6 +13,21 @@ namespace StarCartel.Tests
     {
         private static readonly SeatKind[] FiveHumans = Enumerable.Repeat(SeatKind.HumanPlayer, CoreInfo.MaxPlayers).ToArray();
 
+        [Test]
+        public void AIDifficulties_AreTheDifficultiesOfTheAIPlayersSeatsOnly()
+        {
+            var setup = new GameSetup(4, seats: new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer, SeatKind.AIPlayer, SeatKind.HumanPlayer },
+                difficulties: new[] { Difficulty.Hard, Difficulty.Easy, Difficulty.Normal, Difficulty.Hard });
+
+            CollectionAssert.AreEqual(new[] { Difficulty.Easy, Difficulty.Normal }, setup.AIDifficulties);
+        }
+
+        [Test]
+        public void AIDifficulties_AreEmptyInAGameOfHumanPlayersOnly()
+        {
+            Assert.IsEmpty(new GameSetup(2, seats: new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer }).AIDifficulties);
+        }
+
         [TestCase(2)]
         [TestCase(3)]
         [TestCase(4)]

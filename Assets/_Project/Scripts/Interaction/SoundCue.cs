@@ -30,5 +30,11 @@ namespace StarCartel.Interaction
         GalacticGala,
         CompleteSystem,
         TurnStart,
+
+        /// <summary>An opponent arrived at Match Point.</summary>
+        MatchPoint,
+
+        /// <summary>One second of the Turn Timer's last ten went by.</summary>
+        TurnTimerTick,
     }
 }

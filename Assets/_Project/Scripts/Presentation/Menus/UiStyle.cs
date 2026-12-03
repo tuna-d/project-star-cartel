@@ -16,29 +16,39 @@ namespace StarCartel.Presentation
         public TMP_FontAsset BodyFont { get; }
         public TMP_FontAsset BoldFont { get; }
         public Sprite RoundedSprite { get; }
+        private readonly bool _inGameModals;
 
-        public UiStyle(TMP_FontAsset headingFont, TMP_FontAsset bodyFont, TMP_FontAsset boldFont, Sprite roundedSprite)
+        public UiStyle(TMP_FontAsset headingFont, TMP_FontAsset bodyFont, TMP_FontAsset boldFont, Sprite roundedSprite,
+            bool inGameModals = false)
         {
             HeadingFont = headingFont;
             BodyFont = bodyFont;
             BoldFont = boldFont;
             RoundedSprite = roundedSprite;
+            _inGameModals = inGameModals;
         }
 
-        /// <summary>A glass panel (see <see cref="Surfaces.Glass"/>) tinted <see cref="Tokens.Colors.Surface"/>, or the raised surface for one on top of another.</summary>
-        public Image Panel(string name, Transform parent, bool raised = false, bool catchesClicks = false)
+        /// <summary>A glass panel tinted <see cref="Tokens.Colors.Surface"/>, with a raised tint or an opaque body when requested.</summary>
+        public Image Panel(string name, Transform parent, bool raised = false, bool catchesClicks = false, bool opaque = false)
         {
-            var image = Ui.Panel(name, parent, raised ? Tokens.Colors.SurfaceRaised : Tokens.Colors.Surface, RoundedSprite);
+            var image = Ui.Panel(name, parent, raised ? Tokens.Colors.SurfaceRaised : Tokens.Colors.Surface,
+                opaque ? Surfaces.OpaqueGlass : RoundedSprite);
             image.pixelsPerUnitMultiplier = raised ? Tokens.Radius.Control : Tokens.Radius.Panel;
             image.raycastTarget = catchesClicks;
-            image.gameObject.AddComponent<GlassSkin>();
+            if (!opaque) image.gameObject.AddComponent<GlassSkin>();
             return image;
         }
 
         /// <summary>A panel of the given size in the middle of <paramref name="parent"/>, catching clicks.</summary>
-        public RectTransform CentredPanel(string name, RectTransform parent, float width, float height)
+        public RectTransform CentredPanel(string name, RectTransform parent, float width, float height, bool opaque = false)
         {
-            var panel = Panel(name, parent, catchesClicks: true);
+            if (_inGameModals)
+            {
+                var root = Ui.Place(Ui.Rect(name, parent), (parent.rect.width - width) / 2f, (parent.rect.height - height) / 2f, width, height);
+                ModalGlass.Add(root);
+                return root;
+            }
+            var panel = Panel(name, parent, catchesClicks: true, opaque: opaque);
             return Ui.Place(panel.rectTransform, (parent.rect.width - width) / 2f, (parent.rect.height - height) / 2f, width, height);
         }
 
@@ -80,6 +90,23 @@ namespace StarCartel.Presentation
             float size = Tokens.Type.Body, TMP_FontAsset font = null) =>
             MakeButton(ButtonKind.Tinted, parent, label, clicked, interactable, size, font, colour);
 
+        /// <summary>A button with no fill, only its label: for a low-key action such as Undo.</summary>
+        public HoloButton QuietButton(Transform parent, string label, UnityAction clicked, bool interactable = true, float size = Tokens.Type.Body) =>
+            MakeButton(ButtonKind.Quiet, parent, label, clicked, interactable, size, null);
+
+        /// <summary>A button drawn as a thin frame and a label in <paramref name="colour"/>, ranking under a filled button.</summary>
+        public HoloButton OutlinedButton(Transform parent, string label, Color colour, UnityAction clicked, bool interactable = true,
+            float size = Tokens.Type.Body)
+        {
+            var button = MakeButton(ButtonKind.Outlined, parent, label, clicked, interactable, size, null, colour);
+            var frame = Ui.Panel("Frame", button.transform, colour, Surfaces.StampFrame);
+            frame.raycastTarget = false;
+            Ui.Stretch(frame.rectTransform);
+            frame.transform.SetAsFirstSibling();
+            button.SetFrame(frame);
+            return button;
+        }
+
         /// <summary>A small button with a glyph (<c>X</c>, <c>&lt;</c>, <c>&gt;</c>) in the accent colour.</summary>
         public HoloButton IconButton(Transform parent, string glyph, UnityAction clicked, bool interactable = true,
             float size = Tokens.Type.Lead) =>
@@ -104,9 +131,12 @@ namespace StarCartel.Presentation
         {
             const float boxSize = Tokens.Size.CheckBox;
             var rect = Ui.Rect(label, parent);
+            // Keep the frame outside the tinted box so the unchecked state retains its contrast.
+            var frame = Ui.Panel("Frame", rect, Tokens.Colors.TextMuted, RoundedSprite);
+            Ui.Place(frame.rectTransform, 0f, (height - boxSize) / 2f, boxSize, boxSize);
             var box = Panel("Box", rect, raised: true, catchesClicks: true);
             box.color = Color.white; // the toggle's tints are the box's colours in full, not multiplied into SurfaceRaised again
-            Ui.Place(box.rectTransform, 0f, (height - boxSize) / 2f, boxSize, boxSize);
+            Ui.Place(box.rectTransform, 2f, (height - boxSize) / 2f + 2f, boxSize - 4f, boxSize - 4f);
             var check = Ui.Panel("Check", box.transform, Tokens.Colors.Accent, RoundedSprite);
             Ui.Stretch(check.rectTransform, Tokens.Space.S - 1f, Tokens.Space.S - 1f, Tokens.Space.S - 1f, Tokens.Space.S - 1f);
             var text = Ui.Text("Label", rect, BodyFont, Tokens.Type.Body, Tokens.Colors.Text, TextAlignmentOptions.Left, label);

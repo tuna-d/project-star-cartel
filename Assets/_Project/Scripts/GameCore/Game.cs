@@ -13,7 +13,7 @@ namespace StarCartel.GameCore
         private readonly IRandom _random;
         private readonly List<List<Card>> _hands = new List<List<Card>>();
         private readonly List<Card> _drawPile = new List<Card>(); // the top card is the last element
-        private readonly List<Card> _discardPile = new List<Card>();
+        private readonly List<Card> _playedPile = new List<Card>();
         private readonly List<List<Card>> _vaults = new List<List<Card>>();
         private readonly List<Table> _tables = new List<Table>();
         private int _playsThisTurn;
@@ -190,7 +190,7 @@ namespace StarCartel.GameCore
             }
 
             return new PlayerView(viewer, _hands[viewer.Index].ToArray(), opponentHandSizes, tables, unassignedRoguePlanets, vaults,
-                _drawPile.Count, _discardPile.ToArray(), ActivePlayer, _playsThisTurn, PendingDecision, _actionsToResolve.ToArray(), _receivedPlanets.ToArray(), Outcome);
+                _drawPile.Count, _playedPile.ToArray(), ActivePlayer, _playsThisTurn, PendingDecision, _actionsToResolve.ToArray(), _receivedPlanets.ToArray(), Outcome);
         }
 
         /// <summary>
@@ -216,7 +216,7 @@ namespace StarCartel.GameCore
                         : new (Card, Command)[0];
                     // Declining a demand that stands asks its target to pay, unless they have nothing to pay with (see TakeEffect).
                     var payable = PayableCards(player);
-                    var paymentOnDecline = !shield.ActionIsCancelled && shield.Action.Planet == null && payable.Count > 0
+                    var paymentOnDecline = !shield.ActionIsCancelled && DemandsPayment(shield.Action) && payable.Count > 0
                         ? new PaymentChoice(payable.ToArray(), shield.Action.Amount)
                         : null;
                     return GameCore.LegalMoves.OfShieldDecision(player, raiseShieldsPlays, new DeclineShields(player), paymentOnDecline);
@@ -239,7 +239,8 @@ namespace StarCartel.GameCore
         /// </summary>
         private List<Command> TableMoves(PlayerId player)
         {
-            var moves = new List<Command> { new EndTurn(player) };
+            var moves = new List<Command>();
+            if (!IsEndTurnBlockedByHandLimit(player)) moves.Add(new EndTurn(player));
             if (_playsThisTurn >= CoreInfo.MaxPlaysPerTurn) return moves;
             var table = _tables[player.Index];
             foreach (var group in table.Snapshot())
@@ -370,6 +371,16 @@ namespace StarCartel.GameCore
         /// </summary>
         internal Game Copy(IRandom random) => new Game(this, random);
 
+        /// <summary>
+        /// The player's view after a proposed Planet move, or null if it is illegal. Runs the normal command on a copy;
+        /// neither this game's state nor its random source changes.
+        /// </summary>
+        public PlayerView PreviewPlanetMove(MovePlanet command)
+        {
+            var preview = Copy(new Pcg32(0));
+            return preview.Execute(command).Accepted ? preview.ViewFor(command.Player) : null;
+        }
+
         private Game(Game original, IRandom random)
         {
             _random = random ?? throw new ArgumentNullException(nameof(random));
@@ -377,7 +388,7 @@ namespace StarCartel.GameCore
             foreach (var vault in original._vaults) _vaults.Add(new List<Card>(vault));
             foreach (var table in original._tables) _tables.Add(table.Copy());
             _drawPile.AddRange(original._drawPile);
-            _discardPile.AddRange(original._discardPile);
+            _playedPile.AddRange(original._playedPile);
             _playsThisTurn = original._playsThisTurn;
             foreach (var action in original._actionsToResolve) _actionsToResolve.Enqueue(action);
             foreach (var received in original._receivedPlanets) _receivedPlanets.Enqueue(received);
@@ -404,7 +415,7 @@ namespace StarCartel.GameCore
                 _tables.Add(Table.FromSnapshot(view.Tables[player], view.UnassignedRoguePlanets[player]));
             }
             _drawPile.AddRange(unseen.Skip(next));
-            _discardPile.AddRange(view.DiscardPile);
+            _playedPile.AddRange(view.PlayedPile);
             _playsThisTurn = view.PlaysThisTurn;
             foreach (var action in view.ActionsToResolve) _actionsToResolve.Enqueue(action);
             foreach (var received in view.ReceivedPlanets) _receivedPlanets.Enqueue(received);
@@ -416,7 +427,7 @@ namespace StarCartel.GameCore
         }
 
         /// <summary>
-        /// Every card in the game with the zone it is in: hands, the draw and discard piles, Vaults, tables (add-ons and
+        /// Every card in the game with the zone it is in: hands, the draw pile and Played Pile, Vaults, tables (add-ons and
         /// Unassigned Rogue Planets included). For the simulation test's card accounting.
         /// </summary>
         internal IEnumerable<(string Zone, Card Card)> CardLocations()
@@ -429,7 +440,7 @@ namespace StarCartel.GameCore
                 foreach (var card in _tables[i].Cards.Concat(_tables[i].AddOns)) yield return ($"{player} table", card);
             }
             foreach (var card in _drawPile) yield return ("draw pile", card);
-            foreach (var card in _discardPile) yield return ("discard pile", card);
+            foreach (var card in _playedPile) yield return ("Played Pile", card);
         }
 
         private static void ValidatePlayerCount(int playerCount)
@@ -456,13 +467,13 @@ namespace StarCartel.GameCore
         }
 
         /// <summary>
-        /// Runs after every accepted command nobody won with. Once the draw pile, the discard pile and every hand are
+        /// Runs after every accepted command nobody won with. Once the draw pile, the Played Pile and every hand are
         /// empty and no decision waits, nobody can draw or play again: the most Complete Systems win, then the highest
         /// Vault value, and players level on both share a Tie. Returns the game-ending event, or null.
         /// </summary>
         private GameEnded CheckForDeckExhaustion()
         {
-            if (_drawPile.Count > 0 || _discardPile.Count > 0 || PendingDecision != null || _hands.Any(h => h.Count > 0))
+            if (_drawPile.Count > 0 || _playedPile.Count > 0 || PendingDecision != null || _hands.Any(h => h.Count > 0))
                 return null;
 
             var standings = Enumerable.Range(0, PlayerCount)
@@ -484,10 +495,27 @@ namespace StarCartel.GameCore
 
         private bool AnyoneHasWon() => Enumerable.Range(0, PlayerCount).Any(HasWon);
 
+        /// <summary>The Hand limit (ADR 0007): a player with plays left and more than the limit in hand may not end their turn.</summary>
+        private bool IsEndTurnBlockedByHandLimit(PlayerId player) =>
+            _playsThisTurn < CoreInfo.MaxPlaysPerTurn && _hands[player.Index].Count > CoreInfo.MaxHandSizeAtTurnEnd;
+
+        /// <summary>
+        /// While <paramref name="player"/> may not end their turn because of the Hand limit (ADR 0007), how many more cards
+        /// they have to play first: the cards over the limit, or the plays they have left when those are fewer. 0 when
+        /// they may end the turn, when it is not their turn, while a decision is pending and once the game is over.
+        /// </summary>
+        public int CardsToPlayBeforeEndingTurn(PlayerId player)
+        {
+            if (Outcome != null || PendingDecision != null || player != ActivePlayer || !IsEndTurnBlockedByHandLimit(player)) return 0;
+            return Math.Min(_hands[player.Index].Count - CoreInfo.MaxHandSizeAtTurnEnd, CoreInfo.MaxPlaysPerTurn - _playsThisTurn);
+        }
+
         private GameResult ExecuteEndTurn(EndTurn command)
         {
             var rejection = CheckIsActingOnOwnTurn(command.Player);
             if (rejection != null) return rejection;
+            if (!command.Forced && IsEndTurnBlockedByHandLimit(command.Player))
+                return GameResult.Reject($"Play cards first: you have {_hands[command.Player.Index].Count} cards, more than {CoreInfo.MaxHandSizeAtTurnEnd}, and plays left.");
 
             var events = new List<GameEvent>();
             var excess = _hands[command.Player.Index].Count - CoreInfo.MaxHandSizeAtTurnEnd;
@@ -521,7 +549,7 @@ namespace StarCartel.GameCore
             }
 
             foreach (var card in chosen) hand.Remove(card);
-            _discardPile.AddRange(chosen);
+            _playedPile.AddRange(chosen);
             PendingDecision = null;
 
             var events = new List<GameEvent> { new CardsDiscarded(command.Player, chosen) };
@@ -548,8 +576,8 @@ namespace StarCartel.GameCore
             rejection = CheckActionTarget(command, card);
             if (rejection != null) return rejection;
 
-            // The card goes to the discard pile before its effect, so a Warp Jump that empties the draw pile can be reshuffled back in.
-            PlayToDiscardPile(command.Player, card);
+            // The card goes to the Played Pile before its effect, so a Warp Jump that empties the draw pile can be reshuffled back in.
+            PlayToPlayedPile(command.Player, card);
 
             var events = new List<GameEvent> { new ActionPlayed(command.Player, card) };
             switch (card.Definition.ActionType)
@@ -635,7 +663,7 @@ namespace StarCartel.GameCore
             var tax = _tables[command.Player.Index].Tax(command.System);
             if (tax == 0) return GameResult.Reject($"You own no Planets in {command.System}.");
 
-            foreach (var card in doubleTaxes.Prepend(levy)) PlayToDiscardPile(command.Player, card);
+            foreach (var card in doubleTaxes.Prepend(levy)) PlayToPlayedPile(command.Player, card);
 
             var amount = PlayTaxLevy.Amount(tax, doubleTaxes.Count);
             foreach (var payer in payers)
@@ -752,7 +780,7 @@ namespace StarCartel.GameCore
         /// <summary>Plays the card of an action against one player and asks them for a <see cref="ShieldDecision"/>.</summary>
         private GameResult PlayAgainst(TargetedAction action)
         {
-            PlayToDiscardPile(action.Player, action.Card);
+            PlayToPlayedPile(action.Player, action.Card);
             _actionsToResolve.Enqueue(action);
             var events = new List<GameEvent> { new ActionPlayed(action.Player, action.Card) };
             ContinueResolving(events);
@@ -770,13 +798,13 @@ namespace StarCartel.GameCore
             // Answering on someone else's turn uses no play; answering in a chain on your own turn does.
             if (command.Player != ActivePlayer)
             {
-                DiscardFromHand(command.Player, card);
+                MoveHandCardToPlayedPile(command.Player, card);
             }
             else
             {
                 rejection = CheckHasPlaysLeft();
                 if (rejection != null) return rejection;
-                PlayToDiscardPile(command.Player, card);
+                PlayToPlayedPile(command.Player, card);
             }
 
             var next = new ShieldDecision(decision.Action, decision.Shields.Append(card).ToArray());
@@ -952,15 +980,29 @@ namespace StarCartel.GameCore
                 events.Add(new RoguePlanetDecisionRequired(received.Player, received.Planet, received.System));
                 return;
             }
-            if (_actionsToResolve.Count == 0) return;
-
-            var decision = new ShieldDecision(_actionsToResolve.Dequeue(), new Card[0]);
-            PendingDecision = decision;
-            events.Add(new ShieldDecisionRequired(decision.Player, decision.Action));
+            while (_actionsToResolve.Count > 0)
+            {
+                var action = _actionsToResolve.Dequeue();
+                if (DemandsPayment(action) && PayableCards(action.Target).Count == 0)
+                {
+                    // Nothing to Pay: everyone can see the target has nothing payable, so nobody is asked anything and
+                    // the payment goes through as nothing, as if the target had declined to raise shields (see TakeEffect).
+                    events.Add(new ActionAccepted(action, new Card[0]));
+                    events.Add(new PaymentMade(action.Target, action.Player, new Card[0], _tables[action.Target.Index].Cards.Any()));
+                    continue;
+                }
+                var decision = new ShieldDecision(action, new Card[0]);
+                PendingDecision = decision;
+                events.Add(new ShieldDecisionRequired(decision.Player, decision.Action));
+                return;
+            }
         }
 
+        /// <summary>Whether the action makes its target pay Crystals (Bounty, Galactic Gala, Tax Levy) rather than move Planets.</summary>
+        private static bool DemandsPayment(TargetedAction action) => action.Planet == null;
+
         /// <summary>The cards a player can pay with: their Vault, their add-ons and every Planet on their table except Rogue Planets.</summary>
-        private List<Card> PayableCards(PlayerId player) =>
+        public IReadOnlyList<Card> PayableCards(PlayerId player) =>
             _vaults[player.Index]
                 .Concat(_tables[player.Index].AddOns)
                 .Concat(_tables[player.Index].Cards.Where(c => c.Definition.Kind != CardKind.RoguePlanet))
@@ -1080,17 +1122,17 @@ namespace StarCartel.GameCore
             return GameResult.Accept(events);
         }
 
-        /// <summary>Moves a card played for its effect from the player's hand to the discard pile, using one of the turn's plays.</summary>
-        private void PlayToDiscardPile(PlayerId player, Card card)
+        /// <summary>Moves a card played for its effect from the player's hand to the Played Pile, using one of the turn's plays.</summary>
+        private void PlayToPlayedPile(PlayerId player, Card card)
         {
-            DiscardFromHand(player, card);
+            MoveHandCardToPlayedPile(player, card);
             _playsThisTurn++;
         }
 
-        private void DiscardFromHand(PlayerId player, Card card)
+        private void MoveHandCardToPlayedPile(PlayerId player, Card card)
         {
             _hands[player.Index].Remove(card);
-            _discardPile.Add(card);
+            _playedPile.Add(card);
         }
 
         /// <summary>Checks that the player may play a card from their hand now; returns the rejection, or null.</summary>
@@ -1150,19 +1192,19 @@ namespace StarCartel.GameCore
 
         /// <summary>
         /// Takes up to <paramref name="count"/> cards from the top of the draw pile. When the draw pile runs out, the
-        /// discard pile is shuffled into a new one; when both are empty, returns as many cards as there were.
+        /// Played Pile is shuffled into a new one; when both are empty, returns as many cards as there were.
         /// </summary>
         private List<Card> TakeCards(int count, List<GameEvent> events)
         {
             var taken = new List<Card>();
             while (taken.Count < count)
             {
-                if (_drawPile.Count == 0 && _discardPile.Count > 0)
+                if (_drawPile.Count == 0 && _playedPile.Count > 0)
                 {
-                    events.Add(new DrawPileReshuffled(_discardPile.Count));
-                    _discardPile.Shuffle(_random);
-                    _drawPile.AddRange(_discardPile);
-                    _discardPile.Clear();
+                    events.Add(new DrawPileReshuffled(_playedPile.Count));
+                    _playedPile.Shuffle(_random);
+                    _drawPile.AddRange(_playedPile);
+                    _playedPile.Clear();
                 }
                 if (_drawPile.Count == 0) break;
 

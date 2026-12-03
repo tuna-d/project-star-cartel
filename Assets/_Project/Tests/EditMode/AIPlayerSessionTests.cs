@@ -58,7 +58,7 @@ namespace StarCartel.Tests
             Assert.IsEmpty(screen.SelectableCards);
             Assert.IsFalse(screen.CanEndTurn);
             Assert.AreEqual(DecisionPanel.None, screen.Panel);
-            Assert.AreEqual("Waiting for Vex...", screen.Prompt);
+            Assert.IsEmpty(screen.Prompt);
             Assert.IsNull(screen.WinnerScreen);
         }
 
@@ -84,7 +84,7 @@ namespace StarCartel.Tests
 
             session.EndTurn();
             session.ClickCard(before.View.Hand[0].InstanceId);
-            session.InspectDiscardPile();
+            session.InspectPlayedPile();
             session.Confirm();
 
             Assert.AreSame(before, session.Screen);
@@ -98,7 +98,7 @@ namespace StarCartel.Tests
             session.PlaybackFinished();
             var playsLeft = session.Screen.View.PlaysLeft;
             var handSize = session.Screen.View.OpponentHandSizes[P1];
-            var discardPile = session.Screen.View.DiscardPile.Count;
+            var playedPile = session.Screen.View.PlayedPile.Count;
 
             session.StepAI();
 
@@ -109,7 +109,7 @@ namespace StarCartel.Tests
             Assert.AreEqual(P0, screen.View.Viewer);
             var view = screen.View;
             Assert.IsTrue(view.ActivePlayer == P0 || view.PlaysLeft < playsLeft || view.OpponentHandSizes[P1] != handSize
-                || view.DiscardPile.Count != discardPile, "The AI Player's move should show in the view.");
+                || view.PlayedPile.Count != playedPile, "The AI Player's move should show in the view.");
         }
 
         [Test]
@@ -181,7 +181,10 @@ namespace StarCartel.Tests
             Assert.IsNull(view.PendingDecision, "The AI Player should have answered the Bounty and paid it.");
             Assert.AreEqual(P0, view.ActivePlayer);
             Assert.Greater(view.Vaults[P0].Count, vault, "P0 should have been paid.");
-            Assert.IsTrue(session.Screen.CanEndTurn);
+            // P0 holds nine cards on their second turn and played the Bounty: eight are over the Hand limit with plays left.
+            Assert.IsFalse(session.Screen.CanEndTurn, "The Hand limit leaves End Turn out.");
+            Assert.IsTrue(session.Screen.EndTurnBlocked, "The turn goes on, with the End Turn button warning.");
+            Assert.AreEqual(1, session.Screen.CardsToPlayFirst);
         }
 
         [TestCase(Difficulty.Easy, true)]

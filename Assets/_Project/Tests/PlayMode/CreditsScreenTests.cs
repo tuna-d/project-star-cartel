@@ -26,6 +26,9 @@ namespace StarCartel.Tests
             Assert.IsNotNull(ButtonLabelled("CREDITS"));
             yield return Click("CREDITS");
             Assert.IsTrue(Shows("Orbitron"));
+            Assert.IsTrue(Shows("DESIGN & DEVELOPMENT"));
+            Assert.IsTrue(Shows("Tunahan Demirel"));
+            Assert.IsNotNull(ButtonLabelled("github.com/tuna-d"));
             yield return Tap(_keyboard.escapeKey);
             yield return new WaitForSecondsRealtime(0.4f);
             Assert.IsFalse(Shows("Orbitron"), "Escape is also Android's back input.");
@@ -33,7 +36,24 @@ namespace StarCartel.Tests
             yield return Click((RectTransform)ButtonNamed("Close").transform);
             yield return new WaitForSecondsRealtime(0.4f);
             Assert.IsFalse(Shows("Orbitron"));
-            Assert.IsNotNull(ButtonLabelled("START GAME"));
+            Assert.IsNotNull(ButtonLabelled("LAUNCH"));
+        }
+
+        [UnityTest]
+        public IEnumerator DeveloperLink_OpensTheGitHubProfile()
+        {
+            string opened = null;
+            yield return OpenMainMenu();
+            var canvas = Object.FindFirstObjectByType<MainMenuScreen>().GetComponent<Canvas>();
+            var font = canvas.GetComponentInChildren<TMP_Text>().font;
+            var style = new UiStyle(font, font, font, null);
+            var root = Ui.Stretch(Ui.Rect("Test Credits", canvas.transform));
+            new CreditsPanel(style, Resources.Load<CreditsData>("Credits"), () => { }, url => opened = url).Build(root);
+
+            var link = ButtonLabelled("github.com/tuna-d");
+            Assert.IsNotNull(link);
+            yield return Click((RectTransform)link.transform);
+            Assert.AreEqual("https://github.com/tuna-d", opened);
         }
         [UnityTest]
         public IEnumerator TheMenuShowsTheSharedReleaseVersion()
@@ -116,7 +136,7 @@ namespace StarCartel.Tests
 
         private static Button ButtonLabelled(string label) =>
             Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
-                .FirstOrDefault(b => b.isActiveAndEnabled && b.GetComponentInChildren<TMP_Text>()?.text == label);
+                .FirstOrDefault(b => b.isActiveAndEnabled && b.LabelText() == label);
 
         private static Button ButtonNamed(string name) =>
             Object.FindObjectsByType<Button>(FindObjectsSortMode.None).First(b => b.isActiveAndEnabled && b.name == name);

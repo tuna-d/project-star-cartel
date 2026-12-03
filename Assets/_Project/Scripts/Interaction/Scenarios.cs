@@ -21,10 +21,12 @@ namespace StarCartel.Interaction
         public const string AddOnsAtStake = "Add-ons at stake";
         public const string ShieldChainReady = "Shield Chain ready";
         public const string OneMoveFromWinning = "One move from winning";
+        public const string ScreenShowcase = "Screen showcase";
 
         private static readonly PlayerId P0 = new PlayerId(0);
         private static readonly PlayerId P1 = new PlayerId(1);
         private static readonly PlayerId P2 = new PlayerId(2);
+        private static readonly PlayerId P3 = new PlayerId(3);
 
         public static IReadOnlyList<Scenario> All { get; } = new[]
         {
@@ -238,6 +240,57 @@ namespace StarCartel.Interaction
                     End(P0),
                     End(P1),
                 }),
+
+            new Scenario(ScreenShowcase,
+                "Four players on Player 1's sixth turn, staged for screenshots. Player 1 holds a full hand of seven, has five " +
+                "Planet Groups (a Complete Lyra with a Space Station, a Complete Phoenix, Orion, Cygnus and Andromeda), an " +
+                "Unassigned Rogue Planet and 5 Cr in their Vault. The others have Planet Groups, an Unassigned Rogue Planet " +
+                "(Player 3) and Money in their Vaults.",
+                4,
+                DeckWhere(4, 6,
+                    new[]
+                    {
+                        "planet.lyra", "planet.lyra", "planet.phoenix", "planet.phoenix", "action.space-station", "planet.orion",
+                        "planet.cygnus", "planet.andromeda", "rogue.planet", "money.5",
+                        "action.bounty", "tax.universal", "dual.draco-andromeda", "money.3", "action.warp-jump", "planet.cassiopeia", "action.raise-shields",
+                    },
+                    new[]
+                    {
+                        "planet.draco", "planet.draco", "money.4", "money.3", "planet.cassiopeia", "planet.centaurus", "money.2", "money.1",
+                    },
+                    new[]
+                    {
+                        "planet.aquila", "planet.aquila", "money.4", "rogue.planet", "planet.pegasus", "planet.pegasus", "money.2", "money.3",
+                    },
+                    new[]
+                    {
+                        "planet.andromeda", "planet.andromeda", "planet.cygnus", "planet.cygnus", "money.10", "money.5", "money.1", "money.2",
+                    }),
+                new[]
+                {
+                    Place(P0, "planet.lyra", StarSystemId.Lyra), Place(P0, "planet.lyra", StarSystemId.Lyra), End(P0),
+                    Place(P1, "planet.draco", StarSystemId.Draco), Place(P1, "planet.draco", StarSystemId.Draco), End(P1),
+                    Place(P2, "planet.aquila", StarSystemId.Aquila), Place(P2, "planet.aquila", StarSystemId.Aquila), End(P2),
+                    Place(P3, "planet.andromeda", StarSystemId.Andromeda), Place(P3, "planet.andromeda", StarSystemId.Andromeda), End(P3),
+
+                    Place(P0, "planet.phoenix", StarSystemId.Phoenix), Place(P0, "planet.phoenix", StarSystemId.Phoenix), End(P0),
+                    ToVault(P1, "money.4"), ToVault(P1, "money.3"), End(P1),
+                    ToVault(P2, "money.4"), Place(P2, "rogue.planet", null), End(P2),
+                    Place(P3, "planet.cygnus", StarSystemId.Cygnus), Place(P3, "planet.cygnus", StarSystemId.Cygnus), End(P3),
+
+                    AddOn(P0, "action.space-station", StarSystemId.Lyra), Place(P0, "planet.orion", StarSystemId.Orion), End(P0),
+                    Place(P1, "planet.cassiopeia", StarSystemId.Cassiopeia), Place(P1, "planet.centaurus", StarSystemId.Centaurus), End(P1),
+                    Place(P2, "planet.pegasus", StarSystemId.Pegasus), Place(P2, "planet.pegasus", StarSystemId.Pegasus), End(P2),
+                    ToVault(P3, "money.10"), ToVault(P3, "money.5"), End(P3),
+
+                    Place(P0, "planet.cygnus", StarSystemId.Cygnus), Place(P0, "planet.andromeda", StarSystemId.Andromeda), End(P0),
+                    ToVault(P1, "money.2"), ToVault(P1, "money.1"), End(P1),
+                    ToVault(P2, "money.2"), ToVault(P2, "money.3"), End(P2),
+                    ToVault(P3, "money.1"), ToVault(P3, "money.2"), End(P3),
+
+                    Place(P0, "rogue.planet", null), ToVault(P0, "money.5"), End(P0),
+                    End(P1), End(P2), End(P3),
+                }),
         };
 
         /// <summary>The scenario called <paramref name="name"/>, or null.</summary>
@@ -249,13 +302,17 @@ namespace StarCartel.Interaction
         /// the start of their second. Holds as long as every player draws two cards per turn and nobody draws extra. The
         /// other cards follow in deck factory order.
         /// </summary>
-        private static IReadOnlyList<CardDefinition> DeckWhere(int playerCount, params string[][] hands)
+        private static IReadOnlyList<CardDefinition> DeckWhere(int playerCount, params string[][] hands) =>
+            DeckWhere(playerCount, 2, hands);
+
+        /// <summary><see cref="DeckWhere(int, string[][])"/> for a scenario that runs <paramref name="turns"/> turns of draws: each player receives up to 5 + 2 * turns cards.</summary>
+        private static IReadOnlyList<CardDefinition> DeckWhere(int playerCount, int turns, params string[][] hands)
         {
             var rest = DeckFactory.CreateDeck().ToList();
             var deck = new CardDefinition[rest.Count];
             for (var p = 0; p < hands.Length; p++)
             {
-                var positions = Positions(playerCount, p);
+                var positions = Positions(playerCount, p, turns);
                 if (hands[p].Length > positions.Length)
                     throw new ArgumentException($"A scenario can give player {p + 1} at most {positions.Length} cards.", nameof(hands));
                 for (var i = 0; i < hands[p].Length; i++)
@@ -271,12 +328,13 @@ namespace StarCartel.Interaction
             return deck;
         }
 
-        private static int[] Positions(int playerCount, int player)
+        private static int[] Positions(int playerCount, int player, int turns)
         {
             var dealt = Enumerable.Range(0, CoreInfo.StartingHandSize).Select(round => round * playerCount + player);
             var firstDraw = CoreInfo.StartingHandSize * playerCount + CoreInfo.CardsDrawnPerTurn * player;
-            var secondDraw = firstDraw + CoreInfo.CardsDrawnPerTurn * playerCount;
-            return dealt.Concat(new[] { firstDraw, firstDraw + 1, secondDraw, secondDraw + 1 }).ToArray();
+            var draws = Enumerable.Range(0, turns).SelectMany(turn =>
+                Enumerable.Range(0, CoreInfo.CardsDrawnPerTurn).Select(i => firstDraw + turn * CoreInfo.CardsDrawnPerTurn * playerCount + i));
+            return dealt.Concat(draws).ToArray();
         }
 
         /// <summary>Places a Planet from the hand in <paramref name="system"/>, or a Rogue Planet unassigned when it is null.</summary>
@@ -295,7 +353,8 @@ namespace StarCartel.Interaction
         /// <summary>The player an action was played against lets it take effect.</summary>
         private static Func<Game, Command> Accept(PlayerId player) => game => new DeclineShields(player);
 
-        private static Func<Game, Command> End(PlayerId player) => game => new EndTurn(player);
+        /// <summary>Ends the player's turn whatever their hand and plays, as a scenario skips the plays the Hand limit would ask for.</summary>
+        private static Func<Game, Command> End(PlayerId player) => game => new EndTurn(player, forced: true);
 
         /// <summary>The instance id of the first card with Card Definition id <paramref name="cardId"/> in the player's hand.</summary>
         private static int InHand(Game game, PlayerId player, string cardId) =>

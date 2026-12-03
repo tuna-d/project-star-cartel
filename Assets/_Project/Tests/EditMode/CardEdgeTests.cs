@@ -86,6 +86,75 @@ namespace StarCartel.Tests
             finally { Object.DestroyImmediate(canvas.gameObject); }
         }
 
+        // The card's outer edge and the edge between its frame and its face are made of the sprite's hard straight sides, so when
+        // the card is tilted (the hand's fan, a drag, the zoom) they turn into stairs. CardEdgeMesh draws both edges soft.
+        private const float Width = 200f;
+        private const float Height = 280f;
+        private const float Radius = 9f;
+        private const float Thickness = 4f;
+
+        private static float InsetOf(Vector2 point) => Mathf.Min(point.x, point.y, Width - point.x, Height - point.y);
+
+        [Test]
+        public void TheFrameMesh_FadesInFromTheOutline_AndStaysInsideIt()
+        {
+            var mesh = CardEdgeMesh.Frame(Width, Height, Radius);
+            Assert.Greater(mesh.Points.Count, 0);
+            Assert.AreEqual(mesh.Points.Count, mesh.Alphas.Count);
+            Assert.That(mesh.Points.All(p => p.x >= 0f && p.x <= Width && p.y >= 0f && p.y <= Height), "inside the card's outline");
+            var points = mesh.Points.Select((p, i) => (inset: InsetOf(p), alpha: mesh.Alphas[i])).ToArray();
+            Assert.That(points.Where(t => t.alpha == 0f).Min(t => t.inset), Is.EqualTo(0f).Within(0.001f), "clear at the outline itself");
+            Assert.That(points.Where(t => t.alpha == 1f).Min(t => t.inset), Is.EqualTo(CardEdgeMesh.Feather).Within(0.001f), "solid from one feather in");
+            Assert.That(points.All(t => t.alpha == 0f || t.alpha == 1f), "a feather wide and no more");
+            Assert.That(mesh.Points.All(p => Vector2.Distance(p, Vector2.zero) > 0.01f), "its corners are rounded off");
+            Assert.IsTrue(mesh.Points.Any(p => Mathf.Abs(p.x - Width / 2f) < 0.01f && Mathf.Abs(p.y - Height / 2f) < 0.01f), "filled to the middle");
+        }
+
+        [Test]
+        public void TheRimMesh_CoversTheFacesEdge_AndFadesOutInsideTheFace()
+        {
+            var mesh = CardEdgeMesh.Rim(Width, Height, Radius, Thickness);
+            Assert.Greater(mesh.Points.Count, 0);
+            var points = mesh.Points.Select((p, i) => (inset: InsetOf(p), alpha: mesh.Alphas[i])).ToArray();
+            Assert.That(points.Min(t => t.inset), Is.EqualTo(Thickness - CardEdgeMesh.Lead).Within(0.001f), "it never comes near the outline");
+            Assert.That(points.Where(t => t.inset <= Thickness + 0.001f).All(t => t.alpha == 1f), "solid up to the face's edge, which it hides");
+            Assert.That(points.Where(t => t.alpha == 0f).Min(t => t.inset), Is.EqualTo(Thickness + CardEdgeMesh.Feather).Within(0.001f),
+                "a feather wide, clear on the inside");
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void TheCardsFrameAndRim_DrawInTheFramesColour_WithinTheCard(bool zoomed)
+        {
+            var (canvas, card) = Open(zoomed ? CardPrefabBuilder.ZoomedCardPath : CardPrefabBuilder.CardPath);
+            try
+            {
+                card.Show(Regional, null);
+                var frame = card.GetComponent<CardEdge>();
+                var rimRect = card.transform.Find("Rim");
+                Assert.IsNotNull(rimRect, "with a rim over its face");
+                var rim = rimRect.GetComponent<CardEdge>();
+                Assert.IsNotNull(frame, "the card's own image is the soft frame");
+                Assert.IsNotNull(rim);
+                Assert.AreEqual(frame.color, rim.color);
+                Assert.IsFalse(rim.raycastTarget);
+                Assert.Greater(rim.transform.GetSiblingIndex(), card.transform.Find("Face").GetSiblingIndex(), "over the face");
+
+                foreach (var edge in new[] { frame, rim })
+                {
+                    edge.Rebuild(CanvasUpdate.PreRender);
+                    var mesh = edge.canvasRenderer.GetMesh();
+                    Assert.Greater(mesh.vertexCount, 0);
+                    var rect = ((RectTransform)edge.transform).rect;
+                    Assert.That(mesh.vertices.All(v => v.x >= rect.xMin - 0.01f && v.x <= rect.xMax + 0.01f && v.y >= rect.yMin - 0.01f && v.y <= rect.yMax + 0.01f));
+                    var colours = mesh.colors32.Select(c => "#" + ColorUtility.ToHtmlStringRGB(c)).Distinct().ToArray();
+                    CollectionAssert.AreEqual(new[] { "#" + ColorUtility.ToHtmlStringRGB(frame.color) }, colours, "only the frame's colour");
+                    Assert.IsTrue(mesh.colors32.Any(c => c.a == 0) && mesh.colors32.Any(c => c.a == 255));
+                }
+            }
+            finally { Object.DestroyImmediate(canvas.gameObject); }
+        }
+
         [Test]
         public void AStripWithoutBands_DrawsNothing()
         {

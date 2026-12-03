@@ -18,8 +18,17 @@ namespace StarCartel.Presentation
         private static readonly ISettingsStore SettingsStore = new PlayerPrefsSettingsStore();
         private static Settings _settings;
 
-        /// <summary>The setup of the game last started from the main menu, or null before one was; the menu opens with it.</summary>
+        /// <summary>The last real match setup, or null before one was played; the menu opens with it.</summary>
         public static GameSetup Setup { get; internal set; }
+
+        private static GameSetup _tutorialSetup;
+
+        internal static GameSetup TakeGameSetup()
+        {
+            var setup = _tutorialSetup ?? Setup;
+            _tutorialSetup = null;
+            return setup;
+        }
 
         private static PlatformCapabilities? _capabilities;
 
@@ -50,10 +59,14 @@ namespace StarCartel.Presentation
         /// <summary>Makes the card illustrations drift and glint, or hold still, as Reduce Motion says.</summary>
         public static void ApplyMotionSettings() => CardIllustration.MotionEnabled = !Settings.ReduceMotion;
 
+        /// <summary>Draws interface texts at the Text Size the settings say; screens drawn before notice the change through <see cref="Tokens.Type.ScaleVersion"/>.</summary>
+        public static void ApplyTextSettings() => Tokens.Type.SetUserScale(Settings.TextScale);
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void ApplyDisplaySettings()
         {
             ApplyMotionSettings();
+            ApplyTextSettings();
             // The editor's Game view keeps its own size. A browser refuses fullscreen without a user gesture, so there it
             // changes only when the player chooses it in Settings; start-up applies only where a resolution can be chosen.
             if (!Application.isEditor && Capabilities.CanChooseResolution) DisplaySettings.Apply(Settings, Capabilities);
@@ -71,7 +84,8 @@ namespace StarCartel.Presentation
 
         private static void Remember(GameSetup setup)
         {
-            Setup = setup;
+            _tutorialSetup = setup.IsTutorialGame ? setup : null;
+            if (!setup.IsTutorialGame) Setup = setup;
             Settings.RememberPlayerName(setup);
             Settings.Save(SettingsStore);
         }

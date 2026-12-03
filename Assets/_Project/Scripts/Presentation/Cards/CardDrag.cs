@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
@@ -40,6 +41,49 @@ namespace StarCartel.Presentation
         private PointerEventData _event;
         private Canvas _heldCanvas;
         private bool _touch;
+        private Vector3 _restScale;
+        private CanvasGroup _appearance;
+        private bool _addedAppearance;
+        private float _restAlpha;
+        private bool _overDropZone;
+
+        /// <summary>A held card stays readable over a Drop Zone; only the zone itself lights up.</summary>
+        private const float OverZoneScale = 1f;
+        private const float OverZoneAlpha = 1f;
+
+        /// <summary>Keeps the card's hand size and opacity while it is over an offered play.</summary>
+        public void SetOverDropZone(bool over) => SetOverDropZone(over, true);
+
+        private void SetOverDropZone(bool over, bool immediate)
+        {
+            if (_overDropZone == over) return;
+            _overDropZone = over;
+            var rect = (RectTransform)transform;
+            if (over)
+            {
+                _restScale = transform.localScale;
+                _addedAppearance = !TryGetComponent(out _appearance);
+                if (_addedAppearance) _appearance = gameObject.AddComponent<CanvasGroup>();
+                _restAlpha = _appearance.alpha;
+                rect.anchoredPosition += ShrinkShift(rect);
+                transform.localScale = _restScale * OverZoneScale;
+                _appearance.alpha = _restAlpha * OverZoneAlpha;
+            }
+            else
+            {
+                rect.anchoredPosition -= ShrinkShift(rect);
+                transform.localScale = _restScale;
+                if (_appearance == null) return;
+                // A group added only for the fade goes again, so it never stays on the card.
+                // Removed at once: a quick move back over a zone in the same frame must not find it still there.
+                if (_addedAppearance) { if (immediate) DestroyImmediate(_appearance); else Destroy(_appearance); }
+                else _appearance.alpha = _restAlpha;
+                _appearance = null;
+            }
+        }
+
+        /// <summary>Keeps the shrunk card centred where the full-size card was.</summary>
+        private Vector2 ShrinkShift(RectTransform rect) => Vector2.Scale(rect.rect.center, (Vector2)(_restScale * (1f - OverZoneScale)));
 
         /// <summary>The offset in the parent's coordinates: a finger lift or the mouse's original grip.</summary>
         private Vector2 _grip;
@@ -57,6 +101,7 @@ namespace StarCartel.Presentation
         /// <summary>Draws the card as it lies again, after it was held. A no-op while it is not.</summary>
         public void PutDown()
         {
+            SetOverDropZone(false);
             if (_heldCanvas == null) return;
             Destroy(_heldCanvas);
             _heldCanvas = null;
@@ -64,6 +109,11 @@ namespace StarCartel.Presentation
 
         /// <summary>Whether the card is being held now.</summary>
         public bool IsHeld => _dragPointer.HasValue;
+
+        private static readonly HashSet<CardDrag> Holding = new();
+
+        /// <summary>Whether any card is being held now. Cheap to ask on every hover.</summary>
+        public static bool AnyHeld => Holding.Count > 0;
 
         /// <summary>
         /// For the owner that redrew around the card while it is held, with new callbacks (see <see cref="Init"/>): reports
@@ -79,11 +129,13 @@ namespace StarCartel.Presentation
         public void OnBeginDrag(PointerEventData eventData)
         {
             var pointer = GetComponent<CardPointer>();
+            if (pointer != null && pointer.ConsumesPress) return;
             if (pointer != null) pointer.CancelPress();
             // One landing slot per hand: another finger must not take over its preview.
             foreach (var drag in transform.parent.GetComponentsInChildren<CardDrag>())
                 if (drag._dragPointer.HasValue) return;
             _dragPointer = eventData.pointerId;
+            Holding.Add(this);
             _event = eventData;
             transform.SetAsLastSibling();
             var rect = (RectTransform)transform;
@@ -116,6 +168,7 @@ namespace StarCartel.Presentation
         {
             var rect = (RectTransform)transform;
             rect.anchoredPosition = PointerInParent(eventData) + _grip;
+            if (_overDropZone) rect.anchoredPosition += ShrinkShift(rect);
             _dragged?.Invoke(Point(eventData));
         }
 
@@ -123,7 +176,9 @@ namespace StarCartel.Presentation
         {
             if (_dragPointer != eventData.pointerId) return;
             if (_touch) Follow(eventData);
+            SetOverDropZone(false);
             _dragPointer = null;
+            Holding.Remove(this);
             _dropped?.Invoke(Point(eventData));
         }
 
@@ -136,7 +191,13 @@ namespace StarCartel.Presentation
             return new DragPoint(rect.anchoredPosition, screenPoint);
         }
 
-        private void OnDisable() => _dragPointer = null;
+        private void OnDisable()
+        {
+            // Components cannot be destroyed immediately while the object is being deactivated.
+            SetOverDropZone(false, false);
+            _dragPointer = null;
+            Holding.Remove(this);
+        }
 
         private Vector2 PointerInParent(PointerEventData eventData)
         {

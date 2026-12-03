@@ -11,8 +11,8 @@ namespace StarCartel.Tests
         private static int Id(HotSeatSession session, CardDefinition definition) =>
             session.Screen.Hand.First(c => c.Definition.Id == definition.Id).InstanceId;
 
-        private static DropOffer DiscardOffer(HotSeatSession session, CardDefinition definition) =>
-            session.Screen.DropZones[Id(session, definition)].SingleOrDefault(o => o.Zone == DropZone.DiscardPile);
+        private static DropOffer PlayedPileOffer(HotSeatSession session, CardDefinition definition) =>
+            session.Screen.DropZones[Id(session, definition)].SingleOrDefault(o => o.Zone == DropZone.PlayedPile);
 
         [Test]
         public void WarpJump_ListsItsMenuLabel_AndDropsImmediatelyDrawingTwoCards()
@@ -20,15 +20,15 @@ namespace StarCartel.Tests
             var session = HotSeatSession.Start(GameWhereP0Holds(WarpJump), openHands: true);
             var id = Id(session, WarpJump);
             var handCount = session.Screen.Hand.Count;
-            Assert.IsNotNull(DiscardOffer(session, WarpJump));
-            Assert.AreEqual("Draw 2 cards", DiscardOffer(session, WarpJump).Label);
+            Assert.IsNotNull(PlayedPileOffer(session, WarpJump));
+            Assert.AreEqual("Draw 2 cards", PlayedPileOffer(session, WarpJump).Label);
 
-            session.DropCard(id, DropZone.DiscardPile);
+            session.DropCard(id, DropZone.PlayedPile);
 
             Assert.IsNull(session.Screen.Confirmation);
             Assert.AreEqual(handCount + 1, session.Screen.Hand.Count);
             Assert.AreEqual(2, session.Screen.View.PlaysLeft);
-            Assert.IsTrue(session.Screen.View.DiscardPile.Any(c => c.InstanceId == id));
+            Assert.IsTrue(session.Screen.View.PlayedPile.Any(c => c.InstanceId == id));
         }
 
         [Test]
@@ -36,10 +36,10 @@ namespace StarCartel.Tests
         {
             var session = HotSeatSession.Start(GameWhere(new[] { Bounty }, new CardDefinition[0], new CardDefinition[0]), openHands: true);
             var id = Id(session, Bounty);
-            Assert.IsNotNull(DiscardOffer(session, Bounty));
-            Assert.AreEqual("Play Bounty", DiscardOffer(session, Bounty).Label);
+            Assert.IsNotNull(PlayedPileOffer(session, Bounty));
+            Assert.AreEqual("Play Bounty", PlayedPileOffer(session, Bounty).Label);
 
-            session.DropCard(id, DropZone.DiscardPile);
+            session.DropCard(id, DropZone.PlayedPile);
 
             CollectionAssert.AreEquivalent(new[] { P1, P2 }, session.Screen.SelectablePlayers);
             session.SelectPlayer(P2);
@@ -57,7 +57,7 @@ namespace StarCartel.Tests
             var session = HotSeatSession.Start(GameWhere(new[] { Bounty }, new CardDefinition[0], new CardDefinition[0]), openHands: true);
             var id = Id(session, Bounty);
 
-            session.DropCard(id, DropZone.DiscardPile);
+            session.DropCard(id, DropZone.PlayedPile);
             session.Cancel();
 
             Assert.IsEmpty(session.Screen.SelectablePlayers);
@@ -66,21 +66,23 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void GalacticGala_ListsItsCertainMenuLabel_AndIsPlayedAtOnceLikeClickingItsEntry()
+        public void GalacticGala_DropsIntoTheSameConfirmationAsClickingItsEntry_AndPlaysOnConfirm()
         {
             var clicked = HotSeatSession.Start(GameWhereP0Holds(GalacticGala), openHands: true);
             var dropped = HotSeatSession.Start(GameWhereP0Holds(GalacticGala), openHands: true);
             var id = Id(dropped, GalacticGala);
+            Assert.AreEqual("Play Galactic Gala", PlayedPileOffer(dropped, GalacticGala).Label);
             clicked.SelectCard(Id(clicked, GalacticGala));
-            var primary = clicked.Screen.PlayOptions.First(o => o.Kind == PlayKind.Primary);
-            Assert.AreEqual(primary.Label, DiscardOffer(dropped, GalacticGala).Label);
-            clicked.ChoosePlay(clicked.Screen.PlayOptions.ToList().IndexOf(primary));
+            clicked.ChoosePlay(clicked.Screen.PlayOptions.ToList().FindIndex(o => o.Kind == PlayKind.Primary));
 
-            dropped.DropCard(id, DropZone.DiscardPile);
+            dropped.DropCard(id, DropZone.PlayedPile);
 
-            Assert.IsNull(dropped.Screen.Confirmation);
-            Assert.AreEqual(clicked.Screen.View.PlaysLeft, dropped.Screen.View.PlaysLeft);
-            Assert.IsTrue(dropped.Screen.View.DiscardPile.Any(c => c.InstanceId == id));
+            Assert.IsNotNull(dropped.Screen.Confirmation);
+            Assert.AreEqual(clicked.Screen.Confirmation, dropped.Screen.Confirmation);
+            Assert.AreEqual(3, dropped.Screen.View.PlaysLeft);
+            foreach (var session in new[] { clicked, dropped }) session.Confirm();
+            Assert.AreEqual(2, dropped.Screen.View.PlaysLeft);
+            Assert.IsTrue(dropped.Screen.View.PlayedPile.Any(c => c.InstanceId == id));
             CollectionAssert.AreEqual(clicked.Screen.EventsToPlay.Select(e => e.GetType()), dropped.Screen.EventsToPlay.Select(e => e.GetType()));
         }
 
@@ -91,11 +93,11 @@ namespace StarCartel.Tests
             var dropped = HotSeatSession.Start(Scenarios.Find(Scenarios.TaxesToLevy), openHands: true);
             clicked.PlaybackFinished();
             dropped.PlaybackFinished();
-            Assert.IsNotNull(DiscardOffer(dropped, Universal));
-            Assert.AreEqual("Play Universal Tax Levy", DiscardOffer(dropped, Universal).Label);
+            Assert.IsNotNull(PlayedPileOffer(dropped, Universal));
+            Assert.AreEqual("Play Universal Tax Levy", PlayedPileOffer(dropped, Universal).Label);
             clicked.SelectCard(Id(clicked, Universal));
             clicked.ChoosePlay(0);
-            dropped.DropCard(Id(dropped, Universal), DropZone.DiscardPile);
+            dropped.DropCard(Id(dropped, Universal), DropZone.PlayedPile);
             CollectionAssert.AreEquivalent(clicked.Screen.SelectableSystems, dropped.Screen.SelectableSystems);
 
             foreach (var session in new[] { clicked, dropped })
@@ -110,17 +112,17 @@ namespace StarCartel.Tests
                 session.Confirm();
             }
 
-            CollectionAssert.AreEqual(clicked.Screen.View.DiscardPile.Select(c => c.InstanceId), dropped.Screen.View.DiscardPile.Select(c => c.InstanceId));
+            CollectionAssert.AreEqual(clicked.Screen.View.PlayedPile.Select(c => c.InstanceId), dropped.Screen.View.PlayedPile.Select(c => c.InstanceId));
             CollectionAssert.AreEqual(clicked.Screen.EventsToPlay.Select(e => e.GetType()), dropped.Screen.EventsToPlay.Select(e => e.GetType()));
             Assert.AreEqual(1, dropped.Screen.View.PlaysLeft);
         }
 
         [Test]
-        public void AnAddOnWithAPlacement_OffersNoDiscardDrop()
+        public void AnAddOnWithAPlacement_OffersNoPlayedPileDrop()
         {
             var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PlanetsToTake), openHands: true);
             session.PlaybackFinished();
-            Assert.IsNull(DiscardOffer(session, SpaceStation));
+            Assert.IsNull(PlayedPileOffer(session, SpaceStation));
         }
 
         [Test]
@@ -130,7 +132,7 @@ namespace StarCartel.Tests
             GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, Draco).InstanceId, StarSystemId.Draco));
             var session = HotSeatSession.Start(game, openHands: true);
 
-            session.DropCard(Id(session, Regional), DropZone.DiscardPile);
+            session.DropCard(Id(session, Regional), DropZone.PlayedPile);
 
             StringAssert.Contains("Draco Tax", session.Screen.Confirmation);
             session.ToggleCard(Id(session, DoubleTax));
@@ -141,11 +143,11 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void CardsWithNoPlayToMake_OfferNoDiscardDrop()
+        public void CardsWithNoPlayToMake_OfferNoPlayedPileDrop()
         {
             var session = HotSeatSession.Start(GameWhereP0Holds(Regional, Universal, DoubleTax, RaiseShields, SpaceStation), openHands: true);
             foreach (var definition in new[] { Regional, Universal, DoubleTax, RaiseShields, SpaceStation })
-                Assert.IsNull(DiscardOffer(session, definition), definition.Id);
+                Assert.IsNull(PlayedPileOffer(session, definition), definition.Id);
         }
 
         [Test]
@@ -166,10 +168,10 @@ namespace StarCartel.Tests
             var dropped = HotSeatSession.Start(Scenarios.Find(Scenarios.PlanetsToTake), openHands: true);
             clicked.PlaybackFinished();
             dropped.PlaybackFinished();
-            Assert.AreEqual(expectedLabel, DiscardOffer(dropped, definition).Label);
+            Assert.AreEqual(expectedLabel, PlayedPileOffer(dropped, definition).Label);
             clicked.SelectCard(Id(clicked, definition));
             clicked.ChoosePlay(0);
-            dropped.DropCard(Id(dropped, definition), DropZone.DiscardPile);
+            dropped.DropCard(Id(dropped, definition), DropZone.PlayedPile);
             CollectionAssert.AreEquivalent(clicked.Screen.SelectableCards, dropped.Screen.SelectableCards);
             foreach (var session in new[] { clicked, dropped })
             {

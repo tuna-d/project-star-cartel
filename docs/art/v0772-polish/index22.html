@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Emblem And Menu</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0A0E1A;--s1:#121A30;--s2:#1A2440;--ac:#2FE6C4;--tx:#EEF1FB;--mu:#8C97B8;--mag:#E24BD8}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:Rajdhani,sans-serif}
+header{padding:14px 20px 4px}
+h1{font-family:Orbitron;font-size:20px;margin:0 0 4px;letter-spacing:1px}
+h2{font-family:Orbitron;font-size:15px;letter-spacing:1px;margin:18px 20px 6px;color:var(--ac)}
+p.note{margin:0 20px 8px;color:var(--mu);font-size:16px;max-width:1300px}
+header p.note{margin:0}
+nav{display:flex;flex-wrap:wrap;gap:8px;padding:10px 20px;border-bottom:1px solid var(--s2)}
+button{font-family:Orbitron;font-size:12px;background:var(--s1);color:var(--tx);border:1px solid var(--s2);border-radius:8px;padding:8px 12px;cursor:pointer}
+button.on{border-color:var(--ac);color:var(--ac)}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 20px}
+.bar span{color:var(--mu);font-size:15px;margin-right:4px}
+section{display:none;padding-bottom:30px}section.on{display:block}
+.stage{position:relative;margin:0 20px 14px;max-width:1600px;aspect-ratio:16/9;overflow:hidden;border-radius:10px;background:#000}
+.inner{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0}
+.bgshot{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.emgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin:0 20px 14px;max-width:1600px}
+.em{background:var(--s1);border:1px solid var(--s2);border-radius:10px;cursor:pointer;padding:10px;text-align:center}
+.em.on{border-color:var(--ac);box-shadow:0 0 0 1px var(--ac)}
+.em .pv{height:200px;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 120%,#173a7a,#070a14 60%);border-radius:6px}
+.em .pv svg{width:170px;height:170px}
+.em .row{display:flex;gap:10px;justify-content:center;margin-top:8px}
+.em .row div{width:48px;height:48px;border-radius:11px;background:#0f1730;display:flex;align-items:center;justify-content:center}
+.em .row svg{width:36px;height:36px}
+.em .row div.light{background:#EEF1FB}
+.em .lb{font-family:Orbitron;font-size:13px;margin-top:8px}
+.em .ds{font-size:15px;color:var(--mu)}
+.wm2{font-family:Orbitron;font-weight:700;color:transparent;-webkit-text-stroke:3px var(--ac);text-shadow:0 0 24px rgba(47,230,196,.45);letter-spacing:22px;white-space:nowrap;line-height:1}
+@keyframes twinkle{0%,100%{opacity:.25}50%{opacity:1}}
+@keyframes fl{50%{transform:translateY(-6px)}}
+@keyframes sweep{0%{transform:translateX(-120%) skewX(-20deg)}60%,100%{transform:translateX(420%) skewX(-20deg)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes scan{to{background-position:0 8px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+/* menu chrome */
+.mtop{position:absolute;right:30px;top:28px;display:flex;gap:10px}
+.mtop div{padding:7px 18px;background:rgba(26,36,64,.85);border-radius:4px;font-family:Orbitron;font-size:16px;font-weight:700;letter-spacing:1px}
+.ast{animation:fl 7s ease-in-out infinite}
+</style>
+</head>
+<body>
+<header>
+<h1>EMBLEM &amp; MENU · v0.7.7.2 round 3</h1>
+<p class="note">Your picks so far: wordmark B (outline glow), splash background B (horizon), main menu scene D (nebula core). This page has a new emblem set and the main menu with the new wordmark plus cooler setup panels.</p>
+</header>
+<nav id="tabs"><button data-t="emblem" class="on">1 · EMBLEM (NEW SET)</button><button data-t="menu">2 · MAIN MENU · PANEL</button><button data-t="splash">3 · SPLASH PREVIEW</button></nav>
+
+<section id="emblem" class="on">
+<p class="note">Six new directions, none reusing the old star-in-orbit idea. Each is shown big, then at app-icon sizes on dark and light. "No emblem" means the splash and menu carry the wordmark alone.</p>
+<div class="emgrid" id="emGrid"></div>
+</section>
+
+<section id="menu">
+<div class="bar" id="pBar"><span>Panel</span><button data-v="0">Today</button><button data-v="1">A · Holo console</button><button data-v="2" class="on">B · Command deck</button><button data-v="3">C · Glass shards</button>
+<span style="margin-left:16px">Emblem over the title</span><button data-e="on" class="on">On</button><button data-e="off">Off</button></div>
+<div class="bar" id="cBar"><span>Crew size (panel B)</span><button data-c="0">Today</button><button data-c="1">A · Stepper</button><button data-c="2" class="on">B · Round tables</button><button data-c="3">C · Formations</button><button data-c="4">D · Chevron keys</button><button data-c="5">E · Notched slider</button></div>
+<p class="note" id="cDesc"></p>
+<p class="note" id="pDesc"></p>
+<div class="stage"><div class="inner" id="mInner"></div></div>
+</section>
+
+<section id="splash">
+<p class="note">Splash with your picks: the emblem chosen in tab 1, wordmark B, horizon background. It plays: fade in, hold, then the title rises to its main-menu spot.</p>
+<div class="bar"><button id="splPlay">▶ Play splash</button></div>
+<div class="stage"><div class="inner" id="sInner"></div></div>
+</section>
+
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+function fit(){$$('.stage').forEach(st=>{const i=st.querySelector(':scope>.inner');if(i)i.style.transform=`scale(${st.clientWidth/1920})`;});}
+addEventListener('resize',fit);
+$$('#tabs button').forEach(b=>b.onclick=()=>{$$('#tabs button').forEach(x=>x.classList.toggle('on',x==b));$$('section').forEach(s=>s.classList.toggle('on',s.id==b.dataset.t));fit();});
+function stars(n,w,h){let s='';for(let i=0;i<n;i++){const r=Math.random()*1.8+.4;s+=`<div style="position:absolute;left:${Math.random()*w}px;top:${Math.random()*h}px;width:${r}px;height:${r}px;border-radius:50%;background:#fff;animation:twinkle ${2+Math.random()*3}s infinite ${Math.random()*3}s"></div>`;}return s;}
+
+// ===== emblems (viewBox 0 0 200 200) =====
+const star4=(x,y,r,f)=>`<path d="M${x} ${y-r} Q${x+r*.16} ${y-r*.16} ${x+r} ${y} Q${x+r*.16} ${y+r*.16} ${x} ${y+r} Q${x-r*.16} ${y+r*.16} ${x-r} ${y} Q${x-r*.16} ${y-r*.16} ${x} ${y-r}Z" fill="${f}"/>`;
+const EM=[
+ ['crown','A · Star crown','Three four-point stars rising as a crown: the three Complete Systems you need to win. A thin teal arc under them reads as a planet\'s horizon.',
+ c=>`<path d="M30 140 Q100 112 170 140" stroke="#2FE6C4" stroke-width="7" fill="none" stroke-linecap="round"/>${star4(100,70,46,'#EEF1FB')}${star4(52,100,26,'#2FE6C4')}${star4(148,100,26,'#2FE6C4')}<circle cx="100" cy="150" r="5" fill="#2FE6C4"/>`],
+ ['eclipse','B · Eclipse','A dark planet in eclipse with a bright teal rim and one sharp flare where the star peeks out. Cinematic, very minimal, strong as an app icon.',
+ c=>`<defs><radialGradient id="ecl" cx=".5" cy=".5"><stop offset=".78" stop-color="#2FE6C4" stop-opacity="0"/><stop offset=".86" stop-color="#2FE6C4" stop-opacity=".9"/><stop offset="1" stop-color="#2FE6C4" stop-opacity="0"/></radialGradient></defs>
+  <circle cx="100" cy="100" r="88" fill="url(#ecl)"/><circle cx="100" cy="100" r="70" fill="#070b16"/><path d="M38 70 A70 70 0 0 1 132 38" stroke="#EEF1FB" stroke-width="5" fill="none" stroke-linecap="round"/>${star4(42,64,24,'#EEF1FB')}`],
+ ['signet','C · Cartel signet','A signet seal: an octagonal ring with tick marks around a cut Crystal. Reads as an organisation\'s stamp; the Crystal ties it to the money.',
+ c=>`<polygon points="100,12 162,38 188,100 162,162 100,188 38,162 12,100 38,38" fill="#0f1830" stroke="#2FE6C4" stroke-width="6"/>
+  ${Array.from({length:16},(_,k)=>`<rect x="98" y="24" width="4" height="${k%2?6:12}" fill="#2FE6C4" opacity="${k%2?.5:1}" transform="rotate(${k*22.5} 100 100)"/>`).join('')}
+  <path d="M100 50 L136 86 L100 152 L64 86Z" fill="#2FE6C4"/><path d="M100 50 L114 86 L100 152 L86 86Z" fill="#EEF1FB" opacity=".5"/><path d="M64 86 L136 86" stroke="#0A0E1A" stroke-width="4"/>`],
+ ['constellation','D · Constellation C','Stars joined into a big "C" (for Cartel) curling around one bright star: a constellation you could find on a star map.',
+ c=>{const pts=[[150,50],[108,30],[64,44],[38,84],[40,128],[70,162],[114,172],[154,150]];return `<polyline points="${pts.map(p=>p.join(',')).join(' ')}" fill="none" stroke="#2FE6C4" stroke-width="3" opacity=".8"/>${pts.map((p,k)=>`<circle cx="${p[0]}" cy="${p[1]}" r="${k==0||k==7?9:6}" fill="${k==0||k==7?'#2FE6C4':'#EEF1FB'}"/>`).join('')}${star4(104,102,32,'#EEF1FB')}`;}],
+ ['insignia','E · Fleet insignia','A Cartel fleet badge: a star over swept wings, like a squadron patch. Ties into the Sky Traffic ships and works stamped on ship hulls.',
+ c=>`<path d="M100 58 L190 92 L150 100 L100 84 L50 100 L10 92Z" fill="#2FE6C4"/><path d="M100 96 L170 120 L138 126 L100 114 L62 126 L30 120Z" fill="#2FE6C4" opacity=".55"/>
+  ${star4(100,70,34,'#EEF1FB')}<path d="M100 120 L112 150 L100 176 L88 150Z" fill="#EEF1FB"/>`],
+ ['none','F · No emblem','No mark: the splash and the menu show the wordmark alone. The app icon then uses the letters "SC" in the outline style.',
+ c=>`<text x="100" y="124" text-anchor="middle" font-family="Orbitron" font-weight="700" font-size="74" fill="none" stroke="#2FE6C4" stroke-width="3" letter-spacing="6">SC</text>`]];
+let emSel='eclipse';
+const emSVG=(e,cls='')=>`<svg viewBox="0 0 200 200" class="${cls}">${e[3]()}</svg>`;
+$('#emGrid').innerHTML=EM.map(e=>`<div class="em ${e[0]==emSel?'on':''}" data-k="${e[0]}"><div class="pv">${emSVG(e)}</div>
+ <div class="row"><div>${emSVG(e)}</div><div style="width:32px;height:32px;margin-top:8px">${emSVG(e)}</div><div class="light">${emSVG(e).replace(/#EEF1FB/g,'#0A0E1A')}</div></div>
+ <div class="lb">${e[1]}</div><div class="ds">${e[2]}</div></div>`).join('');
+$$('#emGrid .em').forEach(d=>d.onclick=()=>{emSel=d.dataset.k;$$('#emGrid .em').forEach(x=>x.classList.toggle('on',x==d));mRender();sRender();});
+
+// ===== menu scene D =====
+const sceneD=()=>`<img class="bgshot" src="assets/menu-backdrop.jpg" alt="">
+ <div style="position:absolute;left:1180px;top:120px;width:900px;height:900px;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.95) 0,rgba(255,190,240,.7) 3%,rgba(226,75,216,.45) 14%,rgba(110,60,220,.3) 30%,rgba(47,230,196,.12) 46%,transparent 66%)"></div>
+ <div style="position:absolute;left:1560px;top:470px;width:70px;height:70px;border-radius:50%;background:#fff;box-shadow:0 0 60px 30px #ffd7fb,0 0 160px 80px rgba(226,75,216,.5)"></div>
+ <div style="position:absolute;left:1700px;top:560px;width:40px;height:40px;border-radius:50%;background:#fff;box-shadow:0 0 40px 20px #c8f6ff,0 0 110px 60px rgba(47,230,196,.4)"></div>
+ ${Array.from({length:14},(_,k)=>`<div class="ast" style="position:absolute;left:${1000+((k*137)%920)}px;top:${780+((k*71)%280)}px;width:${20+(k*13)%50}px;height:${16+(k*11)%40}px;background:#2a3047;border-radius:${30+k%4*10}% ${50-k%3*10}% 40% 60%;animation-delay:${k*.7}s"></div>`).join('')}
+ ${stars(90,1920,1080)}<div id="ships"></div><img class="bgshot" src="assets/menu-fg.png" alt="">`;
+const title=(on,top=70)=>{const e=EM.find(x=>x[0]==emSel);const showEm=on&&emSel!='none';
+ return `${showEm?`<svg viewBox="0 0 200 200" style="position:absolute;left:910px;top:${top}px;width:100px;height:100px">${e[3]()}</svg>`:''}
+ <div class="wm2" style="position:absolute;left:0;right:0;top:${showEm?top+112:top+40}px;text-align:center;font-size:92px">STAR CARTEL</div>
+ <div style="position:absolute;left:0;right:0;top:${showEm?top+222:top+150}px;text-align:center;font-size:28px;color:#9aa6c8;letter-spacing:2px">Collect three Complete Systems to rule the galaxy.</div>`;};
+const pText=['Today: a flat dark box with plain rows.',
+'A · Holo console: the same hologram language as the Payment Ledger you picked (chamfered corners, corner brackets, scanlines). Player counts are hex keys, seats are lit slots with a seat number, the timer is a segmented dial, and START GAME has a light sweep running across it.',
+'B · Command deck: a "NEW MISSION" header tab on an angled frame. Player count shows as avatar tokens filling in, seats look like small Comm Pods, and START GAME is a big chevron launch bar.',
+'C · Glass shards: no single box. Each section floats as its own frosted glass shard with a glowing edge and a section number, tilted slightly toward the nebula; START GAME glows under the last shard.'];
+const AV=[['T','#6FD3E0','HUMAN','tuna-d'],['V','#9E8CF2','AI · NORMAL','Vex']];
+function panel(i){
+ if(i==0)return `<div style="position:absolute;left:640px;top:330px;width:640px;height:720px;border-radius:14px;background:rgba(14,20,40,.96);border:1px solid #1f2a4d;padding:30px;font-family:Orbitron">
+  <div style="font-size:18px;color:#9aa6c8;letter-spacing:2px;margin-bottom:14px">PLAYERS</div><div style="display:flex;gap:14px">${[2,3,4,5].map(n=>`<div style="flex:1;height:56px;border-radius:6px;background:${n==2?'#2FE6C4':'#1A2440'};color:${n==2?'#0A0E1A':'#EEF1FB'};display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:700">${n}</div>`).join('')}</div>
+  <div style="font-size:18px;color:#9aa6c8;letter-spacing:2px;margin:30px 0 14px">SEATS</div>${AV.map(a=>`<div style="height:56px;border-radius:6px;background:#1A2440;margin-bottom:12px;display:flex;align-items:center;padding:0 20px;font-size:20px;font-weight:700">${a[2]}&nbsp;&nbsp;<span style="font-family:Rajdhani;font-weight:500;color:#cfd6ee">${a[3]}</span></div>`).join('')}
+  <div style="position:absolute;left:30px;right:30px;bottom:30px;height:70px;border-radius:6px;background:#2FE6C4;color:#0A0E1A;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:30px">START GAME</div></div>`;
+ if(i==1){const W=700,H=700,L=610,T=340;
+  return `<div style="position:absolute;left:${L}px;top:${T}px;width:${W}px;height:${H}px;font-family:Orbitron">
+  <svg width="${W}" height="${H}" style="position:absolute;inset:0"><defs><pattern id="sl" width="4" height="4" patternUnits="userSpaceOnUse"><rect width="4" height="1" fill="#2FE6C4" opacity=".07"/></pattern><linearGradient id="hg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2FE6C4" stop-opacity=".14"/><stop offset="1" stop-color="#2FE6C4" stop-opacity=".03"/></linearGradient></defs>
+   <path d="M34 0 H${W-34} L${W} 34 V${H-34} L${W-34} ${H} H34 L0 ${H-34} V34Z" fill="rgba(8,14,30,.9)"/><path d="M34 0 H${W-34} L${W} 34 V${H-34} L${W-34} ${H} H34 L0 ${H-34} V34Z" fill="url(#hg)"/><path d="M34 0 H${W-34} L${W} 34 V${H-34} L${W-34} ${H} H34 L0 ${H-34} V34Z" fill="url(#sl)"/>
+   <path d="M34 0 H${W-34} L${W} 34 V${H-34} L${W-34} ${H} H34 L0 ${H-34} V34Z" fill="none" stroke="#2FE6C4" stroke-width="2" opacity=".75"/>
+   ${[[0,54,0,0,54,0],[W-54,0,W,0,W,54],[0,H-54,0,H,54,H],[W,H-54,W,H,W-54,H]].map(c=>`<path d="M${c[0]} ${c[1]} L${c[2]} ${c[3]} L${c[4]} ${c[5]}" stroke="#2FE6C4" stroke-width="6" fill="none"/>`).join('')}</svg>
+  <div style="position:absolute;left:44px;top:34px;font-size:15px;letter-spacing:6px;color:#8C97B8">GAME SETUP · <span style="color:#2FE6C4">CHANNEL OPEN</span></div>
+  <div style="position:absolute;left:44px;top:78px;font-size:16px;letter-spacing:4px;color:#9aa6c8">PLAYERS</div>
+  <div style="position:absolute;left:44px;top:108px;display:flex;gap:18px">${[2,3,4,5].map(n=>`<svg width="128" height="72" viewBox="0 0 128 72"><polygon points="20,2 108,2 126,36 108,70 20,70 2,36" fill="${n==2?'#2FE6C4':'#121A30'}" stroke="#2FE6C4" stroke-opacity="${n==2?1:.4}" stroke-width="2"/><text x="64" y="47" text-anchor="middle" font-family="Orbitron" font-weight="900" font-size="30" fill="${n==2?'#0A0E1A':'#EEF1FB'}">${n}</text></svg>`).join('')}</div>
+  <div style="position:absolute;left:44px;top:206px;font-size:16px;letter-spacing:4px;color:#9aa6c8">SEATS</div>
+  ${AV.map((a,k)=>`<div style="position:absolute;left:44px;top:${236+k*78}px;width:612px;height:64px;display:flex;align-items:center;gap:16px;border-left:4px solid ${a[1]};background:linear-gradient(90deg,rgba(47,230,196,.12),rgba(47,230,196,0));padding-left:14px">
+   <div style="font-size:14px;color:#56628a">0${k+1}</div><div style="width:42px;height:42px;border-radius:50%;background:${a[1]};color:#0A0E1A;display:flex;align-items:center;justify-content:center;font-weight:900">${a[0]}</div>
+   <div style="font-size:19px;font-weight:700;width:170px">${a[2]}</div><div style="font-family:Rajdhani;font-size:24px;color:#cfd6ee">${a[3]}</div>
+   <div style="margin-left:auto;margin-right:14px;font-size:12px;color:#2FE6C4;letter-spacing:2px">● READY</div></div>`).join('')}
+  <div style="position:absolute;left:44px;top:410px;font-size:16px;letter-spacing:4px;color:#9aa6c8">TURN TIMER</div>
+  <div style="position:absolute;left:44px;top:440px;display:flex;align-items:center;gap:22px">
+   <svg width="110" height="110" viewBox="0 0 110 110">${Array.from({length:4},(_,k)=>`<path d="${arc(55,55,46,k*90+6,k*90+84)}" stroke="${k==0?'#2FE6C4':'#26314f'}" stroke-width="12" fill="none"/>`).join('')}<text x="55" y="62" text-anchor="middle" font-family="Orbitron" font-weight="900" font-size="20" fill="#EEF1FB">OFF</text></svg>
+   ${['OFF','60s','90s','120s'].map((t,k)=>`<div style="font-size:22px;font-weight:700;color:${k==0?'#2FE6C4':'#8C97B8'};${k==0?'border-bottom:3px solid #2FE6C4;':''}padding-bottom:4px">${t}</div>`).join('')}</div>
+  <div style="position:absolute;left:44px;right:44px;bottom:40px;height:84px;overflow:hidden;clip-path:polygon(24px 0,100% 0,calc(100% - 24px) 100%,0 100%);background:#2FE6C4;color:#0A0E1A;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:32px;letter-spacing:6px">START GAME
+   <div style="position:absolute;top:0;bottom:0;left:0;width:22%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.75),transparent);animation:sweep 3.2s ease-in-out infinite"></div></div></div>`;}
+ if(i==2){const L=600,T=340;
+  return `<div style="position:absolute;left:${L}px;top:${T}px;width:720px;height:700px;font-family:Orbitron">
+  <div style="position:absolute;left:0;top:0;padding:10px 40px 10px 26px;background:#2FE6C4;color:#0A0E1A;font-weight:900;font-size:20px;letter-spacing:4px;clip-path:polygon(0 0,100% 0,calc(100% - 26px) 100%,0 100%)">NEW MISSION</div>
+  <div style="position:absolute;left:0;top:46px;right:0;bottom:0;background:rgba(10,15,32,.94);border:2px solid #2a3a66;clip-path:polygon(0 0,100% 0,100% calc(100% - 40px),calc(100% - 40px) 100%,0 100%)"></div>
+  <div style="position:absolute;left:0;top:46px;right:0;height:2px;background:#2FE6C4"></div>
+  ${crew(cOpt)}
+  <div style="position:absolute;left:36px;top:214px;font-size:16px;letter-spacing:4px;color:#9aa6c8">CREW</div>
+  ${AV.map((a,k)=>`<div style="position:absolute;left:${36+k*330}px;top:244px;width:310px;height:110px;border-radius:12px;background:#121A30;border:1px solid ${a[1]};display:flex;align-items:center;gap:14px;padding:0 16px">
+   <div style="width:62px;height:62px;border-radius:50%;background:${a[1]};color:#0A0E1A;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:28px">${a[0]}</div>
+   <div><div style="font-size:24px;font-weight:700">${a[3].toUpperCase()}</div><div style="font-family:Rajdhani;font-size:20px;color:${a[1]}">${a[2]}</div></div></div>`).join('')}
+  <div style="position:absolute;left:36px;top:390px;font-size:16px;letter-spacing:4px;color:#9aa6c8">TURN CLOCK</div>
+  <div style="position:absolute;left:36px;top:420px;display:flex;gap:12px">${['OFF','60s','90s','120s'].map((t,k)=>`<div style="width:146px;height:56px;border:2px solid ${k==0?'#2FE6C4':'#2a3456'};color:${k==0?'#2FE6C4':'#EEF1FB'};display:flex;align-items:center;justify-content:center;font-weight:700;font-size:22px;clip-path:polygon(12px 0,100% 0,calc(100% - 12px) 100%,0 100%);background:${k==0?'rgba(47,230,196,.12)':'transparent'}">${t}</div>`).join('')}</div>
+  <div style="position:absolute;left:36px;right:76px;bottom:44px;height:92px;background:linear-gradient(90deg,#1ec8aa,#2FE6C4);color:#0A0E1A;display:flex;align-items:center;justify-content:center;gap:20px;font-weight:900;font-size:34px;letter-spacing:6px;clip-path:polygon(0 0,calc(100% - 46px) 0,100% 50%,calc(100% - 46px) 100%,0 100%)">LAUNCH <span style="letter-spacing:-4px">›››</span></div></div>`;}
+ const shard=(x,y,w,h,rot,n,label,body)=>`<div style="position:absolute;left:${x}px;top:${y}px;width:${w}px;height:${h}px;transform:rotate(${rot}deg);border-radius:18px;background:linear-gradient(135deg,rgba(120,140,220,.22),rgba(20,28,60,.55));backdrop-filter:blur(10px);border:1px solid rgba(180,200,255,.35);box-shadow:0 0 0 1px rgba(47,230,196,.15),0 20px 50px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.25);padding:22px 28px;font-family:Orbitron">
+  <div style="position:absolute;right:22px;top:16px;font-size:40px;font-weight:900;color:rgba(47,230,196,.22)">${n}</div><div style="font-size:16px;letter-spacing:4px;color:#b9c4e6;margin-bottom:14px">${label}</div>${body}</div>`;
+ return shard(620,330,680,150,-1.2,'01','PLAYERS',`<div style="display:flex;gap:14px">${[2,3,4,5].map(n=>`<div style="flex:1;height:58px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:26px;${n==2?'background:#2FE6C4;color:#0A0E1A;box-shadow:0 0 24px rgba(47,230,196,.6)':'background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.15)'}">${n}</div>`).join('')}</div>`)
+  +shard(640,500,680,220,.8,'02','SEATS',AV.map(a=>`<div style="height:60px;border-radius:12px;background:rgba(255,255,255,.06);margin-bottom:12px;display:flex;align-items:center;gap:14px;padding:0 14px"><div style="width:38px;height:38px;border-radius:50%;background:${a[1]};color:#0A0E1A;display:flex;align-items:center;justify-content:center;font-weight:900">${a[0]}</div><div style="font-weight:700;font-size:19px;width:160px">${a[2]}</div><div style="font-family:Rajdhani;font-size:24px;color:#cfd6ee">${a[3]}</div></div>`).join(''))
+  +shard(615,742,680,150,-.6,'03','TURN TIMER',`<div style="display:flex;gap:14px">${['OFF','60s','90s','120s'].map((t,k)=>`<div style="flex:1;height:58px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:22px;${k==0?'background:#2FE6C4;color:#0A0E1A;box-shadow:0 0 24px rgba(47,230,196,.6)':'background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.15)'}">${t}</div>`).join('')}</div>`)
+  +`<div style="position:absolute;left:660px;top:924px;width:600px;height:84px;border-radius:42px;background:#2FE6C4;color:#0A0E1A;display:flex;align-items:center;justify-content:center;font-family:Orbitron;font-weight:900;font-size:32px;letter-spacing:6px;box-shadow:0 0 50px rgba(47,230,196,.65),0 0 0 6px rgba(47,230,196,.18)">START GAME</div>`;}
+const cText=['Today: avatar tokens that fill in, 2 to 5.',
+'A · Stepper: one big numeral between ‹ › chevrons, with five seat slots lighting up beside it. Compact, and the number is the hero.',
+'B · Round tables: four small top-down tables with 2, 3, 4 and 5 seats; the chosen table glows and its seats light up.',
+'C · Formations: 2 to 5 Cartel ships flying in formation, matching the Sky Traffic ships; the chosen flight is teal and its engines glow.',
+'D · Chevron keys: big numerals in slanted keys, the same shape as the Turn Clock row below, so the panel reads as one set.',
+'E · Notched slider: a glowing track with four notches; the thumb snaps to 2-5 and the label above it reads "2 PLAYERS".'];
+function crew(i){const lab=`<div style="position:absolute;left:36px;top:76px;font-size:16px;letter-spacing:4px;color:#9aa6c8">CREW SIZE</div>`;
+ const box=c=>`${lab}<div style="position:absolute;left:36px;top:104px;width:648px;height:96px">${c}</div>`;
+ const tile=(on,inner,n)=>`<div style="width:144px;height:96px;border-radius:12px;${on?'background:rgba(47,230,196,.12);border:2px solid #2FE6C4':'border:2px solid #22305a'};display:flex;align-items:center;gap:6px;padding:0 10px">${inner}<div style="font-size:34px;font-weight:900;color:${on?'#2FE6C4':'#8C97B8'}">${n}</div></div>`;
+ const row=c=>`<div style="display:flex;gap:22px;height:96px;align-items:center">${c}</div>`;
+ if(i==0)return `${lab}<div style="position:absolute;left:36px;top:110px;display:flex;gap:26px">${[2,3,4,5].map(n=>`<div style="text-align:center"><div style="display:flex;gap:4px;justify-content:center;height:44px;align-items:flex-end">${Array.from({length:n},()=>`<div style="width:${n==2?26:18}px;height:${n==2?40:30}px;border-radius:50% 50% 6px 6px;background:${n==2?'#2FE6C4':'#2a3456'}"></div>`).join('')}</div><div style="margin-top:6px;font-size:24px;font-weight:900;color:${n==2?'#2FE6C4':'#8C97B8'}">${n}</div></div>`).join('')}</div>`;
+ if(i==1)return box(`<div style="display:flex;align-items:center;gap:18px;height:96px">
+  <div style="width:56px;height:56px;border:2px solid #2a3456;display:flex;align-items:center;justify-content:center;font-size:30px;color:#56628a;clip-path:polygon(30% 0,100% 0,100% 100%,30% 100%,0 50%)">‹</div>
+  <div style="width:110px;text-align:center;font-size:76px;font-weight:900;color:#2FE6C4;text-shadow:0 0 24px rgba(47,230,196,.6);line-height:1">2</div>
+  <div style="width:56px;height:56px;border:2px solid #2FE6C4;display:flex;align-items:center;justify-content:center;font-size:30px;color:#2FE6C4;clip-path:polygon(0 0,70% 0,100% 50%,70% 100%,0 100%)">›</div>
+  <div style="margin-left:24px"><div style="display:flex;gap:10px">${[0,1,2,3,4].map(k=>`<div style="width:44px;height:44px;border-radius:50%;${k<2?'background:#2FE6C4;box-shadow:0 0 12px rgba(47,230,196,.6)':'border:2px dashed #2a3456'}"></div>`).join('')}</div>
+  <div style="margin-top:8px;font-family:Rajdhani;font-size:20px;color:#8C97B8">2 players · up to 5</div></div></div>`);
+ if(i==2)return box(row([2,3,4,5].map(n=>{const on=n==2;return tile(on,`<svg width="74" height="74" viewBox="0 0 74 74"><circle cx="37" cy="37" r="17" fill="${on?'#123d44':'#141d38'}" stroke="${on?'#2FE6C4':'#3a4870'}" stroke-width="2"/>${Array.from({length:n},(_,k)=>{const a=k/n*Math.PI*2-Math.PI/2;return `<circle cx="${37+Math.cos(a)*29}" cy="${37+Math.sin(a)*29}" r="7" fill="${on?'#2FE6C4':'#3a4870'}"/>`;}).join('')}</svg>`,n);}).join('')));
+ if(i==3){const ship=(x,y,c,g)=>`<g transform="translate(${x} ${y})"><path d="M0 -9 L22 0 L0 9 L5 0Z" fill="${c}"/>${g?'<ellipse cx="-3" cy="0" rx="6" ry="2" fill="#EEF1FB" opacity=".9"/>':''}</g>`;
+  const F={2:[[0,-12],[0,12]],3:[[10,0],[-6,-16],[-6,16]],4:[[12,0],[-4,-16],[-4,16],[-20,0]],5:[[14,0],[0,-16],[0,16],[-14,-30],[-14,30]]};
+  return box(row([2,3,4,5].map(n=>{const on=n==2;return tile(on,`<svg width="84" height="84" viewBox="-40 -42 84 84">${F[n].map(p=>ship(p[0],p[1],on?'#2FE6C4':'#56628a',on)).join('')}</svg>`,n);}).join('')));}
+ if(i==4)return box(`<div style="display:flex;gap:12px;height:96px;align-items:center">${[2,3,4,5].map(n=>`<div style="width:150px;height:76px;border:2px solid ${n==2?'#2FE6C4':'#2a3456'};color:${n==2?'#2FE6C4':'#EEF1FB'};display:flex;align-items:center;justify-content:center;gap:8px;font-weight:900;font-size:40px;clip-path:polygon(16px 0,100% 0,calc(100% - 16px) 100%,0 100%);background:${n==2?'rgba(47,230,196,.14)':'transparent'}">${n}<span style="font-family:Rajdhani;font-size:16px;font-weight:600;color:${n==2?'#2FE6C4':'#56628a'}">PLAYERS</span></div>`).join('')}</div>`);
+ return box(`<div style="position:relative;height:96px"><div style="position:absolute;left:30px;right:30px;top:52px;height:8px;border-radius:4px;background:#1a2440"></div>
+  ${[2,3,4,5].map((n,k)=>`<div style="position:absolute;left:${30+k*196-2}px;top:44px;width:4px;height:24px;background:${k==0?'#2FE6C4':'#3a4870'}"></div><div style="position:absolute;left:${30+k*196-20}px;top:72px;width:40px;text-align:center;font-size:20px;font-weight:700;color:${k==0?'#2FE6C4':'#56628a'}">${n}</div>`).join('')}
+  <div style="position:absolute;left:12px;top:38px;width:36px;height:36px;border-radius:50%;background:#2FE6C4;box-shadow:0 0 22px rgba(47,230,196,.8),0 0 0 6px rgba(47,230,196,.2)"></div>
+  <div style="position:absolute;left:-6px;top:0;padding:4px 12px;background:#2FE6C4;color:#0A0E1A;font-weight:900;font-size:16px;letter-spacing:2px;border-radius:4px">2 PLAYERS</div></div>`);}
+function arc(cx,cy,r,a0,a1){const p=a=>[cx+r*Math.cos((a-90)*Math.PI/180),cy+r*Math.sin((a-90)*Math.PI/180)];const [x0,y0]=p(a0),[x1,y1]=p(a1);return `M${x0} ${y0} A${r} ${r} 0 0 1 ${x1} ${y1}`;}
+let pOpt=2,emOn=true,cOpt=2;
+function mRender(){$('#mInner').innerHTML=sceneD()+`<div class="mtop"><div>CREDITS</div><div>HOW TO PLAY</div><div>SETTINGS</div><div>QUIT</div></div>`+title(emOn,40)+panel(pOpt);$('#pDesc').textContent=pText[pOpt];$('#cDesc').textContent=cText[cOpt];$('#cBar').style.display=pOpt==2?'':'none';$('#cDesc').style.display=pOpt==2?'':'none';fleet.length=0;fit();}
+$$('#pBar button[data-v]').forEach(b=>b.onclick=()=>{$$('#pBar button[data-v]').forEach(x=>x.classList.toggle('on',x==b));pOpt=+b.dataset.v;mRender();});
+$$('#cBar button').forEach(b=>b.onclick=()=>{$$('#cBar button').forEach(x=>x.classList.toggle('on',x==b));cOpt=+b.dataset.c;mRender();});
+$$('#pBar button[data-e]').forEach(b=>b.onclick=()=>{$$('#pBar button[data-e]').forEach(x=>x.classList.toggle('on',x==b));emOn=b.dataset.e=='on';mRender();});
+
+// ===== splash =====
+const horizon=`<svg style="position:absolute;left:-200px;top:420px" width="2320" height="900" viewBox="0 0 2320 900"><defs><radialGradient id="hz" cx=".5" cy="1"><stop offset=".72" stop-color="#2b6fd6"/><stop offset=".8" stop-color="#7fd2ff"/><stop offset=".84" stop-color="#e8f6ff" stop-opacity=".9"/><stop offset=".9" stop-color="#4a7cff" stop-opacity=".25"/><stop offset="1" stop-color="#4a7cff" stop-opacity="0"/></radialGradient></defs>
+ <ellipse cx="1160" cy="1500" rx="1640" ry="1260" fill="url(#hz)"/><ellipse cx="1160" cy="1500" rx="1420" ry="1100" fill="#0d1d44"/><ellipse cx="1160" cy="1500" rx="1420" ry="1100" fill="none" stroke="#a5e3ff" stroke-width="3" opacity=".8"/></svg>`;
+function sRender(){const e=EM.find(x=>x[0]==emSel);$('#sInner').style.background='radial-gradient(ellipse at 50% 30%,#1a1440,#05070f 70%)';
+ $('#sInner').innerHTML=stars(160,1920,1080)+horizon+`<div id="sC" style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:44px;padding-bottom:160px">
+ ${emSel!='none'?`<svg viewBox="0 0 200 200" style="width:260px;height:260px">${e[3]()}</svg>`:''}<div class="wm2" style="font-size:120px">STAR CARTEL</div></div>`;fit();}
+$('#splPlay').onclick=()=>{const c=$('#sC');c.style.transition='none';c.style.opacity=0;c.style.transform='scale(.92)';
+ requestAnimationFrame(()=>requestAnimationFrame(()=>{c.style.transition='opacity 1.1s ease, transform 1.6s cubic-bezier(.2,.7,.2,1)';c.style.opacity=1;c.style.transform='scale(1)';}));
+ setTimeout(()=>{c.style.transition='transform .9s cubic-bezier(.6,0,.2,1)';c.style.transform='translateY(-330px) scale(.75)';},2800);
+ setTimeout(()=>{c.style.transition='none';c.style.transform='none';},4600);};
+
+// ===== ships on menu =====
+const fleet=[];let lastSpawn=0;
+function shipSVG(c,s){return `<svg width="${110*s}" height="${36*s}" viewBox="-20 0 130 36"><ellipse cx="2" cy="14" rx="16" ry="3" fill="${c}" opacity=".85"/><ellipse cx="2" cy="22" rx="16" ry="3" fill="${c}" opacity=".85"/><ellipse cx="6" cy="14" rx="7" ry="1.6" fill="#fff"/><ellipse cx="6" cy="22" rx="7" ry="1.6" fill="#fff"/><path d="M14 10 L80 14 L108 18 L80 22 L14 26 L22 18Z" fill="#c9d3ea"/><path d="M40 12 L70 15 L70 21 L40 24Z" fill="${c}"/><path d="M14 10 L4 4 L28 12Z M14 26 L4 32 L28 24Z" fill="#7d89ad"/></svg>`;}
+function tick(now){const host=$('#ships');if(host&&$('#menu').classList.contains('on')){
+ if(now-lastSpawn>2400&&fleet.length<3){lastSpawn=now;const dir=Math.random()<.5?1:-1,y=90+Math.random()*560,s=.7+Math.random()*.8,c=Math.random()<.7?'#2FE6C4':'#E24BD8';
+  const el=document.createElement('div');el.style.position='absolute';el.innerHTML=shipSVG(c,s);host.appendChild(el);fleet.push({el,x:dir>0?-200:2100,y,dir,v:2+Math.random()*3});}
+ fleet.forEach(f=>{f.x+=f.v*f.dir;f.el.style.transform=`translate(${f.x}px,${f.y}px) scaleX(${f.dir})`;});
+ for(let k=fleet.length-1;k>=0;k--)if(fleet[k].x<-260||fleet[k].x>2200){fleet[k].el.remove();fleet.splice(k,1);}}
+ requestAnimationFrame(tick);}
+mRender();sRender();requestAnimationFrame(tick);fit();
+if(location.hash){const [t,v]=location.hash.slice(1).split('.');const b=$(`#tabs button[data-t="${t}"]`);if(b)b.click();if(v){const o=$(`#cBar button[data-c="${v}"]`);if(o)o.click();}}
+</script>
+</body>
+</html>

@@ -84,7 +84,7 @@ namespace StarCartel.Presentation
     }
 
     /// <summary>Where a card lies, as far as it changes a Wildcard Planet's look.</summary>
-    public readonly struct CardPlacement
+    public readonly struct CardPlacement : IEquatable<CardPlacement>
     {
         public RoguePlanetState RoguePlanet { get; }
 
@@ -99,6 +99,13 @@ namespace StarCartel.Presentation
             System = system;
             IsInPlanetGroup = isInPlanetGroup;
         }
+
+        public bool Equals(CardPlacement other) =>
+            RoguePlanet == other.RoguePlanet && System == other.System && IsInPlanetGroup == other.IsInPlanetGroup;
+
+        public override bool Equals(object other) => other is CardPlacement placement && Equals(placement);
+
+        public override int GetHashCode() => ((int)RoguePlanet * 397 + (int)System) * 2 + (IsInPlanetGroup ? 1 : 0);
 
         public static CardPlacement Unassigned => new CardPlacement(RoguePlanetState.Unassigned, default);
 
@@ -168,13 +175,13 @@ namespace StarCartel.Presentation
         /// <summary>The illustration the card family wants; <see cref="ResolveArt"/> says what is left of it when art is missing.</summary>
         public CardArtKind Art { get; private set; }
 
-        /// <summary>A Regional Tax Levy shows a Tax emblem in the middle of its split art.</summary>
+        /// <summary>A Regional Tax Levy shows a Tax emblem in the middle of its two-tone field.</summary>
         public bool TaxEmblemOverArt { get; private set; }
 
         /// <summary>Money is a Crystal chip: a dark face with a diagonal sheen, a frame line and a casino-style chip in the value colour, numbers only.</summary>
         public bool CrystalChip { get; private set; }
 
-        /// <summary>The colour of a money card's border, sheen, chip and corner numbers.</summary>
+        /// <summary>The colour of a money card's border, sheen and chip.</summary>
         public Color ChipColour { get; private set; }
 
         /// <summary>The chip's light colour (its rim and Cut Gem) and its disc, worked out from <see cref="ChipColour"/>.</summary>
@@ -274,9 +281,9 @@ namespace StarCartel.Presentation
         {
             switch (definition.Kind)
             {
-                case CardKind.Money: return CardArtKind.None;
+                case CardKind.Money:
+                case CardKind.RegionalTaxLevy: return CardArtKind.None;
                 case CardKind.DualPlanet: return CardArtKind.Blend;
-                case CardKind.RegionalTaxLevy: return CardArtKind.Split;
                 default: return CardArtKind.Single;
             }
         }

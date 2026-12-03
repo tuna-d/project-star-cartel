@@ -1,0 +1,333 @@
+using System;
+using System.IO;
+using StarCartel.Presentation;
+using UnityEditor;
+using UnityEngine;
+
+namespace StarCartel.EditorTools
+{
+    /// <summary>
+    /// The placeholder images of the game screen (see docs/art-list.md): plain white shapes with a transparent background,
+    /// written when missing. Every file written is recorded with its content hash in <see cref="ManifestPath"/>, so
+    /// "Regenerate Placeholders" can tell a placeholder (hash still matches: rewritten in place, keeping its GUID and import
+    /// settings) from final art dropped in at the same path (never touched). The scene builder wires them into the screen.
+    /// </summary>
+    public static class PlaceholderArt
+    {
+        public const string Folder = "Assets/_Project/Art/Placeholders";
+
+        /// <summary>The final-art sizes of the big images (docs/art-list.md); the placeholders are generated at them.</summary>
+        public const int SpaceWidth = 2048, SpaceHeight = 1152, RimWidth = 4096, RimHeight = 1024, StarTile = 512;
+
+        public const string ManifestPath = "Assets/_Project/Editor/placeholder-manifest.txt";
+
+        public const string SpaceBackground = Folder + "/space-background.png";
+        public const string Stars = Folder + "/stars.png";
+        public const string PlanetRim = Folder + "/planet-rim.png";
+        public const string CardBackEmblem = Folder + "/card-back-emblem.png";
+        public const string CardBack = Folder + "/card-back.png";
+        public const string VaultDoor = Folder + "/vault-door.png";
+        public const string PaymentSpark = Folder + "/payment-spark.png";
+        public const string RingedPlanet = Folder + "/ringed-planet.png";
+        public const string AmbientMoon = Folder + "/ambient-moon.png";
+        public const string Asteroid = Folder + "/asteroid.png";
+        public const string Satellite = Folder + "/satellite.png";
+
+        [MenuItem("Star Cartel/Regenerate Placeholders", priority = 22)]
+        public static void RegenerateAll()
+        {
+            var run = Run(PlaceholderMode.Regenerate);
+            Debug.Log(run.Summary());
+        }
+
+        /// <summary>Writes the placeholders that are missing and imports them as sprites.</summary>
+        public static void EnsureAll() => Run(PlaceholderMode.FillMissing);
+
+        private static PlaceholderRun Run(PlaceholderMode mode)
+        {
+            var manifest = PlaceholderManifest.Parse(File.Exists(ManifestPath) ? File.ReadAllText(ManifestPath) : "");
+            var run = new PlaceholderRun(mode, manifest);
+            try { Generate(run); }
+            finally
+            {
+                File.WriteAllText(ManifestPath, manifest.Serialize());
+                AssetDatabase.ImportAsset(ManifestPath);
+            }
+            return run;
+        }
+
+        private static void Generate(PlaceholderRun run)
+        {
+            EnsureWide(run, SpaceBackground, SpaceWidth, SpaceHeight, Nebulae, TextureWrapMode.Clamp);
+            EnsureWide(run, Stars, StarTile, StarTile, StarTileBody, TextureWrapMode.Repeat);
+            EnsureWide(run, PlanetRim, RimWidth, RimHeight, RimBody, TextureWrapMode.Clamp);
+            Ensure(run, CardBackEmblem, 256, EmblemBody);
+            EnsureWide(run, CardBack, 750, 1050, CardBackBody, TextureWrapMode.Clamp);
+            // A soft glowing dot: the trails and bursts of the payment playback are made of it.
+            Ensure(run, PaymentSpark, 64, (x, y) => White(Mathf.Pow(Mathf.Clamp01(1f - Mathf.Sqrt(x * x + y * y)), 2f)));
+            Ensure(run, RingedPlanet, 256, RingedPlanetBody);
+            Ensure(run, AmbientMoon, 128, AmbientMoonBody);
+            Ensure(run, Asteroid, 128, AsteroidBody);
+            Ensure(run, Satellite, 128, SatelliteBody);
+        }
+
+        private static Color RingedPlanetBody(float x, float y)
+        {
+            var ring = Mathf.Clamp01(Ring(x, (y + x * 0.2f) * 3f, 0.95f, 0.04f));
+            var disc = Mathf.Clamp01(Disc(x, y, 0.54f));
+            var shade = Mathf.Clamp01(0.55f - x * 0.4f + y * 0.35f);
+            return new Color(shade, shade, shade, Mathf.Max(disc, ring * 0.9f));
+        }
+
+        private static Color AmbientMoonBody(float x, float y)
+        {
+            var radius = Mathf.Sqrt(x * x + y * y);
+            var light = Mathf.Clamp01(0.55f - x * 0.3f + y * 0.4f);
+            var craters = 0.8f + 0.2f * Mathf.PerlinNoise(x * 8f + 13f, y * 8f + 7f);
+            return new Color(light * craters, light * craters, light * craters, Mathf.Clamp01(Edge(0.9f - radius)));
+        }
+
+        private static Color AsteroidBody(float x, float y)
+        {
+            var radius = Mathf.Sqrt(x * x + y * y);
+            var angle = Mathf.Atan2(y, x);
+            var edge = 0.75f + 0.1f * Mathf.Sin(angle * 5f) + 0.06f * Mathf.Cos(angle * 7f);
+            var shade = Mathf.Clamp01(0.55f - x * 0.25f + y * 0.3f) *
+                (0.7f + 0.3f * Mathf.PerlinNoise(x * 5f + 4f, y * 5f + 10f));
+            return new Color(shade, shade, shade, Mathf.Clamp01(Edge(edge - radius)));
+        }
+
+        private static Color SatelliteBody(float x, float y)
+        {
+            var body = Mathf.Abs(x) < 0.16f && Mathf.Abs(y) < 0.35f;
+            var panels = Mathf.Abs(x) > 0.24f && Mathf.Abs(x) < 0.88f && Mathf.Abs(y) < 0.48f;
+            var boom = Mathf.Abs(x) < 0.8f && Mathf.Abs(y) < 0.045f;
+            var antenna = Mathf.Abs(x) < 0.025f && y > 0.3f && y < 0.8f;
+            var shade = panels ? 0.45f + 0.2f * Mathf.Abs(Mathf.Sin(x * 26f)) : 0.9f;
+            return new Color(shade, shade, shade, body || panels || boom || antenna ? 1f : 0f);
+        }
+
+        public static Sprite Load(string path) => AssetDatabase.LoadAssetAtPath<Sprite>(path);
+
+        public static Texture2D LoadTexture(string path) => AssetDatabase.LoadAssetAtPath<Texture2D>(path);
+
+        private static void Ensure(PlaceholderRun run, string path, int size, Func<float, float, Color> pixel)
+        {
+            Write(run, path, () =>
+            {
+                var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+                try
+                {
+                    var pixels = new Color[size * size];
+                    for (var py = 0; py < size; py++)
+                    for (var px = 0; px < size; px++)
+                    {
+                        // Pixel centres in -1..1, y up.
+                        var x = (px + 0.5f) / size * 2f - 1f;
+                        var y = (py + 0.5f) / size * 2f - 1f;
+                        pixels[py * size + px] = pixel(x, y);
+                    }
+                    texture.SetPixels(pixels);
+                    return texture.EncodeToPNG();
+                }
+                finally { UnityEngine.Object.DestroyImmediate(texture); }
+            });
+            Import(path, TextureWrapMode.Clamp);
+        }
+
+        /// <summary>Writes a placeholder of any size; the function gets u and v in 0..1 (v up) at each pixel centre.</summary>
+        private static void EnsureWide(PlaceholderRun run, string path, int width, int height, Func<float, float, Color> pixel, TextureWrapMode wrap)
+        {
+            Write(run, path, () =>
+            {
+                var texture = new Texture2D(width, height, TextureFormat.RGBA32, false);
+                try
+                {
+                    var pixels = new Color[width * height];
+                    for (var py = 0; py < height; py++)
+                    for (var px = 0; px < width; px++)
+                        pixels[py * width + px] = pixel((px + 0.5f) / width, (py + 0.5f) / height);
+                    texture.SetPixels(pixels);
+                    return texture.EncodeToPNG();
+                }
+                finally { UnityEngine.Object.DestroyImmediate(texture); }
+            });
+            Import(path, wrap);
+        }
+
+        private static bool Write(PlaceholderRun run, string path, Func<byte[]> encode)
+        {
+            if (!run.WriteIfDue(path, encode)) return false;
+            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
+            return true;
+        }
+
+        private static void Import(string path, TextureWrapMode wrap)
+        {
+            var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+            if (importer.textureType == TextureImporterType.Sprite && !importer.mipmapEnabled && importer.wrapMode == wrap) return;
+            importer.textureType = TextureImporterType.Sprite;
+            importer.spriteImportMode = SpriteImportMode.Single;
+            importer.alphaIsTransparency = true;
+            importer.mipmapEnabled = false;
+            importer.wrapMode = wrap;
+            importer.SaveAndReimport();
+        }
+
+        private static Color White(float coverage) => new Color(1f, 1f, 1f, Mathf.Clamp01(coverage));
+
+        /// <summary>
+        /// The planet curving along the bottom, lit from above: a bright atmosphere band along its horizon, a halo above it,
+        /// and a body that deepens from sky blue to navy with soft cloud bands. u runs 0..1 left to right, v 0..1 bottom to top.
+        /// </summary>
+        private static Color RimBody(float u, float v)
+        {
+            var d = 2f * u - 1f;
+            var horizon = 0.82f - 0.42f * d * d;
+            var above = v - horizon;
+            var depth = Mathf.Clamp01(-above / 0.7f);
+            var cloud = Fbm(u * 6f, v * 14f, 4, 11f);
+            var body = Color.Lerp(new Color(0.42f, 0.68f, 0.95f), new Color(0.03f, 0.13f, 0.40f), Mathf.Pow(depth, 0.6f));
+            body = Color.Lerp(body, body * (0.7f + 0.6f * cloud), 0.5f);
+            // The lit limb: brightest at the middle of the curve, then a wide soft glow above it.
+            var lit = 0.55f + 0.45f * (1f - d * d);
+            var band = Mathf.Exp(-Mathf.Abs(above) * 70f) * lit;
+            // The halo reaches the top of the image, so it fades to nothing there: a cut edge shows as a box in the sky.
+            var halo = Mathf.Exp(-Mathf.Max(0f, above) * 22f) * 0.55f * lit * Mathf.SmoothStep(0f, 1f, (1f - v) / 0.15f);
+            var limb = new Color(0.82f, 0.95f, 1f);
+            var colour = above <= 0f ? body : new Color(0.25f, 0.55f, 1f);
+            colour = Color.Lerp(colour, limb, Mathf.Clamp01(band * 1.2f));
+            var alpha = above <= 0f ? Mathf.Clamp01(Edge(-above * 3.5f)) : halo;
+            alpha = Mathf.Max(alpha, Mathf.Clamp01(band));
+            colour.a = Mathf.Clamp01(alpha);
+            return colour;
+        }
+
+        /// <summary>Deep space with layered nebulae: blue at the upper left, purple at the right, a dark lane through the middle.</summary>
+        private static Color Nebulae(float u, float v)
+        {
+            const float aspect = 16f / 9f;
+            var x = u * aspect;
+            var dark = new Color(0.012f, 0.02f, 0.06f);
+            var colour = dark;
+            var cloud = Fbm(x * 2.2f, v * 2.2f, 6, 3f);
+            var wisp = Fbm(x * 5f + 9f, v * 5f, 5, 7f);
+            var lane = Mathf.Lerp(0.12f, 1f, Mathf.SmoothStep(0f, 1f, Mathf.Abs(u - 0.5f) * 3.4f));
+            colour += Cloud(x, v, 0.08f * aspect, 0.78f, 0.85f, new Color(0.10f, 0.26f, 0.72f), cloud, 0.8f);
+            colour += Cloud(x, v, 0.0f * aspect, 0.25f, 0.6f, new Color(0.06f, 0.18f, 0.55f), wisp, 0.5f);
+            colour += Cloud(x, v, 0.94f * aspect, 0.66f, 0.85f, new Color(0.40f, 0.14f, 0.70f), cloud, 0.85f);
+            colour += Cloud(x, v, 1.0f * aspect, 0.95f, 0.6f, new Color(0.48f, 0.18f, 0.68f), wisp, 0.55f);
+            var blend = Color.Lerp(dark, colour, lane);
+            blend.a = 1f;
+            return blend;
+        }
+
+        private static Color Cloud(float x, float v, float cx, float cy, float radius, Color tint, float noise, float strength)
+        {
+            var d = Mathf.Sqrt((x - cx) * (x - cx) + (v - cy) * (v - cy)) / radius;
+            var falloff = Mathf.Pow(1f - Mathf.SmoothStep(0f, 1f, d), 1.4f);
+            return tint * (falloff * Mathf.Clamp01(noise * 1.5f - 0.1f) * strength);
+        }
+
+        /// <summary>Fractal noise in 0..1: layers of Perlin noise, each twice as fine and half as strong.</summary>
+        private static float Fbm(float x, float y, int octaves, float seed)
+        {
+            var sum = 0f;
+            var amplitude = 0.5f;
+            var total = 0f;
+            for (var i = 0; i < octaves; i++)
+            {
+                sum += amplitude * Mathf.PerlinNoise(x + seed * 13.7f, y + seed * 7.3f);
+                total += amplitude;
+                x *= 2f; y *= 2f; amplitude *= 0.5f;
+                seed += 1.7f;
+            }
+            return sum / total;
+        }
+
+        /// <summary>
+        /// A tile of stars (transparent background, wraps at its edges): many faint pinpoints, some brighter ones with a
+        /// soft glow and a few with cross spikes, in white and pale blue, teal and violet tints.
+        /// </summary>
+        private static Color StarTileBody(float u, float v)
+        {
+            if (starTile == null) starTile = BuildStarTile();
+            return starTile[Mathf.Min((int)(v * StarTile), StarTile - 1) * StarTile + Mathf.Min((int)(u * StarTile), StarTile - 1)];
+        }
+
+        private static Color[] starTile;
+
+        private static Color[] BuildStarTile()
+        {
+            var pixels = new Color[StarTile * StarTile];
+            var random = new System.Random(2626);
+            var tints = new[] { Color.white, new Color(0.93f, 0.95f, 1f), new Color(0.62f, 0.72f, 1f), new Color(0.18f, 0.9f, 0.77f), new Color(0.78f, 0.6f, 1f) };
+            for (var i = 0; i < 110; i++)
+            {
+                var cx = random.Next(StarTile);
+                var cy = random.Next(StarTile);
+                var roll = (float)random.NextDouble();
+                var strength = i < 84 ? 0.18f + 0.3f * roll : 0.55f + 0.45f * roll;
+                var radius = i < 84 ? 0.7f : 1.1f + 1.4f * roll;
+                var tint = tints[random.Next(tints.Length)];
+                var reach = Mathf.CeilToInt(radius * 3f + (i >= 104 ? 9 : 0));
+                for (var dy = -reach; dy <= reach; dy++)
+                for (var dx = -reach; dx <= reach; dx++)
+                {
+                    var r = Mathf.Sqrt(dx * dx + dy * dy);
+                    var a = strength * Mathf.Exp(-r * r / (radius * radius));
+                    if (i >= 84) a += 0.18f * strength * Mathf.Exp(-r / (radius * 2.2f));
+                    if (i >= 104) a += 0.7f * strength * (Mathf.Exp(-Mathf.Abs(dx) * 1.2f - Mathf.Abs(dy) * 0.12f) + Mathf.Exp(-Mathf.Abs(dy) * 1.2f - Mathf.Abs(dx) * 0.12f)) * Mathf.Clamp01(1f - r / 10f);
+                    if (a < 0.01f) continue;
+                    var x = ((cx + dx) % StarTile + StarTile) % StarTile;
+                    var y = ((cy + dy) % StarTile + StarTile) % StarTile;
+                    var existing = pixels[y * StarTile + x];
+                    var alpha = Mathf.Clamp01(existing.a + a * (1f - existing.a));
+                    var mix = Color.Lerp(existing, tint, a / Mathf.Max(alpha, 0.001f));
+                    pixels[y * StarTile + x] = new Color(mix.r, mix.g, mix.b, alpha);
+                }
+            }
+            return pixels;
+        }
+
+        /// <summary>An opaque navy card back with a quiet margin; borders and glow belong to the screen.</summary>
+        private static Color CardBackBody(float u, float v)
+        {
+            var x = (u - 0.5f) * 3f;
+            var y = (v - 0.5f) * 4.2f;
+            var emblem = EmblemBody(x, y).a;
+            return Color.Lerp(new Color(0.04f, 0.055f, 0.10f, 1f), Tokens.Colors.Accent, emblem);
+        }
+
+        /// <summary>The card-back emblem: a planet with a tilted ring that passes in front of it below and behind it above.</summary>
+        private static Color EmblemBody(float x, float y)
+        {
+            const float tilt = -0.35f;
+            var cos = Mathf.Cos(tilt);
+            var sin = Mathf.Sin(tilt);
+            var u = x * cos - y * sin;
+            var v = x * sin + y * cos;
+            // The ring is an ellipse around the planet in the tilted frame; the distance is measured in its own units.
+            var ellipse = Mathf.Sqrt(u * u / (0.92f * 0.92f) + v * v / (0.3f * 0.3f));
+            var ring = Mathf.Clamp01(1f - Mathf.Abs(ellipse - 1f) * 9f);
+            var planet = Mathf.Clamp01(Disc(x, y, 0.42f));
+            var inFront = v < 0f;
+            var alpha = inFront ? Mathf.Max(planet, ring) : Mathf.Max(planet, ring * (1f - planet));
+            return White(alpha);
+        }
+
+        private static float SegmentDistance(Vector2 point, Vector2 from, Vector2 to)
+        {
+            var line = to - from;
+            return Vector2.Distance(point, from + line * Mathf.Clamp01(Vector2.Dot(point - from, line) / line.sqrMagnitude));
+        }
+
+        /// <summary>Anti-aliased edge: 1 inside <paramref name="distance"/> below the edge, 0 beyond it, over about a pixel.</summary>
+        private static float Edge(float distance) => distance * 128f + 0.5f;
+
+        private static float Disc(float x, float y, float radius) => Edge(radius - Mathf.Sqrt(x * x + y * y));
+
+        private static float Ring(float x, float y, float outer, float thickness) =>
+            Mathf.Min(Edge(outer - Mathf.Sqrt(x * x + y * y)), Edge(Mathf.Sqrt(x * x + y * y) - (outer - thickness)));
+    }
+}

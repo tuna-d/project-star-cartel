@@ -24,6 +24,7 @@ namespace StarCartel.EditorTools
         private readonly string locationPathName;
         private readonly string revealPath;
         private readonly Action applyPlayerSettings;
+        private readonly Action<string> cleanOutput;
 
         /// <param name="platformName">The platform's name in the log, e.g. "Windows".</param>
         /// <param name="outputFolder">The folder the build goes in, created if missing.</param>
@@ -31,7 +32,7 @@ namespace StarCartel.EditorTools
         /// <param name="revealPath">The file shown in the file browser after a build from the menu.</param>
         /// <param name="applyPlayerSettings">Sets the platform's player settings; the shared release version is set here.</param>
         public PlayerBuild(string platformName, BuildTarget target, BuildTargetGroup targetGroup, string outputFolder,
-                           string locationPathName, string revealPath, Action applyPlayerSettings)
+                           string locationPathName, string revealPath, Action applyPlayerSettings, Action<string> cleanOutput = null)
         {
             this.platformName = platformName;
             this.target = target;
@@ -40,6 +41,7 @@ namespace StarCartel.EditorTools
             this.locationPathName = locationPathName;
             this.revealPath = revealPath;
             this.applyPlayerSettings = applyPlayerSettings;
+            this.cleanOutput = cleanOutput;
         }
 
         /// <summary>Builds with the Editor closed and exits with 0 on success; <c>-development</c> on the command line makes a development build.</summary>
@@ -83,6 +85,7 @@ namespace StarCartel.EditorTools
                 Debug.LogError($"[Star Cartel] {platformName} build {summary.result} with {summary.totalErrors} error(s).");
                 return false;
             }
+            cleanOutput?.Invoke(outputFolder);
             Debug.Log($"[Star Cartel] {(development ? "Development" : "Release")} {platformName} build {ReleaseVersion.Current} " +
                       $"saved to {locationPathName} ({summary.totalSize / (1024 * 1024)} MB).");
             return true;

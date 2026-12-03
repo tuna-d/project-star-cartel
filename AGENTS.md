@@ -13,7 +13,7 @@ tracker and labels.
 You implement tickets labelled `ready-for-codex`. If a ticket is labelled
 `ready-for-claude` or has no role label, stop and say so. If a `ready-for-codex`
 ticket needs a design decision it does not cover, stop and say what is missing.
-When implementing a spec, follow "Implementing a spec" below.
+When implementing a spec as a subagent, follow "As an implement-spec subagent" below.
 
 ## Working on a ticket
 
@@ -24,10 +24,14 @@ When implementing a spec, follow "Implementing a spec" below.
        git fetch origin
        git checkout -b ticket/<issue-number>-<short-slug> origin/development
 
-3. Build it test-first (`/tdd` if the skill is installed).
-4. Run the tests with the command in `CLAUDE.md` ("Çalışma") before opening the PR and
-   report the result honestly. It does not work while the Unity Editor has the project
-   open: ask the repo owner to close it, and leave launching the Editor to them.
+3. Use TDD by default (`/tdd` if the skill is installed): write a failing test,
+   implement the behavior to make it pass, then refactor while keeping tests green.
+   Writing and running the required tests is part of the authorized ticket work;
+   proceed without asking the owner whether to use TDD, write tests, or run them.
+4. Run the tests through `tools/unity.ps1` (see `CLAUDE.md`, "Çalışma") before opening
+   the PR and report the result honestly. It does not work while the Unity Editor has
+   this checkout open: ask the repo owner to close it, and leave launching the Editor to
+   them.
 5. Commit to the ticket branch only and open the PR against `development`, referencing
    the issue.
 
@@ -57,54 +61,24 @@ Wait for the owner's instruction before starting the next ticket.
 If the owner reports a problem, fix it on the same ticket branch, rerun the relevant
 tests, update the PR and repeat the steps above.
 
-## Implementing a spec
+## As an implement-spec subagent
 
-When running `/implement-spec` (or implementing a whole spec in one run), these rules
-apply on top of the skill. They adapt "Implementing a spec" in
-`docs/agents/workflow.md` for Codex:
+When the brief says you are a subagent of `/implement-spec`, the orchestrator (Claude)
+owns branches, PRs, merges and issue closing. You build one ticket:
 
-1. **Scope.** Implement only the spec's `ready-for-codex` tickets. Skip
-   `ready-for-claude` tickets; Claude builds those.
-2. **Branches.** The integration branch is
-   `spec/<spec-issue-number>-<short-slug>-codex`, cut from the latest
-   `origin/development`. It replaces per-ticket `ticket/...` branches and PRs.
-   Temporary per-ticket branches or worktrees may be merged into the integration
-   branch without asking, and are deleted at the end. Merge the integration branch into
-   `development` only through the PR in rule 7.
-3. **Claude blockers.** Keep working every Codex ticket that is not blocked. When the
-   only tickets left are blocked by an open `ready-for-claude` ticket, stop and list
-   the waiting Codex tickets with the Claude tickets blocking them, then wait for the
-   repo owner's go-ahead.
-
-   The same applies in reverse. Before stopping, check whether any open
-   `ready-for-claude` ticket of the spec is blocked by a Codex ticket that is already
-   done. Claude branches off `development`, so it cannot see work that only lives on
-   the integration branch. If so, open an interim PR from the integration branch into
-   `development` with the finished Codex tickets and finish it as in rule 7. Keep the
-   integration branch and continue from `origin/development` afterwards. Tell the repo
-   owner which Claude tickets are now unblocked.
-4. **Resuming.** On the go-ahead, check with `gh` that the Claude ticket's PR is merged
-   into `development`. If it is, merge `origin/development` into the integration branch
-   and continue. If not, say so and keep waiting.
-5. **Getting stuck.** Don't guess. On a gap or contradiction in the spec, a conflict
-   with an ADR or `docs/rules.md`, a test that stays red after two attempts, or a design
-   choice with more than one reasonable answer, stop and ask the repo owner, naming
-   the ticket and the options briefly. Unrelated tickets may keep going meanwhile.
-6. **Model choice.** All subagents, including nested subagents, use the orchestrator's
-   model and inherit its reasoning level. Spawn them without model or reasoning
-   overrides. If the current settings are insufficient, ask the repo owner to change
-   the orchestrator's settings, naming the ticket and a one-sentence reason. Ask again
-   before escalating a ticket that failed twice.
-7. **Finishing.** Open one PR from the integration branch into `development` that lists
-   the spec issue and every Codex ticket it implements. Then follow "Finishing a
-   ticket" for that single PR: run the code review, then merge it without asking and
-   close the implemented Codex tickets with `gh issue close`, and the spec issue too
-   unless a Claude ticket of the spec is still open. If any of the implemented tickets
-   has `needs-claude-review`, do not merge or close anything: say which ticket has
-   the label and stop; the owner has Claude review the PR and merges it. The same goes
-   for an interim PR (rule 3).
-8. **Summary.** The Turkish summary for a spec is short bullet points: what each ticket
-   did, decisions, open points, skipped Claude tickets, actual test results, PR link.
+1. Work in your worktree on its temporary branch, based on the integration branch the
+   brief names. Merge the integration branch tip into your branch before reporting done.
+2. Use TDD. Get the Library with `tools/provision-library.ps1` as the brief says. Run
+   your ticket's tests plus the classes `tools/affected-tests.ps1` lists, through
+   `tools/unity.ps1`; the orchestrator runs the full suite.
+3. Skip "Finishing a ticket": open no PR, merge nothing, close no issue.
+4. Review: if the ticket has `needs-claude-review`, skip it. Otherwise review your own
+   diff against the ticket and `CODING_STANDARDS.md` and fix what you find; you cannot
+   start the subagents `/code-review` needs.
+5. Report in your final message: what changed and where, decisions, open points, the
+   actual test results (including failures or tests that could not run).
+6. Stuck (spec gap, ADR or `docs/rules.md` conflict, test red after two attempts, design
+   choice with several reasonable answers): stop and say what is missing.
 
 ## Scope
 

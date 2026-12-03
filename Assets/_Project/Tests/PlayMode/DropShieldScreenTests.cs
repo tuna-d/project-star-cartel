@@ -31,15 +31,26 @@ namespace StarCartel.Tests
         public IEnumerator InTheShieldsWindow_DroppingRaiseShieldsOnDiscard_RaisesShields()
         {
             var deck = DeckFactory.CreateDeck().ToList();
-            var bounty = deck.First(c => c.ActionType == ActionType.Bounty);
+            // A Spy Satellite demands no payment, so its target is asked in a Shields Window (a demand asks for payment instead).
+            var spy = deck.First(c => c.ActionType == ActionType.SpySatellite);
             var shields = deck.First(c => c.ActionType == ActionType.RaiseShields);
-            deck.Remove(bounty);
+            var orion = deck.First(c => c.Id == "planet.orion");
+            deck.Remove(spy);
             deck.Remove(shields);
-            deck.Insert(0, bounty);
+            deck.Remove(orion);
+            deck.Insert(0, spy);
             deck.Insert(1, shields);
-            var scenario = new Scenario("Shield drop", "Player 2 answers Bounty with Raise Shields.", 2, deck,
-                new Func<Game, Command>[] { game => new PlayAction(P0,
-                    game.ViewFor(P0).Hand.First(c => c.Definition.ActionType == ActionType.Bounty).InstanceId, P1) });
+            deck.Insert(3, orion);
+            var scenario = new Scenario("Shield drop", "Player 2 answers Spy Satellite with Raise Shields.", 2, deck,
+                new Func<Game, Command>[]
+                {
+                    game => new EndTurn(P0),
+                    game => new PlacePlanet(P1, game.ViewFor(P1).Hand.First(c => c.Definition == orion).InstanceId, StarSystemId.Orion),
+                    game => new EndTurn(P1),
+                    game => new PlaySpySatellite(P0,
+                        game.ViewFor(P0).Hand.First(c => c.Definition.ActionType == ActionType.SpySatellite).InstanceId,
+                        game.ViewFor(P0).Tables[P1].SelectMany(g => g.Cards).First().InstanceId),
+                });
             GameLaunch.Setup = new GameSetup(scenario, openHands: true, seats: new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer });
             SceneManager.LoadScene(GameLaunch.GameScene);
             yield return null;
@@ -52,12 +63,12 @@ namespace StarCartel.Tests
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
             Assert.AreEqual(P1, renderer.Viewer);
             Assert.IsTrue(Object.FindObjectsByType<Button>(FindObjectsSortMode.None).Any(b => b.isActiveAndEnabled
-                && b.GetComponentInChildren<TMP_Text>()?.text == "RAISE SHIELDS" && b.interactable), "The existing button stays available.");
+                && b.LabelText() == "RAISE SHIELDS" && b.interactable), "The existing button stays available.");
             var card = (RectTransform)renderer.HandOf(P1).GetComponentsInChildren<CardDrag>()
                 .First(d => d.name.StartsWith("action.raise-shields#")).transform;
             var cardName = card.name;
             var grab = ClickablePoint(card);
-            var discard = renderer.DropAreaOf(DropZone.DiscardPile);
+            var discard = renderer.DropAreaOf(DropZone.PlayedPile);
             var destination = RectTransformUtility.WorldToScreenPoint(null, discard.TransformPoint(discard.rect.center));
             Set(_mouse.position, grab);
             yield return null;
@@ -68,7 +79,7 @@ namespace StarCartel.Tests
                 Set(_mouse.position, Vector2.Lerp(grab, destination, step / 10f));
                 yield return null;
             }
-            Assert.IsTrue(discard.GetComponentsInChildren<Image>().Any(i => i.name == "DropHighlight"), "The discard pile lights up.");
+            Assert.IsTrue(discard.GetComponentsInChildren<Image>().Any(i => i.name == "DropHighlight"), "The Played Pile lights up.");
             Assert.IsTrue(Object.FindObjectsByType<TMP_Text>(FindObjectsSortMode.None).Any(t => t.isActiveAndEnabled && t.text == "Raise Shields"));
             Release(_mouse.leftButton);
             yield return null;
@@ -77,7 +88,9 @@ namespace StarCartel.Tests
             Assert.IsFalse(playback.IsPlaying);
             yield return null;
             yield return null;
-            Assert.IsTrue(renderer.DiscardPile.GetComponentsInChildren<CardView>().Any(c => c.isActiveAndEnabled && c.name == cardName), "Raise Shields reached the discard pile.");
+            renderer.PlayedPile.GetComponentInChildren<Button>().onClick.Invoke();
+            yield return null;
+            Assert.IsTrue(renderer.OverlayArea.GetComponentsInChildren<CardView>().Any(c => c.isActiveAndEnabled && c.name == cardName), "The Played Pile drawer shows the discarded Raise Shields.");
             Assert.AreEqual(P0, renderer.Viewer, "The Shield Chain passes back to the action's player.");
         }
 

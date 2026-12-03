@@ -26,45 +26,38 @@ Monopoly Deal mekaniğine sahip, uzay temalı kart oyunu. Unity 6 (6000.3), C#, 
 ## Çalışma
 - Git akışı: geliştirme `development` dalında yapılır; `main` sadece çalışan/kararlı sürümler için.
 - Testler: Unity → Window → General → Test Runner → EditMode → Run All.
-- Komut satırından: `Unity.exe -batchmode -nographics -projectPath . -runTests -testPlatform EditMode -testResults Logs/TestResults.xml` (Editor açıkken çalışmaz).
-- Arayüz regresyon testleri `Assets/_Project/Tests/PlayMode` altında (simüle fare ile MainMenu): aynı komut `-testPlatform PlayMode` ile.
+- Komut satırından her Unity çalıştırması `tools/unity.ps1` ile (eksik ortam değişkenlerini tamamlar, sonuç özetini yazar; Editor bu checkout'u açıkken çalışmaz): `powershell -NoProfile -ExecutionPolicy Bypass -File tools/unity.ps1 -Tests EditMode` (veya `-Tests PlayMode`, `-Filter "StarCartel.Tests.X|StarCartel.Tests.Y"`).
+- Yeni worktree'ye Library: `tools/provision-library.ps1` (bitmiş bir worktree'den `-From` ile taşır, yoksa tek kopya alır). Diff'in kaldırdığı adlara bakan diğer test sınıfları: `tools/affected-tests.ps1 -Base <dal>`.
+- Arayüz regresyon testleri `Assets/_Project/Tests/PlayMode` altında (simüle fare ile MainMenu).
+- Ekran görüntüsü aracı (görsel PR'lar için): `tools/unity.ps1 -Tests PlayMode -Filter StarCartel.Tests.ScreenshotTool` → `Logs/screenshot-landscape.png`, `Logs/screenshot-portrait.png`.
 - Proje ayarları: Unity menüsü → Star Cartel → Proje Ayarlarini Uygula.
 
 ## Roles: Claude and Codex
 
-The project is built with two agents to save Claude tokens. Planning always stays with
-Claude: grilling, specs, ticket writing, `GLOSSARY.md`, ADRs. Implementation is split by
-ticket, and the ticket's label says who builds it: `ready-for-claude` or
-`ready-for-codex`. When writing tickets, pick labels with `docs/agents/triage-labels.md`.
+Planning always stays with Claude: grilling, specs, ticket writing, `GLOSSARY.md`, ADRs.
+Implementation is split by ticket label (`docs/agents/triage-labels.md`): `ready-for-claude`
+is built by Claude subagents, `ready-for-codex` by GPT subagents, and `needs-art`
+(image or music creation) by the repo owner.
 
-Codex works only on `ready-for-codex` tickets. It reviews its own PRs and merges them
-and closes their issues itself, except when a ticket has `needs-claude-review` (see
-"Merging"). If the repo owner explicitly asks Claude to implement a `ready-for-codex` ticket, or to
-fix review feedback on a Codex PR, Claude does it.
-
-Rules for Codex that rely on tools it lacks live in `AGENTS.md`. If `AGENTS.md` and
-this file conflict, this file wins. The one exception is steps that depend on Claude-only
-tools (the merge question, the `show_widget` checklist): there, the replacement step in
-`AGENTS.md` applies.
+The work runs in T3 Code. Claude runs `/implement-spec` as the orchestrator and delegates
+Codex tickets to GPT subagents; there is no separate Codex session. Rules for the run,
+including model choice and review: `docs/agents/workflow.md`. Rules for a Codex subagent:
+`AGENTS.md`. If `AGENTS.md` and this file conflict, this file wins.
 
 ## Working on tickets
 
-Every ticket is implemented on its own branch, never directly on `development`.
-
-Before the first commit of a ticket, branch off `development`:
+Outside `/implement-spec`, every ticket is implemented on its own branch, never directly
+on `development`. Before the first commit, branch off `development`:
 
     git checkout development && git checkout -b ticket/<issue-number>-<short-slug>
 
 Commit to that branch only, then open a pull request against `development` and
 reference the ticket's issue in the description.
 
-**Merging.** Claude merges the PRs of tickets it implemented itself, without asking.
-Codex merges its own PRs, without asking, after running a code review on them. This
-covers single-ticket PRs and `/implement-spec` PRs, interim or final. The exception is
-a PR that includes a ticket labelled `needs-claude-review`: Codex does not merge it,
-it says so and stops, and the repo owner has Claude review it and merges it. Any other
-PR needs the repo owner's approval for that PR, and approval to merge one PR is not
-approval to merge the next one.
+**Merging.** Claude merges the PRs of tickets it implemented itself, without asking, and
+the single PR of an `/implement-spec` run too. A Codex PR opened outside
+`/implement-spec` needs the repo owner's approval for that PR; approval to merge one PR
+is not approval to merge the next one.
 
 **Finishing a ticket, reviewing a Codex PR, or running `/implement-spec`:** follow
 `docs/agents/workflow.md`.

@@ -76,6 +76,40 @@ namespace StarCartel.Tests
             session.PlaybackFinished();
         }
 
+        [Test]
+        public void ChoiceSide_FollowsPlanetSwapFromOpponentToOwnCards_AndEndsOnCancel()
+        {
+            var session = Ready(new[] { Phoenix, Orion }, new[] { Lyra, Andromeda }, Nothing, PlanetSwap);
+            Assert.AreEqual(CardChoiceSide.Neither, session.Screen.ChoiceSide);
+            Play(session, PlanetSwap, "Swap Planets");
+            Assert.AreEqual(CardChoiceSide.Opponent, session.Screen.ChoiceSide);
+            session.ClickCard(IdOn(session, P1, Lyra));
+            Assert.AreEqual(CardChoiceSide.Own, session.Screen.ChoiceSide);
+            session.ClickCard(IdOn(session, P0, Orion));
+            Assert.AreEqual(CardChoiceSide.Neither, session.Screen.ChoiceSide);
+            session.Cancel();
+            Assert.AreEqual(CardChoiceSide.Neither, session.Screen.ChoiceSide);
+        }
+
+        [Test]
+        public void ChoiceSide_IdentifiesSpySatelliteAndSystemInvasionOpponentChoices()
+        {
+            var spy = Ready(Nothing, new[] { Orion, Phoenix }, Nothing, SpySatellite);
+            Play(spy, SpySatellite, "Steal a Planet");
+            Assert.AreEqual(CardChoiceSide.Opponent, spy.Screen.ChoiceSide);
+            var invasion = Ready(Nothing, new[] { Draco, Draco }, new[] { Lyra, Lyra }, SystemInvasion);
+            Play(invasion, SystemInvasion, "Invade a Complete System");
+            Assert.AreEqual(CardChoiceSide.Opponent, invasion.Screen.ChoiceSide);
+        }
+
+        [Test]
+        public void ChoiceSide_PaymentWithPlanetsAsksForOwnCards()
+        {
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PaymentDue).CreateGame(), openHands: true);
+            Assert.AreEqual(DecisionPanel.Payment, session.Screen.Panel);
+            Assert.AreEqual(CardChoiceSide.Own, session.Screen.ChoiceSide);
+        }
+
         // --- Spy Satellite ---
 
         [Test]
@@ -116,7 +150,7 @@ namespace StarCartel.Tests
             var screen = session.Screen;
             Assert.AreEqual("Steal Player 2's Orion Planet", screen.Confirmation);
             Assert.IsTrue(screen.CanConfirm);
-            StringAssert.Contains("Click a target to change or clear it, then confirm or cancel", screen.Prompt);
+            Assert.AreEqual("Confirm the Spy Satellite", screen.Prompt);
             CollectionAssert.AreEqual(new[] { OnTable(session, P1, Orion).InstanceId }, screen.TargetedCards);
             CollectionAssert.AreEqual(new[] { OnTable(session, P2, Lyra).InstanceId }, screen.HighlightedCards,
                 "The other Planet can still be clicked instead.");
@@ -230,7 +264,6 @@ namespace StarCartel.Tests
             Assert.IsNotEmpty(session.Screen.PlayOptions);
             Assert.IsNull(session.Screen.Confirmation);
             Assert.IsEmpty(session.Screen.HighlightedCards);
-            Assert.IsNull(session.Screen.InspectedPlayer);
             Assert.AreEqual(3, session.Screen.View.PlaysLeft);
         }
 
@@ -277,102 +310,6 @@ namespace StarCartel.Tests
             CollectionAssert.AreEqual(new[] { orion }, TableCards(session, P0));
         }
 
-        // --- inspecting an opponent's Table ---
-
-        [Test]
-        public void InspectPlayer_EnlargesAnOpponentsTable_UntilItIsClosed()
-        {
-            var session = Ready(Nothing, new[] { Orion }, Nothing);
-            Assert.IsNull(session.Screen.InspectedPlayer);
-
-            session.InspectPlayer(P1);
-            Assert.AreEqual(P1, session.Screen.InspectedPlayer);
-
-            session.InspectPlayer(P2);
-            Assert.AreEqual(P2, session.Screen.InspectedPlayer);
-
-            session.CloseInspection();
-            Assert.IsNull(session.Screen.InspectedPlayer);
-        }
-
-        [Test]
-        public void InspectPlayer_IsIgnoredForTheViewer_AndWhileEventsPlay()
-        {
-            var session = Ready(Nothing, Nothing, Nothing, Money1);
-
-            session.InspectPlayer(P0);
-            Assert.IsNull(session.Screen.InspectedPlayer);
-
-            session.SelectCard(IdOf(session, Money1));
-            session.ChoosePlay(0);
-            Assert.IsTrue(session.Screen.InputLocked);
-            session.InspectPlayer(P1);
-            Assert.IsNull(session.Screen.InspectedPlayer);
-        }
-
-        [Test]
-        public void Cancel_WithNoPlayInProgress_ClosesTheInspection()
-        {
-            var session = Ready(Nothing, Nothing, Nothing);
-            session.InspectPlayer(P1);
-            Assert.IsTrue(session.Screen.CanCancel);
-
-            session.Cancel();
-
-            Assert.IsNull(session.Screen.InspectedPlayer);
-            Assert.IsFalse(session.Screen.CanCancel);
-        }
-
-        [Test]
-        public void ChoosingAPlanet_WhenAllOfThemAreOnOneOpponentsTable_OpensThatTable()
-        {
-            var session = Ready(Nothing, Nothing, new[] { Lyra, Orion }, SpySatellite);
-
-            Play(session, SpySatellite, "Steal a Planet");
-
-            Assert.AreEqual(P2, session.Screen.InspectedPlayer);
-        }
-
-        [Test]
-        public void CancellingThePlay_ClosesTheTableItOpened_ButNotOneThePlayerOpened()
-        {
-            var session = Ready(Nothing, new[] { Orion }, new[] { Lyra, Orion }, SpySatellite);
-            Play(session, SpySatellite, "Steal a Planet");
-            Assert.IsNull(session.Screen.InspectedPlayer);
-
-            session.InspectPlayer(P2);
-            session.Cancel();
-            Assert.AreEqual(P2, session.Screen.InspectedPlayer, "The player opened this Table themselves.");
-
-            var opened = Ready(Nothing, Nothing, new[] { Lyra, Orion }, SpySatellite);
-            Play(opened, SpySatellite, "Steal a Planet");
-            opened.Cancel();
-            Assert.IsNull(opened.Screen.InspectedPlayer);
-        }
-
-        [Test]
-        public void ChoosingAPlanet_OnSeveralOpponentsTables_LeavesTheInspectionAsItIs()
-        {
-            var session = Ready(Nothing, new[] { Orion }, new[] { Lyra }, SpySatellite);
-
-            Play(session, SpySatellite, "Steal a Planet");
-
-            Assert.IsNull(session.Screen.InspectedPlayer);
-        }
-
-        [Test]
-        public void SubmittingAPlay_ClosesTheInspection()
-        {
-            var session = Ready(Nothing, new[] { Orion }, new[] { Lyra }, SpySatellite);
-            session.InspectPlayer(P1);
-            Play(session, SpySatellite, "Steal a Planet");
-            session.ClickCard(OnTable(session, P1, Orion).InstanceId);
-
-            session.Confirm();
-
-            Assert.IsNull(session.Screen.InspectedPlayer);
-        }
-
         // --- Planet Swap ---
 
         [Test]
@@ -384,7 +321,7 @@ namespace StarCartel.Tests
 
             var withoutPlanet = Ready(Nothing, new[] { Orion }, Nothing, PlanetSwap);
             withoutPlanet.SelectCard(IdOf(withoutPlanet, PlanetSwap));
-            CollectionAssert.AreEqual(new[] { "Put in Vault (3<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)" }, withoutPlanet.Screen.PlayOptions.Select(o => o.Label));
+            CollectionAssert.AreEqual(new[] { "Put in Vault (3<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)" }, withoutPlanet.Screen.PlayOptions.Where(o => !o.IsLocked).Select(o => o.Label));
         }
 
         [Test]
@@ -557,7 +494,30 @@ namespace StarCartel.Tests
 
             session.ClickCard(session.Screen.View.Tables[P1].Single().SpaceStation.InstanceId);
 
-            Assert.AreEqual("Invade Player 2's Complete System Draco", session.Screen.Confirmation);
+            Assert.AreEqual("Invade Player 2's Draco", session.Screen.Confirmation);
+        }
+
+        [Test]
+        public void ConfirmingAnInvasion_WithAnotherCompleteSystemToPick_CarriesTheHint_AndAShortStatusLine()
+        {
+            var session = Ready(Nothing, new[] { Draco, Draco }, new[] { Lyra, Lyra }, SystemInvasion);
+            Play(session, SystemInvasion, "Invade a Complete System");
+
+            session.ClickCard(session.Screen.View.Tables[P1].Single().Cards.First().InstanceId);
+
+            Assert.AreEqual("Invade Player 2's Draco", session.Screen.Confirmation);
+            Assert.AreEqual("Pick another Complete System to change.", session.Screen.ConfirmationHint);
+            Assert.AreEqual("Confirm the System Invasion", session.Screen.Prompt);
+        }
+
+        [Test]
+        public void ConfirmingAnInvasion_WithNothingElseToPick_HasNoHint()
+        {
+            var session = Ready(Nothing, new[] { Draco, Draco }, Nothing, SystemInvasion);
+
+            Play(session, SystemInvasion, "Invade a Complete System");
+
+            Assert.IsNull(session.Screen.ConfirmationHint);
         }
 
         [Test]
@@ -573,7 +533,7 @@ namespace StarCartel.Tests
             CollectionAssert.AreEquivalent(dracoCards, session.Screen.TargetedCards);
 
             session.ClickCard(lyraCards[1]);
-            Assert.AreEqual("Invade Player 3's Complete System Lyra", session.Screen.Confirmation);
+            Assert.AreEqual("Invade Player 3's Lyra", session.Screen.Confirmation);
             CollectionAssert.AreEquivalent(lyraCards, session.Screen.TargetedCards);
             CollectionAssert.AreEquivalent(dracoCards, session.Screen.HighlightedCards);
 
@@ -592,7 +552,7 @@ namespace StarCartel.Tests
 
             Play(session, SystemInvasion, "Invade a Complete System");
 
-            Assert.AreEqual("Invade Player 2's Complete System Draco", session.Screen.Confirmation);
+            Assert.AreEqual("Invade Player 2's Draco", session.Screen.Confirmation);
         }
 
         [Test]
@@ -628,7 +588,7 @@ namespace StarCartel.Tests
             // Lyra is complete but has no Space Station for an Orbital Colony; Phoenix takes no add-ons.
             var session = Ready(new[] { Lyra, Lyra, Phoenix }, Nothing, Nothing, OrbitalColony, Phoenix, SpaceStation);
             session.SelectCard(IdOf(session, OrbitalColony));
-            CollectionAssert.AreEqual(new[] { "Put in Vault (4<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)" }, session.Screen.PlayOptions.Select(o => o.Label));
+            CollectionAssert.AreEqual(new[] { "Put in Vault (4<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)" }, session.Screen.PlayOptions.Where(o => !o.IsLocked).Select(o => o.Label));
 
             session.Cancel();
             Play(session, Phoenix, "Place in Phoenix");

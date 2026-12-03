@@ -9,7 +9,7 @@ namespace StarCartel.Tests
 {
     /// <summary>
     /// The order and kinds of a selected card's <see cref="ScreenModel.PlayOptions"/> for every card kind, through the
-    /// <see cref="HotSeatSession"/>: the plays that use the card for what it does first, putting it in the Vault last.
+    /// <see cref="HotSeatSession"/>: the plays that use the card for what it does first, the ones not legal now locked after them, putting it in the Vault last.
     /// </summary>
     public class PlayMenuSessionTests
     {
@@ -72,8 +72,8 @@ namespace StarCartel.Tests
             yield return Case("A System Invasion", SystemInvasion, OwnTable, "Primary: Invade a Complete System", "Vault: Put in Vault (5<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)");
             yield return Case("A Space Station", SpaceStation, OwnTable, "Primary: Place on Lyra", "Vault: Put in Vault (3<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)");
             yield return Case("An Orbital Colony", OrbitalColony, OwnTableWithASpaceStation, "Primary: Place on Lyra", "Vault: Put in Vault (4<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)");
-            yield return Case("A Double Tax", DoubleTax, OwnTable, "Vault: Put in Vault (1<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)");
-            yield return Case("A Raise Shields", RaiseShields, OwnTable, "Vault: Put in Vault (4<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)");
+            yield return Case("A Double Tax", DoubleTax, OwnTable, "Primary: Play with a Tax Levy", "Vault: Put in Vault (1<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)");
+            yield return Case("A Raise Shields", RaiseShields, OwnTable, "Primary: Raise Shields", "Vault: Put in Vault (4<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)");
         }
 
         private static TestCaseData Case(string name, CardDefinition card, CardDefinition[] p0Table, params string[] menu) =>

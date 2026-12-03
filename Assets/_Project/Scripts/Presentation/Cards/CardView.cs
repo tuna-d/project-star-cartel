@@ -17,6 +17,7 @@ namespace StarCartel.Presentation
     public sealed class CardView : MonoBehaviour
     {
         [SerializeField] private Image frame;
+        [SerializeField] private Image rim;
         [SerializeField] private Image face;
         [SerializeField] private GameObject innerFrame;
         [SerializeField] private RectTransform plate;
@@ -39,6 +40,7 @@ namespace StarCartel.Presentation
         [Header("Illustration")]
         [SerializeField] private CardIllustration artFirst;
         [SerializeField] private CardIllustration artSecond;
+        [SerializeField] private RegionalTaxField taxField;
         [SerializeField] private GameObject taxEmblem;
         [SerializeField] private Image taxEmblemIcon;
 
@@ -51,13 +53,12 @@ namespace StarCartel.Presentation
         [SerializeField] private Image chipNotches;
         [SerializeField] private Image chipDisc;
         [SerializeField] private Image chipRim;
-        [SerializeField] private TMP_Text[] cornerValues;
 
         /// <summary>
-        /// The card's layout from the top, at table size: the illustration (about 45% of the card) bleeding to the edges and fading
-        /// at its bottom, the name plate right under it, then the plain body.
+        /// The fixed layout at table size: the illustration, the name plate, then the plain body. Art uses the space left
+        /// by Orion's four-row Tax table at the shared text sizes; every card keeps this height, including the zoomed variant.
         /// </summary>
-        public const float ArtHeight = 120f;
+        public const float ArtHeight = 95.68f;
         public const float PlateHeight = 30f;
         public const float BodyGap = 6f;
 
@@ -72,9 +73,8 @@ namespace StarCartel.Presentation
         /// <summary>How strong the glow behind a Crystal chip is.</summary>
         private const float ChipGlowAlpha = 0.35f;
 
-        /// <summary>The opacity of the chip card's thin frame line, and how small a corner value shrinks to (a share of its size) before it overflows.</summary>
+        /// <summary>The opacity of the chip card's thin frame line.</summary>
         private const float ChipFrameAlpha = 0.53f;
-        private const float CornerMinSizeShare = 0.6f;
 
         /// <summary>The Cash Value pill: its height, how far it lies from the card's top-left corner, and the room left of and right of its text (table-size pixels).</summary>
         public const float BadgeHeight = 26f;
@@ -84,7 +84,8 @@ namespace StarCartel.Presentation
         /// How much of a card's top has to show for its name plate and, under it, its Cash Value badge to read when
         /// <see cref="PlateOnTop"/> is set (card pixels at table size).
         /// </summary>
-        public const float PlateOnTopReveal = PlateHeight + BadgeInset + BadgeHeight;
+        // A split name can wrap to two lines at the larger card type size.
+        public const float PlateOnTopReveal = 48f + BadgeInset + BadgeHeight;
         private const float BadgePadLeft = 9f;
         private const float BadgePadRight = 11f;
         /// <summary>The pill's border is 1.5 px, its soft outer glow is two faint rims around it.</summary>
@@ -93,6 +94,7 @@ namespace StarCartel.Presentation
         [Header("Layout")]
         [SerializeField] private float scale = 1f;
         [SerializeField] private float taxTableFontSize = 15f;
+        [SerializeField] private float dualTaxTableFontSize;
 
         [Header("Zoomed")]
         [SerializeField] private bool zoomed;
@@ -127,11 +129,14 @@ namespace StarCartel.Presentation
             var fullColourWithArt = look.Layout == CardLayout.FullColourAction && hasArt;
 
             frame.color = fullColourWithArt ? look.FaceColour : look.FrameColour;
+            rim.color = frame.color;
             face.color = fullColourWithArt ? CardPalette.Surface : look.FaceColour;
             innerFrame.SetActive(look.InnerFrame && filled);
 
             ShowArt(art, firstArt, secondArt);
-            var emblemOverArt = look.TaxEmblemOverArt && art == CardArtKind.Split;
+            var emblemOverArt = look.TaxEmblemOverArt;
+            taxField.gameObject.SetActive(emblemOverArt);
+            if (emblemOverArt) taxField.Show(look.Ribbon[0], look.Ribbon[1]);
 
             var isChip = look.CrystalChip;
             var showPlate = !isChip && !filled;
@@ -143,7 +148,7 @@ namespace StarCartel.Presentation
             categoryLabel.gameObject.SetActive(!isChip);
             ShowMoney(definition, look);
 
-            cashBadge.SetActive(definition.CashValue > 0 && !isChip);
+            cashBadge.SetActive(!isChip && definition.CashValue > 0);
             ShowBadge(definition.CashValue);
 
             ShowName(CardVisualDefaults.OrDefault(visual != null ? visual.DisplayName : null, defaults.DisplayName), look, filled, isChip);
@@ -159,9 +164,9 @@ namespace StarCartel.Presentation
             var sprite = visual != null ? visual.Icon : null;
             var onRibbon = look.Ribbon.Count > 0;
             taxEmblem.SetActive(emblemOverArt && sprite != null);
-            ShowIcon(taxEmblemIcon, emblemOverArt ? sprite : null, look.IconColour);
+            ShowIcon(taxEmblemIcon, emblemOverArt ? sprite : null, CardPalette.Text);
             // An illustration takes the place of the card's icon; without one the icon fills the art area.
-            ShowIcon(icon, hasArt || isChip ? null : sprite, fullColourWithArt ? look.FaceColour : look.IconColour);
+            ShowIcon(icon, hasArt || isChip || emblemOverArt ? null : sprite, fullColourWithArt ? look.FaceColour : look.IconColour);
             var iconSize = (look.LargeIcon ? LargeIconSize : IconSize) * scale;
             icon.rectTransform.sizeDelta = new Vector2(iconSize, iconSize);
             _iconHeight = iconSize;
@@ -189,18 +194,53 @@ namespace StarCartel.Presentation
             }
         }
 
+        private float _ruleBaseSize;
+
+        /// <summary>
+        /// The zoomed card's rule text follows the player's Text Size (the rest of the card face keeps its size): it grows with
+        /// it, and shrinks back only as far as the body of the card needs to hold the whole text.
+        /// </summary>
+        private void ScaleZoomedRule()
+        {
+            if (_ruleBaseSize <= 0f) _ruleBaseSize = ruleText.fontSize;
+            var size = Tokens.Type.Scaled(_ruleBaseSize);
+            body.offsetMax = new Vector2(body.offsetMax.x, -(ArtHeight + PlateHeight + BodyGap) * scale);
+            var room = body.rect.height;
+            var width = body.rect.width;
+            var ruleLayout = ruleText.GetComponent<LayoutElement>();
+            ruleText.fontSize = size;
+            while (true)
+            {
+                // The body holds the rule text and, on a Tax Levy, its Tax tables; shrink the text until they all fit.
+                ruleLayout.minHeight = ruleLayout.preferredHeight = ruleText.GetPreferredValues(ruleText.text, width, Mathf.Infinity).y + 1f;
+                LayoutRebuilder.ForceRebuildLayoutImmediate(body);
+                if (size <= _ruleBaseSize || LayoutUtility.GetPreferredHeight(body) <= room) break;
+                size = Mathf.Max(_ruleBaseSize, size - 1f);
+                ruleText.fontSize = size;
+            }
+        }
+
         /// <summary>Puts the plate, its names, the illustration, the icon, the Tax emblem and the badge where <see cref="PlateOnTop"/> says.</summary>
         private void StackArtAndPlate()
         {
-            var shift = _plateOnTop ? PlateHeight : 0f;
-            var plateTop = _plateOnTop ? 0f : ArtHeight;
-            SetTop(artFirst.rectTransform, shift, ArtHeight);
-            SetTop(artSecond.rectTransform, shift, ArtHeight);
-            SetTop(plate, plateTop, PlateHeight);
-            SetTop(displayName.rectTransform, plateTop, PlateHeight);
-            SetTop(displayNameSecond.rectTransform, plateTop, PlateHeight);
-            icon.rectTransform.anchoredPosition = new Vector2(0f, -(shift + ArtHeight / 2f) * scale);
-            taxEmblem.GetComponent<RectTransform>().anchoredPosition = new Vector2(0f, -(shift + ArtHeight / 2f) * scale);
+            const float plateHeight = PlateHeight;
+            if (zoomed) ScaleZoomedRule();
+            var ruleHeight = ruleText.gameObject.activeSelf
+                ? ruleText.GetPreferredValues(ruleText.text, body.rect.width, Mathf.Infinity).y + 1f : 0f;
+            var ruleLayout = ruleText.GetComponent<LayoutElement>();
+            ruleLayout.minHeight = ruleLayout.preferredHeight = ruleHeight;
+            const float artHeight = ArtHeight;
+            var shift = _plateOnTop ? plateHeight : 0f;
+            var plateTop = _plateOnTop ? 0f : artHeight;
+            body.offsetMax = new Vector2(body.offsetMax.x, -(artHeight + plateHeight + BodyGap) * scale);
+            SetTop(artFirst.rectTransform, shift, artHeight);
+            SetTop(artSecond.rectTransform, shift, artHeight);
+            SetTop(taxField.rectTransform, shift, artHeight);
+            SetTop(plate, plateTop, plateHeight);
+            SetTop(displayName.rectTransform, plateTop, plateHeight);
+            SetTop(displayNameSecond.rectTransform, plateTop, plateHeight);
+            icon.rectTransform.anchoredPosition = new Vector2(0f, -(shift + artHeight / 2f) * scale);
+            taxEmblem.GetComponent<RectTransform>().anchoredPosition = new Vector2(0f, -(shift + artHeight / 2f) * scale);
             cashBadgeRect.anchoredPosition = new Vector2(BadgeInset, -(BadgeInset + shift)) * scale;
         }
 
@@ -235,6 +275,16 @@ namespace StarCartel.Presentation
             var second = displayNameSecond.rectTransform;
             second.anchorMin = new Vector2(0.5f, second.anchorMin.y);
 
+            foreach (var name in new[] { displayName, displayNameSecond })
+            {
+                name.fontSize = (split ? 11f : 13.5f) * scale;
+                name.characterSpacing = split ? 0.3f * scale : 0f;
+                name.textWrappingMode = split ? TextWrappingModes.NoWrap : TextWrappingModes.Normal;
+                var inset = (split ? 3f : 6f) * scale;
+                name.rectTransform.offsetMin = new Vector2(inset, name.rectTransform.offsetMin.y);
+                name.rectTransform.offsetMax = new Vector2(-inset, name.rectTransform.offsetMax.y);
+            }
+
             displayName.color = look.NameInk(0, onFace);
             displayNameSecond.color = look.NameInk(1, onFace);
         }
@@ -262,7 +312,7 @@ namespace StarCartel.Presentation
             for (var i = 0; i < cashBadgeGlow.Length; i++)
                 cashBadgeGlow[i].color = CardPalette.WithAlpha(colour, BadgeGlowAlpha[Mathf.Min(i, BadgeGlowAlpha.Length - 1)]);
             cashValue.color = CardPalette.Text;
-            cashValue.text = Crystals.FormatGemFirst(amount, ColorUtility.ToHtmlStringRGB(colour));
+            cashValue.text = Crystals.Format(amount, ColorUtility.ToHtmlStringRGB(colour));
             var width = cashValue.GetPreferredValues(cashValue.text).x;
             cashBadgeRect.sizeDelta = new Vector2(width + (BadgePadLeft + BadgePadRight) * scale, BadgeHeight * scale);
         }
@@ -270,7 +320,7 @@ namespace StarCartel.Presentation
         /// <summary>
         /// A money card, the Crystal chip: a dark face with the value colour's diagonal sheen, a border and thin frame line in it,
         /// a casino-style chip in the middle (ring alternating the value colour and light, a dark disc with a light rim, the value
-        /// above the Cut Gem) and the value with the gem small in two opposite corners. No words.
+        /// above the Cut Gem). The chip is its only value display; there is no corner pill or wording.
         /// </summary>
         private void ShowMoney(CardDefinition definition, CardFace look)
         {
@@ -290,17 +340,6 @@ namespace StarCartel.Presentation
             crystalEmblem.color = look.ChipLight;
             crystalValue.text = definition.CashValue.ToString();
             crystalValue.color = Color.white;
-            foreach (var corner in cornerValues)
-            {
-                corner.text = Crystals.Format(definition.CashValue);
-                corner.color = colour;
-                if (!corner.enableAutoSizing)
-                {
-                    corner.fontSizeMin = corner.fontSize * CornerMinSizeShare;
-                    corner.fontSizeMax = corner.fontSize;
-                    corner.enableAutoSizing = true;
-                }
-            }
         }
 
         private void LateUpdate() => UpdateIconDetail();
@@ -346,18 +385,23 @@ namespace StarCartel.Presentation
 
         /// <summary>
         /// The Tax tables of <paramref name="systems"/> side by side. The small card writes each row as a Planet count
-        /// and its Tax, naming the systems only when there are two; the zoomed card names them and spells the rows out.
+        /// and its Tax, naming the systems only when there are two; the zoomed card spells the rows out.
         /// </summary>
         private void ShowTaxTables(IReadOnlyList<StarSystemId> systems)
         {
             Clear(taxTables);
             taxTables.gameObject.SetActive(systems.Count > 0);
+            var fontSize = Definition.Kind == CardKind.DualPlanet ? dualTaxTableFontSize : taxTableFontSize;
 
             foreach (var id in systems)
             {
                 var system = StarSystems.Get(id);
                 var table = CreateVertical("TaxTable", taxTables, 0f);
-                CreateText("System", table, system.Name, categoryLabel.font, taxTableFontSize * 0.8f, CardPalette.SystemColour(id), TextAlignmentOptions.Left);
+                var column = table.gameObject.AddComponent<LayoutElement>();
+                column.minWidth = column.preferredWidth = 0f;
+                column.flexibleWidth = 1f;
+                if (systems.Count > 1)
+                    CreateText("System", table, system.Name, categoryLabel.font, fontSize * 0.8f, CardPalette.SystemColour(id), TextAlignmentOptions.Left);
                 foreach (var row in CardVisualDefaults.TaxTable(system))
                 {
                     var line = new GameObject("Row", typeof(RectTransform), typeof(HorizontalLayoutGroup));
@@ -368,9 +412,9 @@ namespace StarCartel.Presentation
                     // The Complete System row stands out in the accent colour.
                     var colour = row.Complete ? CardPalette.Accent : CardPalette.Text;
                     var planets = row.Planets;
-                    var label = CreateText("Planets", line.transform, planets, ruleText.font, taxTableFontSize, colour, TextAlignmentOptions.Left);
-                    label.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
-                    CreateText("Tax", line.transform, row.Tax, categoryLabel.font, taxTableFontSize, colour, TextAlignmentOptions.Right);
+                    var label = CreateText("Planets", line.transform, planets, ruleText.font, fontSize, colour, TextAlignmentOptions.Left);
+                    label.GetComponent<LayoutElement>().flexibleWidth = 1f;
+                    CreateText("Tax", line.transform, row.Tax, categoryLabel.font, fontSize, colour, TextAlignmentOptions.Right);
                 }
             }
         }
@@ -399,6 +443,7 @@ namespace StarCartel.Presentation
             tmp.textWrappingMode = TextWrappingModes.NoWrap;
             tmp.raycastTarget = false;
             tmp.text = text;
+            tmp.gameObject.AddComponent<LayoutElement>().minHeight = size * 1.5f;
             return tmp;
         }
 

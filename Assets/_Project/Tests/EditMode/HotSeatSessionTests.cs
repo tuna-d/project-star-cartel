@@ -22,7 +22,7 @@ namespace StarCartel.Tests
             Assert.AreEqual(CoreInfo.MaxPlaysPerTurn, screen.View.PlaysLeft);
             Assert.AreEqual(DecisionPanel.None, screen.Panel);
             Assert.IsFalse(screen.ShowsHandoffScreen);
-            StringAssert.StartsWith("Player 1", screen.Prompt);
+            Assert.IsEmpty(screen.Prompt);
         }
 
         [Test]
@@ -93,7 +93,7 @@ namespace StarCartel.Tests
             Assert.AreEqual(CoreInfo.MaxPlaysPerTurn, screen.View.PlaysLeft);
             Assert.AreEqual(CoreInfo.StartingHandSize + CoreInfo.CardsDrawnPerTurn, screen.View.Hand.Count);
             Assert.AreEqual(CoreInfo.StartingHandSize + CoreInfo.CardsDrawnPerTurn, screen.View.OpponentHandSizes[P0]);
-            StringAssert.StartsWith("Player 2", screen.Prompt);
+            Assert.IsEmpty(screen.Prompt);
             Assert.IsNull(screen.Rejection);
         }
 
@@ -131,7 +131,7 @@ namespace StarCartel.Tests
         [Test]
         public void EndTurn_OverTheHandLimit_AsksTheSamePlayerToDiscard()
         {
-            var session = HotSeatSession.Start(2, 7UL, openHands: true);
+            var session = HotSeatSession.Start(2, 7UL, openHands: true, turnTimerSeconds: 60);
             for (var i = 0; i < 2; i++)
             {
                 session.PlaybackFinished();
@@ -139,7 +139,8 @@ namespace StarCartel.Tests
             }
             session.PlaybackFinished();
 
-            session.EndTurn();
+            // Nine cards with plays left: only the Turn Timer ends the turn.
+            session.TimePassed(60);
 
             var screen = session.Screen;
             Assert.AreEqual(P0, screen.Viewer);
@@ -149,12 +150,27 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void PlayerNames_AreUsedInThePrompt()
+        public void ViewerCompleteSystems_CountsOnlyTheViewersCompleteSystems()
+        {
+            var game = GameWhereP0Holds(Lyra, Lyra, Draco);
+            Assert.AreEqual(0, HotSeatSession.Start(game, openHands: true).Screen.ViewerCompleteSystems);
+
+            GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, Lyra).InstanceId, StarSystemId.Lyra));
+            GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, Lyra).InstanceId, StarSystemId.Lyra));
+            GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, Draco).InstanceId, StarSystemId.Draco));
+
+            Assert.AreEqual(1, HotSeatSession.Start(game, openHands: true).Screen.ViewerCompleteSystems,
+                "Two Lyra make a Complete System; one Draco of two does not.");
+        }
+
+        [Test]
+        public void PlayerNames_AreAvailableWithoutAnIdlePrompt()
         {
             var session = HotSeatSession.Start(2, 7UL, new[] { "Ada", "Grace" }, openHands: true);
 
             Assert.AreEqual("Grace", session.Screen.NameOf(P1));
-            StringAssert.StartsWith("Ada", session.Screen.Prompt);
+            Assert.AreEqual("Ada", session.Screen.NameOf(P0));
+            Assert.IsEmpty(session.Screen.Prompt);
         }
 
         [Test]

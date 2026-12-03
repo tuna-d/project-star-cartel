@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<RuleSet Name="Star Cartel" Description="Rules every assembly is compiled with. Unity applies Assets/Default.ruleset to all assemblies." ToolsVersion="16.0">
+  <Rules AnalyzerId="Microsoft.Unity.Analyzers" RuleNamespace="Microsoft.Unity.Analyzers">
+    <!-- A missing or destroyed UnityEngine.Object is not C# null, so ?? and ?. skip Unity's null check: use TryGetComponent, an explicit != null, or a bool. -->
+    <Rule Id="UNT0007" Action="Error" />
+    <Rule Id="UNT0008" Action="Error" />
+  </Rules>
+</RuleSet>

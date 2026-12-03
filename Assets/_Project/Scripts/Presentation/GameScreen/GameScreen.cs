@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using StarCartel.AI;
 using StarCartel.GameCore;
 using StarCartel.Interaction;
 using UnityEngine;
@@ -73,6 +74,7 @@ namespace StarCartel.Presentation
         [SerializeField] private Button endTurnButton;
         [SerializeField] private Button pauseButton;
         [SerializeField] private PauseScreen pauseScreen;
+        [SerializeField] private DeviceLayout deviceLayout;
 
         [Header("Input")]
         [Tooltip("Plays the events playing faster; pressed again, skips them. While an AI Player is due to move, moves at once.")]
@@ -90,6 +92,9 @@ namespace StarCartel.Presentation
         private GameEffects _celebration;
         private bool _celebrated;
         private Vector2Int _drawnForScreenSize;
+        private int _drawnForLayout = -1;
+        private int _drawnForTextSize = -1;
+        private Vector2 _drawnForAreaSize;
         private AutoPlayer _autoPlayer;
         private bool _autoPlaying;
 
@@ -98,45 +103,55 @@ namespace StarCartel.Presentation
 
         /// <summary>When the AI Player a decision waits on is stepped, in unscaled seconds.</summary>
         private float _nextAIStep;
+
+        /// <summary>The speed the event player was last told to play at after the speed-up key changed; the event player only hears about changes.</summary>
+        private PlaybackSpeed _playbackSpeed;
         private InputAction _pointerClick;
         private readonly Dictionary<InputControl, Vector2> _pointerPresses = new Dictionary<InputControl, Vector2>();
 
 
         private void Start()
         {
-            _setup = GameLaunch.Setup ?? SetupFromDeveloperSettings();
+            _setup = GameLaunch.TakeGameSetup() ?? SetupFromDeveloperSettings();
             _session = StartSession(_setup);
+            pauseScreen.WarnsBeforeLeaving = !_session.IsTutorialGame;
             var autoPlaySeed = GameLaunch.RandomSeed();
-            Debug.Log($"[Star Cartel] Auto-play shuffles its choices with seed {autoPlaySeed}.");
+            if (DeveloperTools.Available)
+                Debug.Log($"[Star Cartel] Auto-play shuffles its choices with seed {autoPlaySeed}.");
             _autoPlayer = new AutoPlayer(new Pcg32(autoPlaySeed));
             _autoPlaying = _setup.AutoPlay;
             endTurnButton.onClick.AddListener(() => Act(_session.EndTurn));
             screenRenderer.CardClicked += cardId => Act(() => _session.ClickCard(cardId));
-            screenRenderer.HandCardMoved += (cardId, index) => Act(() => _session.MoveHandCard(cardId, index));
+            screenRenderer.HandCardMoved += (cardId, index) => ActOnHand(() => _session.MoveHandCard(cardId, index));
             screenRenderer.CardDropped += (cardId, zone) => Act(() => _session.DropCard(cardId, zone));
-            screenRenderer.AutoSortToggled += on => Act(() => _session.SetAutoSort(on));
+            screenRenderer.AutoSortToggled += on => ActOnHand(() => _session.SetAutoSort(on));
             screenRenderer.PlayChosen += index => Act(() => _session.ChoosePlay(index));
             screenRenderer.SystemChosen += system => Act(() => _session.SelectSystem(system));
             screenRenderer.UnassignedChosen += () => Act(_session.SelectUnassigned);
             screenRenderer.PlayerChosen += player => Act(() => _session.SelectPlayer(player));
             screenRenderer.Confirmed += () => Act(_session.Confirm);
             screenRenderer.Cancelled += () => Act(_session.Cancel);
+            screenRenderer.Undone += () => Act(_session.UnchooseAll);
             screenRenderer.ActionAccepted += () => Act(_session.AcceptAction);
             screenRenderer.ShieldsRaised += () => Act(_session.RaiseShields);
+            screenRenderer.TipDismissed += () => Act(_session.DismissTip);
             screenRenderer.ReceivedPlanetPlaced += onRoguePlanet => Act(() => _session.PlaceReceivedPlanet(onRoguePlanet));
             screenRenderer.HandoffConfirmed += () => Act(_session.ConfirmHandoff);
-            screenRenderer.PlayerInspected += player => Act(() => _session.InspectPlayer(player));
-            screenRenderer.DiscardPileInspected += () => Act(_session.InspectDiscardPile);
-            screenRenderer.InspectionClosed += () => Act(_session.CloseInspection);
+            screenRenderer.PlayedPileInspected += InspectPlayedPile;
+            screenRenderer.InspectionClosed += () =>
+            {
+                if (!screenRenderer.ClosePlayedPilePreview()) Act(_session.CloseInspection);
+            };
             screenRenderer.PlayAgainChosen += PlayAgain;
             screenRenderer.MainMenuChosen += GameLaunch.ToMainMenu;
+            screenRenderer.RealMatchChosen += PlayRealMatch;
             pauseButton.onClick.AddListener(pauseScreen.Open);
             pauseScreen.PausedChanged += OnPausedChanged;
             pauseScreen.Exited += Leave;
             FindFirstObjectByType<CardZoom>().HowItWorksChosen += (card, besidePlayMenu) =>
             {
                 // Only the play menu's card gives up the selection; a card enlarged in the middle of the screen
-                // must not close an inspected Table or the discard pile, nor drop a play being set up.
+                // must not close an inspected Table or the Played Pile, nor drop a play being set up.
                 if (besidePlayMenu) Act(_session.Cancel);
                 pauseScreen.OpenHowToPlay(card);
             };
@@ -148,9 +163,18 @@ namespace StarCartel.Presentation
         private void OnDestroy()
         {
             if (_pointerClick != null) _pointerClick.performed -= OnPointerClickChanged;
+            FrameSpikeLog.GameEnded();
         }
 
         private void OnApplicationFocus(bool focused) => _pointerPresses.Clear();
+
+        private void InspectPlayedPile()
+        {
+            if (pauseScreen.IsPaused || _session.Screen.ShowsHandoffScreen) return;
+            // Reading public cards is available like card zoom, even while game intents are locked.
+            if (_session.Screen.InputLocked) screenRenderer.PreviewPlayedPile();
+            else Act(_session.InspectPlayedPile);
+        }
 
         private void OnPointerClickChanged(InputAction.CallbackContext context)
         {
@@ -165,9 +189,13 @@ namespace StarCartel.Presentation
             }
             if (!_pointerPresses.TryGetValue(context.control, out var pressed)) return;
             _pointerPresses.Remove(context.control);
-            if (eventPlayer.IsPlaying || pauseScreen.IsPaused || EventSystem.current == null) return;
+            if (pauseScreen.IsPaused || EventSystem.current == null) return;
             var threshold = EventSystem.current.pixelDragThreshold;
             if ((position - pressed).sqrMagnitude >= threshold * threshold) return;
+            // The Vault and the Move Log only show cards and entries, so a touch elsewhere closes them even while events play.
+            screenRenderer.CloseBubblesOutside(position);
+            screenRenderer.CloseCommPodDrawersOutside(position);
+            if (eventPlayer.IsPlaying) return;
             // Cancel before the UI dispatches this release. Redrawing retires its pressed control,
             // so an outside click cannot also select or activate whatever was under it.
             screenRenderer.CancelSelectionOutside(position);
@@ -210,6 +238,8 @@ namespace StarCartel.Presentation
 
         private static HotSeatSession StartSession(GameSetup setup)
         {
+            // Hidden AI decisions of a game of their own, so the first real ones do not pay the JIT cost.
+            AIWarmUp.Run(setup.AIDifficulties);
             HotSeatSession session;
             if (setup.Scenario != null)
             {
@@ -219,30 +249,49 @@ namespace StarCartel.Presentation
             else
             {
                 var seed = setup.SeedFor(GameLaunch.RandomSeed());
-                Debug.Log($"[Star Cartel] Starting a {setup.PlayerCount}-player game with seed {seed}.");
+                if (DeveloperTools.Available)
+                    Debug.Log($"[Star Cartel] Starting a {setup.PlayerCount}-player game with seed {seed}.");
                 session = setup.Start(seed);
             }
             if (DeveloperTools.Available)
             {
-                session.AIDecisionTimed += timing => Debug.Log(timing.ToString());
+                session.AIDecisionTimed += timing =>
+                {
+                    Debug.Log(timing.ToString());
+                    FrameSpikeLog.AIDecided(timing);
+                };
                 if (setup.LogAIReasoning)
                     session.AIDecided += reasoning => Debug.Log($"[Star Cartel] AI reasoning: {reasoning.Describe()}");
             }
             session.AutoEndTurn = GameLaunch.Settings.AutoEndTurn;
+            session.ActionSummaryOn = GameLaunch.Settings.ActionSummaryOn;
+            session.Tips = GameLaunch.Settings.Tips;
+            FrameSpikeLog.GameStarted();
             return session;
         }
 
         /// <summary>
-        /// Stops game time while the pause menu is open. On resuming, draws the screen again with any changed Auto end turn
-        /// setting taken up, which also drops a card left mid-drag back into place; while events play it leaves them
-        /// be, and the setting is taken up once they are played.
+        /// Stops game time while the pause menu is open. On resuming, applies the Action Summary setting before playback
+        /// can offer further summaries. When idle, applies Auto end turn and Tips and draws the screen again, dropping
+        /// a card left mid-drag back into place.
         /// </summary>
         private void OnPausedChanged(bool paused)
         {
             Time.timeScale = paused ? 0f : 1f;
             // The page's spinner is for a search about to run; it must not sit there over the pause menu.
-            if (paused) SetThinkingSignal(false);
-            else Act(TakeUpAutoEndTurn);
+            if (paused)
+            {
+                SetThinkingSignal(false);
+                return;
+            }
+
+            _session.ActionSummaryOn = GameLaunch.Settings.ActionSummaryOn;
+            if (!_session.ActionSummaryOn) screenRenderer.ClearSummaries();
+            Act(() =>
+            {
+                TakeUpAutoEndTurn();
+                _session.Tips = GameLaunch.Settings.Tips;
+            });
         }
 
         private bool _signalledThinking;
@@ -264,12 +313,22 @@ namespace StarCartel.Presentation
             else if (exit == PauseExit.Quit) Application.Quit();
         }
 
+        /// <summary>Resumes the remembered setup, or starts a first match against Vex for the Tutorial Game's Human Player.</summary>
+        private void PlayRealMatch()
+        {
+            if (eventPlayer.IsPlaying) return;
+            var remembered = GameLaunch.Setup;
+            GameLaunch.FadeToGame(remembered != null && !remembered.IsTutorialGame ? remembered
+                : new GameSetup(playerNames: new[] { _setup.PlayerNames[0] }));
+        }
+
         /// <summary>A new game with the same players and settings, from the winner screen.</summary>
         private void PlayAgain()
         {
             if (eventPlayer.IsPlaying) return;
             _setup = _setup.ForNextGame();
             _session = StartSession(_setup);
+            pauseScreen.WarnsBeforeLeaving = !_session.IsTutorialGame;
             Show();
         }
 
@@ -285,6 +344,8 @@ namespace StarCartel.Presentation
         private void Update()
         {
             if (_session == null) return;
+            // The window may have been resized or the safe area changed; the screen is drawn again once no events play.
+            deviceLayout.Refresh();
             // Reduce Motion may be changed on the Settings screen from the pause menu.
             if (GameLaunch.Settings.ReduceMotion != _reduceMotionApplied)
                 ApplyMotion(FeedbackContext.For(_session.Screen, GameLaunch.Settings.ReduceMotion, GameLaunch.Settings.AISpeed));
@@ -295,9 +356,10 @@ namespace StarCartel.Presentation
             }
             if (back.WasPressedThisFrame())
             {
-                // Escape closes an enlarged card before it cancels anything, and cancels before it pauses.
+                // Escape lowers a raised hand first, then dismisses the Vault Shelf, then the other open surfaces.
                 if (pauseScreen.IsPaused) pauseScreen.Back();
-                else if (!screenRenderer.CloseZoom())
+                else if (!screenRenderer.LowerRaisedHand() && !screenRenderer.CloseVaultShelf() && !screenRenderer.CloseMoveLog() && !screenRenderer.CloseZoom()
+                    && !screenRenderer.ClosePlayedPilePreview() && !screenRenderer.CloseNewestCommPodDrawer())
                 {
                     if (!eventPlayer.IsPlaying && _session.Screen.CanCancel) Act(_session.Cancel);
                     else pauseScreen.Back();
@@ -305,7 +367,11 @@ namespace StarCartel.Presentation
                 return;
             }
             if (pauseScreen.IsPaused) return;
+            // Holding the key speeds up the AI Players and the playback; the session decides what that means.
+            // A tap that goes down and up between two frames is still a brief hold: the frame it went down counts as held.
+            _session.SetSpeedUpHeld(speedUp.IsPressed() || speedUp.WasPressedThisFrame());
             if (!_session.Screen.ShowsHandoffScreen) PassTime();
+            ShowAIStepProgress();
             if (DeveloperTools.Available && toggleAutoPlay.WasPressedThisFrame())
             {
                 _autoPlaying = !_autoPlaying;
@@ -314,10 +380,10 @@ namespace StarCartel.Presentation
             }
             if (eventPlayer.IsPlaying)
             {
-                if (speedUp.WasPressedThisFrame())
+                if (_session.Screen.Playback != _playbackSpeed)
                 {
-                    _session.SpeedUpPlayback();
-                    eventPlayer.SetSpeed(_session.Screen.Playback);
+                    _playbackSpeed = _session.Screen.Playback;
+                    eventPlayer.SetSpeed(_playbackSpeed);
                 }
                 return;
             }
@@ -328,7 +394,7 @@ namespace StarCartel.Presentation
                 Act(_session.StepAI);
                 SetThinkingSignal(false);
             }
-            else if (_session.Screen.AIStepDue && (speedUp.WasPressedThisFrame() || Time.unscaledTime >= _nextAIStep))
+            else if (_session.Screen.AIStepDue && (_session.Screen.AIStepInstant || Time.unscaledTime >= _nextAIStep))
             {
                 var thinking = false;
                 Act(() => thinking = _session.BeginAIThinking());
@@ -336,7 +402,8 @@ namespace StarCartel.Presentation
                 else Act(_session.StepAI);
             }
             else if (_autoPlaying && !_session.Screen.AIStepDue && Time.unscaledTime >= _nextAutoPlay) AutoPlay();
-            else if (new Vector2Int(Screen.width, Screen.height) != _drawnForScreenSize) Redraw();
+            else if (new Vector2Int(Screen.width, Screen.height) != _drawnForScreenSize || deviceLayout.Version != _drawnForLayout
+                     || deviceLayout.SafeArea.rect.size != _drawnForAreaSize || Tokens.Type.ScaleVersion != _drawnForTextSize) Redraw();
         }
 
         /// <summary>
@@ -351,7 +418,7 @@ namespace StarCartel.Presentation
             var after = _session.Screen;
             if (ReferenceEquals(before, after) || eventPlayer.IsPlaying) return;
             var onlyTimePassed = after.EventsToPlay.Count == 0 && !after.ShowsHandoffScreen && after.Rejection == before.Rejection
-                && after.Viewer == before.Viewer && after.Panel == before.Panel;
+                && after.Viewer == before.Viewer && after.Panel == before.Panel && after.Tip == before.Tip;
             if (onlyTimePassed) screenRenderer.ShowTimeLeft(after);
             else Show();
         }
@@ -396,33 +463,89 @@ namespace StarCartel.Presentation
             Show();
         }
 
+        /// <summary>
+        /// Like <see cref="Act"/> for a change of the Hand order or Auto-sort, which is also welcome while events play: the
+        /// hand alone is drawn again then, so the events carry on over it.
+        /// </summary>
+        private void ActOnHand(Action intent)
+        {
+            if (!eventPlayer.IsPlaying) { Act(intent); return; }
+            if (pauseScreen.IsPaused) return;
+            var before = _session.Screen;
+            intent();
+            if (!ReferenceEquals(before, _session.Screen)) screenRenderer.RedrawHand(_session.Screen);
+            if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
+        }
+
         /// <summary>Draws the screen again for a new window size, keeping the AI Player's pause where it was.</summary>
         private void Redraw()
         {
             var nextAIStep = _nextAIStep;
             Show();
             _nextAIStep = nextAIStep;
+            ShowAIStepProgress();
         }
 
         /// <summary>Draws the screen, then plays its events over it; once they are played the session unlocks input and the screen is drawn again.</summary>
         private void Show()
         {
+            // The areas' sizes are read while drawing, so the canvas is brought up to date when the window or the layout changed
+            // since the last draw (and on the first). Between two steps nothing moves an area, and rebuilding every text mesh and layout
+            // synchronously at each step is what made a step hitch.
+            var sizeChanged = _drawnForScreenSize != new Vector2Int(Screen.width, Screen.height) || _drawnForLayout != deviceLayout.Version
+                || _drawnForAreaSize != deviceLayout.SafeArea.rect.size
+                || _drawnForTextSize != Tokens.Type.ScaleVersion;
+            _drawnForTextSize = Tokens.Type.ScaleVersion;
             _drawnForScreenSize = new Vector2Int(Screen.width, Screen.height);
-            Canvas.ForceUpdateCanvases();
+            _drawnForLayout = deviceLayout.Version;
+            _drawnForAreaSize = deviceLayout.SafeArea.rect.size;
+            screenRenderer.OneCommPodAtATime = deviceLayout.Layout == ScreenLayout.Portrait;
+            if (sizeChanged)
+                using (FrameSpikeLog.Measure(FramePart.Canvas)) Canvas.ForceUpdateCanvases();
             var screen = _session.Screen;
+            RememberTip(screen);
+            // The Payment Ledger goes when no payer is awaited any more and no payment plays, or the game is hidden or over.
+            if (!eventPlayer.IsPlaying && screen.EventsToPlay.Count == 0 && screen.Ledger == null)
+                eventPlayer.DismissPayment();
             var feedback = FeedbackContext.For(screen, GameLaunch.Settings.ReduceMotion, GameLaunch.Settings.AISpeed);
             ApplyMotion(feedback);
-            AudioService.PlayMusic(screen.WinnerScreen != null ? MusicTrack.VictoryJingle : MusicTrack.GameLoop);
-            screenRenderer.Render(screen, _autoPlaying);
+            AudioService.PlayMusic(screen.WinnerScreen != null || screen.TutorialComplete ? MusicTrack.VictoryJingle : MusicTrack.GameLoop);
+            screenRenderer.SpeedUpHintText = SpeedUpHint.Text(speedUp.GetBindingDisplayString(), Application.isMobilePlatform);
+            using (FrameSpikeLog.Measure(FramePart.Render)) screenRenderer.Render(screen, _autoPlaying);
+            eventPlayer.HidePaidCards();
             Celebrate(screen, feedback);
             // Auto-play waits a moment on each new screen, and longer on the winner screen.
             _nextAutoPlay = Time.unscaledTime + (screen.WinnerScreen != null ? autoPlayRestartDelay : autoPlayInterval);
             var aiStepDelay = GameLaunch.Settings.AIStepDelay;
             _nextAIStep = Time.unscaledTime + aiStepDelay;
+            ShowAIStepProgress();
             if (screen.EventsToPlay.Count > 0 && !eventPlayer.IsPlaying)
             {
+                CountAITurns(screen);
                 eventPlayer.Play(screen, speedUp.GetBindingDisplayString(), aiStepDelay, feedback, OnPlaybackFinished);
             }
+        }
+
+        private Tip? _lastTip;
+
+        /// <summary>A Tip that just showed is seen for good: the settings are saved, so it is not shown again in another run.</summary>
+        private void RememberTip(ScreenModel screen)
+        {
+            if (screen.Tip == _lastTip) return;
+            _lastTip = screen.Tip;
+            if (_lastTip != null) GameLaunch.SaveSettings();
+        }
+
+        private void ShowAIStepProgress() =>
+            screenRenderer.ShowAIStepProgress(_nextAIStep - Time.unscaledTime, GameLaunch.Settings.AIStepDelay);
+
+        /// <summary>Tells the frame-spike log (development builds) about each AI Player's turn that starts in <paramref name="screen"/>'s events.</summary>
+        private void CountAITurns(ScreenModel screen)
+        {
+            if (!DeveloperTools.Available) return;
+            foreach (var gameEvent in screen.EventsToPlay)
+                if (gameEvent is TurnStarted started && _setup.Seats[started.Player.Index] == SeatKind.AIPlayer)
+                    FrameSpikeLog.AITurnStarted();
         }
 
         /// <summary>
@@ -439,6 +562,7 @@ namespace StarCartel.Presentation
             }
             if (_celebrated) return;
             _celebrated = true;
+            FrameSpikeLog.GameEnded();
             _celebration ??= new GameEffects(screenRenderer);
             var cues = Feedback.ForWinnerScreen(screen.WinnerScreen, feedback);
             AudioService.Play(cues);
@@ -457,6 +581,7 @@ namespace StarCartel.Presentation
         private void OnPlaybackFinished()
         {
             TakeUpAutoEndTurn();
+            screenRenderer.OfferSummaries(_session.Screen);
             _session.PlaybackFinished();
             Show();
         }

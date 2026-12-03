@@ -22,7 +22,7 @@ namespace StarCartel.Tests
         /// <summary>Ends the player's turn, discarding filler Money if their hand holds more than seven cards.</summary>
         private static void EndTurn(Game game, PlayerId player)
         {
-            GameAssert.Accepted(game, new EndTurn(player));
+            GameAssert.Accepted(game, new EndTurn(player, forced: true));
             if (!(game.PendingDecision is DiscardDecision decision)) return;
             var filler = game.ViewFor(player).Hand.Where(c => c.Definition.Kind == CardKind.Money).Take(decision.Count);
             GameAssert.Accepted(game, new DiscardCards(player, filler.Select(c => c.InstanceId).ToArray()));
@@ -70,7 +70,7 @@ namespace StarCartel.Tests
 
             var view = game.ViewFor(P0);
             CollectionAssert.DoesNotContain(view.Hand, invasion);
-            Assert.AreEqual(1, view.DiscardPileSize);
+            Assert.AreEqual(1, view.PlayedPileSize);
             Assert.AreEqual(1, view.PlaysThisTurn);
             Assert.AreEqual(2, view.Tax(P0, StarSystemId.Lyra));
             Assert.AreEqual(0, view.Tax(P1, StarSystemId.Lyra));

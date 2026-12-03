@@ -22,46 +22,73 @@ namespace StarCartel.Tests
         private Keyboard _keyboard;
 
         [UnityTest]
+        public IEnumerator HowToPlayFromTheMainMenu_HasAnOpaqueSurface()
+        {
+            yield return OpenMainMenu();
+            yield return Click("HOW TO PLAY");
+
+            var surface = Object.FindObjectsByType<Image>(FindObjectsSortMode.None).Single(image => image.name == "How to Play");
+            yield return PlayModeWait.Until(() => surface.canvasRenderer.GetInheritedAlpha() == 1f, "How to Play to finish opening");
+            Canvas.ForceUpdateCanvases();
+            var texture = surface.sprite.texture;
+            var opacity = texture.GetPixel(texture.width / 2, texture.height / 2).a
+                * surface.color.a * surface.canvasRenderer.GetInheritedAlpha();
+            Assert.That(opacity, Is.GreaterThanOrEqualTo(0.95f));
+        }
+
+        [UnityTest]
         public IEnumerator TheMainMenu_HasHowToPlay_BetweenStartGameAndSettings_OpeningAtPageOne()
         {
             yield return OpenMainMenu();
 
-            var start = ButtonLabelled("START GAME");
+            var start = ButtonLabelled("LAUNCH");
             var howToPlay = ButtonLabelled("HOW TO PLAY");
             var settings = ButtonLabelled("SETTINGS");
             Assert.IsNotNull(howToPlay, "The main menu has a HOW TO PLAY button.");
-            Assert.Less(X(start), X(howToPlay), "HOW TO PLAY comes after START GAME.");
+            Assert.Less(X(start), X(howToPlay), "HOW TO PLAY comes after LAUNCH.");
             Assert.Less(X(howToPlay), X(settings), "HOW TO PLAY comes before SETTINGS.");
 
             yield return Click("HOW TO PLAY");
 
             Assert.IsTrue(Shows("Goal"), "How to Play opens at its first page.");
-            Assert.IsTrue(Shows("1 / 22"), "The counter reads page 1 of 22.");
-            foreach (var section in new[] { "Basics", "Paying", "Planets", "Actions", "Tax Levies", "Fine print" })
-                Assert.IsNotNull(ButtonLabelled(section), $"The section list shows {section}.");
+            Assert.IsTrue(Shows("1 / 6"), "The counter reads page 1 of the 6 Basics pages.");
+            foreach (var tab in new[] { "Basics", "Reference" })
+                Assert.IsNotNull(ButtonLabelled(tab), $"The tab list shows {tab}.");
+            var heading = Object.FindObjectsByType<TMP_Text>(FindObjectsSortMode.None).Single(t => t.name == "Heading" && t.text == "HOW TO PLAY");
+            heading.ForceMeshUpdate();
+            Assert.IsFalse(heading.isTextTruncated, "The How to Play heading is shown in full.");
+            Assert.LessOrEqual(heading.preferredWidth, heading.rectTransform.rect.width + 1f);
+
         }
 
         [UnityTest]
-        public IEnumerator TheNextButton_TheArrowKeys_AndTheSections_TurnThePages()
+        public IEnumerator TheNextButton_TheArrowKeys_AndTheTabs_TurnThePages()
         {
             yield return OpenMainMenu();
             yield return Click("HOW TO PLAY");
 
             yield return Click((RectTransform)ButtonNamed("Next").transform);
-            Assert.IsTrue(Shows("2 / 22") && Shows("Your turn"), "Clicking > moves to page 2.");
+            Assert.IsTrue(Shows("2 / 6") && Shows("Your Turn"), "Clicking > moves to page 2.");
 
             yield return Tap(_keyboard.rightArrowKey);
-            Assert.IsTrue(Shows("3 / 22") && Shows("Three ways to play a card"), "The right arrow key turns to the next page.");
+            Assert.IsTrue(Shows("3 / 6") && Shows("Planets & Star Systems"), "The right arrow key turns to the next page.");
 
             yield return Tap(_keyboard.leftArrowKey);
-            Assert.IsTrue(Shows("2 / 22"), "The left arrow key turns to the previous page.");
+            Assert.IsTrue(Shows("2 / 6"), "The left arrow key turns to the previous page.");
 
-            yield return Click("Actions");
-            Assert.IsTrue(Shows("11 / 22") && Shows("System Invasion"), "Clicking a section opens its first page.");
+            yield return Click("Reference");
+            Assert.IsTrue(Shows("1 / 14") && Shows("Three ways to play a card"), "Clicking a tab opens its first page, counted within the tab.");
+
+            yield return Tap(_keyboard.rightArrowKey);
+            Assert.IsTrue(Shows("2 / 14") && Shows("Dual Planet"), "The arrow keys page within the Reference tab.");
 
             yield return Click("Basics");
+            Assert.IsTrue(Shows("1 / 6") && Shows("Goal"), "Going back to Basics opens its first page.");
             yield return Tap(_keyboard.leftArrowKey);
-            Assert.IsTrue(Shows("1 / 22"), "The first page has no page before it.");
+            Assert.IsTrue(Shows("1 / 6"), "The first page has no page before it.");
+
+            for (var i = 0; i < 8; i++) yield return Tap(_keyboard.rightArrowKey);
+            Assert.IsTrue(Shows("6 / 6") && Shows("Raise Shields"), "Paging stops at the last Basics page and does not run on into Reference.");
         }
 
         [UnityTest]
@@ -72,15 +99,15 @@ namespace StarCartel.Tests
             yield return Click((RectTransform)ButtonNamed("Next").transform);
 
             yield return Tap(_keyboard.escapeKey);
-            Assert.IsFalse(Shows("2 / 22"), "Escape closes How to Play.");
-            Assert.IsNotNull(ButtonLabelled("START GAME"), "Back on the main menu.");
+            Assert.IsFalse(Shows("2 / 6"), "Escape closes How to Play.");
+            Assert.IsNotNull(ButtonLabelled("LAUNCH"), "Back on the main menu.");
 
             yield return Click("HOW TO PLAY");
-            Assert.IsTrue(Shows("1 / 22"), "How to Play opens at page 1 again.");
+            Assert.IsTrue(Shows("1 / 6"), "How to Play opens at page 1 again.");
 
             yield return Click((RectTransform)ButtonNamed("Close").transform);
-            Assert.IsFalse(Shows("1 / 22"), "The X closes How to Play.");
-            Assert.IsNotNull(ButtonLabelled("START GAME"), "Back on the main menu.");
+            Assert.IsFalse(Shows("1 / 6"), "The X closes How to Play.");
+            Assert.IsNotNull(ButtonLabelled("LAUNCH"), "Back on the main menu.");
         }
 
         [UnityTest]
@@ -103,7 +130,7 @@ namespace StarCartel.Tests
 
                 yield return Click(rect);
                 yield return Click(rect, _mouse.rightButton);
-                Assert.IsTrue(Shows("1 / 22") && Shows("Goal"), $"Clicking {card.name} leaves How to Play as it is.");
+                Assert.IsTrue(Shows("1 / 6") && Shows("Goal"), $"Clicking {card.name} leaves How to Play as it is.");
             }
         }
 
@@ -126,7 +153,7 @@ namespace StarCartel.Tests
 
         private static Button ButtonLabelled(string label) =>
             Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
-                .FirstOrDefault(b => b.isActiveAndEnabled && b.GetComponentInChildren<TMP_Text>()?.text == label);
+                .FirstOrDefault(b => b.isActiveAndEnabled && b.LabelText() == label);
 
         private static Button ButtonNamed(string name) =>
             Object.FindObjectsByType<Button>(FindObjectsSortMode.None).First(b => b.isActiveAndEnabled && b.name == name);

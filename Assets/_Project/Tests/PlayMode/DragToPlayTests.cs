@@ -20,6 +20,40 @@ namespace StarCartel.Tests
     /// <summary>Dragging hand cards on the Game scene with simulated mouse and touch pointers.</summary>
     public class DragToPlayTests : PlayModeInputFixture
     {
+        [UnityTest]
+        public IEnumerator OverTheVault_TheHeldCardKeepsItsSizeAndOpacity_AndTheZoneLightsUp()
+        {
+            yield return OpenGame();
+            var card = HandCard("money.3");
+            var scale = card.localScale;
+            var grab = ClickablePoint(card);
+            yield return Press(grab);
+            yield return MoveTo(grab, ScreenCentre(Renderer().DropAreaOf(DropZone.Vault)));
+            Assert.AreEqual(scale, card.localScale, "The held card keeps its hand size over a Drop Zone.");
+            var appearanceOverZone = card.GetComponent<CanvasGroup>();
+            Assert.IsTrue(appearanceOverZone == null || appearanceOverZone.alpha == 1f,
+                "The held card stays fully opaque over a Drop Zone.");
+            var vaultLight = Lights().Single(l => l.transform.IsChildOf(Renderer().DropAreaOf(DropZone.Vault)));
+            var overColour = vaultLight.color;
+            var label = Label();
+            StringAssert.Contains("+3", label.GetComponentInChildren<TMP_Text>().text);
+            Assert.Greater(label.GetComponent<Canvas>().sortingOrder, card.GetComponent<Canvas>().sortingOrder);
+            var text = label.GetComponentInChildren<TMP_Text>();
+            Assert.GreaterOrEqual(text.fontSize, 24f);
+            var labelCorners = new Vector3[4];
+            ((RectTransform)label.transform).GetWorldCorners(labelCorners);
+            var cardCorners = new Vector3[4];
+            card.GetWorldCorners(cardCorners);
+            Assert.LessOrEqual(labelCorners.Max(c => c.y), cardCorners.Min(c => c.y), "The label lies below the held card.");
+            yield return MoveTo(ScreenCentre(Renderer().DropAreaOf(DropZone.Vault)), ScreenCentre(Hand()));
+            Assert.Greater(overColour.a, vaultLight.color.a, "The zone brightens only while the card is over it.");
+            Assert.AreEqual(scale.x, card.localScale.x, 0.01f);
+            yield return null;
+            var appearance = card.GetComponent<CanvasGroup>();
+            Assert.IsTrue(appearance == null || appearance.alpha == 1f, "The fade is undone and adds nothing that stays on the card.");
+            Release();
+        }
+
         private static readonly PlayerId Viewer = new PlayerId(0);
         private Mouse _mouse;
         private bool _reduceMotionBefore;
@@ -29,6 +63,29 @@ namespace StarCartel.Tests
         {
             GameLaunch.Setup = null;
             GameLaunch.Settings.ReduceMotion = _reduceMotionBefore;
+        }
+
+        [UnityTest]
+        public IEnumerator MouseNoOpDrop_RestoresTheHoverWithoutLeavingTheCard()
+        {
+            yield return OpenGame();
+            var card = HandCard("money.3");
+            var juice = card.GetComponent<CardJuice>();
+            var drag = card.GetComponent<CardDrag>();
+            var grab = ClickablePoint(card);
+            Set(_mouse.position, grab);
+            yield return new WaitForSecondsRealtime(0.4f);
+            var home = card.anchoredPosition - Vector2.up * CardJuice.HoverLift;
+            // Keep the same drawn card on a no-op drop, rather than replacing it with a redraw.
+            drag.Init(_ => { card.anchoredPosition = home; drag.PutDown(); });
+            yield return Press(grab);
+            yield return MoveTo(grab, grab + Vector2.right * 18f);
+            Assert.IsTrue(drag.IsHeld, "The Input System has started a real mouse drag.");
+            Release();
+            yield return new WaitForSecondsRealtime(0.4f);
+            Assert.IsFalse(drag.IsHeld);
+            Assert.Greater(juice.Hover, 0.9f, "Releasing a no-op drag under the mouse restores the lift without another enter.");
+            Assert.IsFalse(Object.FindFirstObjectByType<CardZoom>().IsOpen);
         }
 
         [UnityTest]
@@ -93,6 +150,7 @@ namespace StarCartel.Tests
             ExecuteEvents.Execute(card.gameObject, touch, ExecuteEvents.endDragHandler);
             yield return WaitForPlayback();
 
+            vault.GetComponent<VaultBubble>().SetOpen(true);
             Assert.IsTrue(vault.GetComponentsInChildren<CardView>().Any(c => c != null && c.isActiveAndEnabled && c.name == cardName),
                 "The card goes to the Vault where it was shown.");
             Assert.IsFalse(Hand().GetComponentsInChildren<CardView>().Any(c => c != null && c.isActiveAndEnabled && c.name == cardName));
@@ -156,8 +214,36 @@ namespace StarCartel.Tests
             yield return WaitForPlayback();
 
             Assert.IsEmpty(Lights(), "The lights go out when the card is let go.");
+            vault.GetComponent<VaultBubble>().SetOpen(true);
             Assert.IsTrue(vault.GetComponentsInChildren<CardView>().Any(c => c != null && c.isActiveAndEnabled && c.name == cardName), "The card is in the Vault.");
             Assert.IsFalse(Hand().GetComponentsInChildren<CardView>().Any(c => c != null && c.isActiveAndEnabled && c.name == cardName), "The card left the hand.");
+        }
+
+        [UnityTest]
+        public IEnumerator ACardDroppedOnTheVault_FliesIntoTheVaultIcon_AsAClickDoes([Values(false, true)] bool portrait)
+        {
+            yield return OpenGame(portrait: portrait);
+            var vault = Renderer().DropAreaOf(DropZone.Vault);
+            var card = HandCard("money.3");
+            var grab = ClickablePoint(card);
+            yield return Press(grab);
+            yield return MoveTo(grab, ScreenCentre(vault));
+            Release();
+            var flights = GameObject.Find("Flights").transform;
+            var target = vault.TransformPoint(vault.rect.center);
+            var nearest = float.MaxValue;
+            var seen = false;
+            for (var elapsed = 0f; elapsed < 3f; elapsed += Time.unscaledDeltaTime)
+            {
+                foreach (var ghost in flights.GetComponentsInChildren<CardView>(false))
+                {
+                    seen = true;
+                    nearest = Mathf.Min(nearest, Vector3.Distance(ghost.transform.position, target));
+                }
+                yield return null;
+            }
+            Assert.IsTrue(seen, "The dropped card flies.");
+            Assert.Less(nearest, 12f, "The dropped card ends its flight on the middle of the Vault icon, as a click's does.");
         }
 
         [UnityTest]
@@ -225,24 +311,25 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator DraggingAPlanetOntoAPlanetGroup_LightsTheTableAndTheUnassignedRoguePlanet_AndDroppingPlacesIt()
+        public IEnumerator DraggingAPlanetThatOnlyJoinsAGroup_LightsItsColumnAndTheUnassignedRoguePlanet_ButNotTheFloor_AndDroppingOnTheColumnPlacesIt()
         {
             yield return OpenGame();
             var card = HandCard("planet.orion");
             var cardName = card.name;
-            var table = Renderer().DropAreaOf(DropZone.Table);
+            var floor = Renderer().DropAreaOf(DropZone.Table);
             var group = Renderer().DropAreaOf(DropZone.OfPlanetGroup(StarSystemId.Orion));
             var unassigned = Renderer().DropAreaOf(DropZone.OfUnassignedRoguePlanet(0));
-            Assert.IsNotNull(group, "The Orion group has a Drop Zone area on the Table.");
-            Assert.IsNotNull(unassigned, "The Unassigned Rogue Planet has a Drop Zone area on the Table.");
+            Assert.IsTrue(Renderer().FloorColumns.Contains(group), "The Orion Planet Group is a column of the Holo Floor.");
+            Assert.IsTrue(Renderer().FloorColumns.Contains(unassigned), "The Unassigned Rogue Planets are a column of the Holo Floor.");
             var grab = ClickablePoint(card);
 
             yield return Press(grab);
             yield return MoveTo(grab, ScreenCentre(group));
 
-            Assert.AreEqual(2, Lights().Count, "The Table and the Unassigned Rogue Planet light up.");
-            Assert.IsTrue(Lights().Any(l => l.transform.parent == table), "The Table is lit.");
-            Assert.IsTrue(Lights().Any(l => l.transform.parent == unassigned), "The Unassigned Rogue Planet is lit.");
+            Assert.AreEqual(2, Lights().Count, "Only the Orion column and the Unassigned Rogue Planet column light up.");
+            Assert.IsTrue(Lights().Any(l => l.transform.parent == group), "The fitting column is lit.");
+            Assert.IsTrue(Lights().Any(l => l.transform.parent == unassigned), "The Unassigned Rogue Planet column is lit.");
+            Assert.IsFalse(Lights().Any(l => l.transform.parent == floor), "The floor is not lit: the Planet would only join the Orion group.");
             StringAssert.StartsWith("Place in Orion", Label().GetComponentInChildren<TMP_Text>().text);
 
             Release();
@@ -250,7 +337,156 @@ namespace StarCartel.Tests
 
             Assert.IsEmpty(Lights());
             Assert.IsFalse(Hand().GetComponentsInChildren<CardView>().Any(c => c != null && c.isActiveAndEnabled && c.name == cardName), "The card left the hand.");
-            Assert.IsTrue(table.GetComponentsInChildren<CardView>().Any(c => c != null && c.isActiveAndEnabled && c.name == cardName), "The card is on the Table.");
+            var held = Renderer().FloorColumns.Single(n => n.name == "Column Orion").GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Held");
+            Assert.AreEqual("2/4", held.text, "The Planet joined the Orion column of the Holo Floor.");
+        }
+
+        [UnityTest]
+        public IEnumerator AfterDroppingAPlanetOnAColumn_NoDropZoneIsLit_OnTheScreenOrInTheFloor([Values(false, true)] bool portrait)
+        {
+            yield return OpenGame(portrait: portrait);
+            var card = HandCard("planet.orion");
+            var group = Renderer().DropAreaOf(DropZone.OfPlanetGroup(StarSystemId.Orion));
+            var grab = ClickablePoint(card);
+
+            yield return Press(grab);
+            yield return MoveTo(grab, ScreenCentre(group));
+            Assert.IsNotEmpty(Lights(), "Lit while the card is held.");
+            Release();
+            yield return WaitForPlayback();
+            yield return new WaitForSecondsRealtime(0.5f);
+
+            Assert.IsEmpty(AllLights(), "No Drop Zone light is left, active or not.");
+            Assert.IsEmpty(Renderer().HoloFloor.GetComponentsInChildren<Image>(true).Where(i => i.name == "DropHighlight" || i.name == "DropLabel"),
+                "The Holo Floor shows no light with nothing held.");
+        }
+
+        [UnityTest]
+        public IEnumerator AfterDroppingAMoneyCardOnTheVault_NoDropZoneIsLit_AndNoFloorColumnIsTinted([Values(false, true)] bool portrait)
+        {
+            yield return OpenGame(portrait: portrait);
+            var card = HandCard("money.3");
+            var grab = ClickablePoint(card);
+
+            yield return Press(grab);
+            yield return MoveTo(grab, ScreenCentre(Renderer().DropAreaOf(DropZone.Vault)));
+            Assert.IsNotEmpty(Lights(), "Lit while the card is held.");
+            Release();
+            yield return WaitForPlayback();
+            yield return new WaitForSecondsRealtime(0.5f);
+
+            Assert.IsEmpty(AllLights(), "No Drop Zone light is left after a drop on the Vault.");
+            Assert.IsEmpty(Renderer().FloorColumns.Where(c => c.GetComponent<Outline>() != null && c.GetComponent<Image>().color.a > 0f).Select(c => $"{c.name} {c.GetComponent<Image>().color} {c.GetComponent<Outline>().effectColor}").ToArray(),
+                "No Holo Floor column is lit or tinted with nothing held.");
+        }
+
+        [UnityTest]
+        public IEnumerator AfterACancelledDrag_NoDropZoneIsLit([Values(false, true)] bool portrait)
+        {
+            yield return OpenGame(portrait: portrait);
+            var card = HandCard("planet.orion");
+            var group = Renderer().DropAreaOf(DropZone.OfPlanetGroup(StarSystemId.Orion));
+            var grab = ClickablePoint(card);
+
+            yield return Press(grab);
+            yield return MoveTo(grab, ScreenCentre(group));
+            Assert.IsNotEmpty(Lights(), "Lit while the card is held.");
+            // Back over a lit zone, then let go on nothing: the drag is cancelled.
+            yield return MoveTo(ScreenCentre(group), new Vector2(Screen.width * 0.5f, Screen.height * 0.5f));
+            Release();
+            yield return WaitForPlayback();
+            yield return new WaitForSecondsRealtime(0.5f);
+
+            Assert.IsEmpty(AllLights(), "No Drop Zone light is left after a cancelled drag.");
+            Assert.IsFalse(CardDrag.AnyHeld, "Nothing is held.");
+        }
+
+        [UnityTest]
+        public IEnumerator ALitPlanetGroup_GlowStaysInsideItsColumn_OutlineIncluded([Values(false, true)] bool portrait)
+        {
+            yield return OpenGame(portrait: portrait);
+            var card = HandCard("planet.orion");
+            var group = Renderer().DropAreaOf(DropZone.OfPlanetGroup(StarSystemId.Orion));
+            var grab = ClickablePoint(card);
+
+            yield return Press(grab);
+            yield return MoveTo(grab, ScreenCentre(group));
+
+            var light = Lights().Single(l => l.transform.parent == group);
+            var corners = new Vector3[4];
+            ((RectTransform)light.transform).GetWorldCorners(corners);
+            var outline = light.GetComponent<Outline>();
+            var spill = outline == null ? 0f : Mathf.Max(Mathf.Abs(outline.effectDistance.x), Mathf.Abs(outline.effectDistance.y));
+            var low = group.InverseTransformPoint(corners[0]);
+            var high = group.InverseTransformPoint(corners[2]);
+            var bounds = group.rect;
+            Assert.GreaterOrEqual(low.x - spill, bounds.xMin - 0.01f, "Glow stays right of the column's left edge.");
+            Assert.GreaterOrEqual(low.y - spill, bounds.yMin - 0.01f, "Glow stays above the column's bottom edge.");
+            Assert.LessOrEqual(high.x + spill, bounds.xMax + 0.01f, "Glow stays left of the column's right edge.");
+            Assert.LessOrEqual(high.y + spill, bounds.yMax + 0.01f, "Glow stays below the column's top edge.");
+            Release();
+            yield return WaitForPlayback();
+        }
+
+        /// <summary>Player 1 has placed a Phoenix Planet and holds a Dual Planet of Phoenix and Orion, which joins that group or starts an Orion one.</summary>
+        private static Scenario PhoenixGroupAndAPhoenixOrionDual()
+        {
+            var definitions = DeckFactory.CreateDeck();
+            var deck = Enumerable.Repeat(definitions.First(d => d.Id == "money.1"), 40).ToArray();
+            deck[0] = definitions.First(d => d.Id == "planet.phoenix");
+            deck[2] = definitions.First(d => d.Id == "dual.phoenix-orion");
+            return new Scenario("Phoenix and a Dual Planet", "A Phoenix group and a Dual Planet in hand.", 2, deck, new System.Func<Game, Command>[]
+            {
+                g => new PlacePlanet(Viewer, g.ViewFor(Viewer).Hand.First(c => c.Definition.Id == "planet.phoenix").InstanceId, StarSystemId.Phoenix),
+            });
+        }
+
+        [UnityTest]
+        public IEnumerator DraggingAPlanetThatCouldJoinOrStartAGroup_LightsTheColumnAndTheFloor_AndDroppingOnEmptyFloorStartsTheNewGroup()
+        {
+            yield return OpenGame(PhoenixGroupAndAPhoenixOrionDual());
+            var card = HandCard("dual.phoenix-orion");
+            var cardName = card.name;
+            var phoenix = Renderer().DropAreaOf(DropZone.OfPlanetGroup(StarSystemId.Phoenix));
+            var grab = ClickablePoint(card);
+
+            yield return Press(grab);
+            yield return MoveTo(grab, ScreenCentre(phoenix));
+            var floor = Renderer().DropAreaOf(DropZone.Table);
+            Assert.IsTrue(floor.IsChildOf(Renderer().HoloFloor), "The Table's Drop Zone is the Holo Floor.");
+            Assert.AreEqual(2, Lights().Count, "The Phoenix column and the floor light up.");
+            Assert.IsTrue(Lights().Any(l => l.transform.parent == phoenix), "The fitting column is lit.");
+            Assert.IsTrue(Lights().Any(l => l.transform.parent == floor), "The whole floor is lit: it starts an Orion group.");
+            yield return MoveTo(ScreenCentre(phoenix), EmptyFloorPoint());
+            StringAssert.StartsWith("Place in Orion", Label().GetComponentInChildren<TMP_Text>().text);
+            Release();
+            yield return WaitForPlayback();
+
+            Assert.IsFalse(Hand().GetComponentsInChildren<CardView>().Any(c => c != null && c.isActiveAndEnabled && c.name == cardName), "The card left the hand.");
+            Assert.IsTrue(Renderer().FloorColumns.Any(n => n.name == "Column Orion"), "A new Orion Planet Group joined the floor.");
+            var held = Renderer().FloorColumns.Single(n => n.name == "Column Phoenix").GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Held");
+            Assert.AreEqual("1/2", held.text, "The Phoenix group is unchanged.");
+        }
+
+        [UnityTest]
+        public IEnumerator DraggingAPlanetThatFitsNoColumn_LightsTheWholeFloor_AndDroppingAnywhereOnItStartsANewPlanetGroup()
+        {
+            yield return OpenGame();
+            var card = HandCard("planet.andromeda");
+            var floor = Renderer().DropAreaOf(DropZone.Table);
+            var grab = ClickablePoint(card);
+
+            yield return Press(grab);
+            yield return MoveTo(grab, ScreenCentre(Renderer().DropAreaOf(DropZone.OfPlanetGroup(StarSystemId.Orion))));
+
+            Assert.IsTrue(floor.IsChildOf(Renderer().HoloFloor), "The Table's Drop Zone is the Holo Floor.");
+            Assert.IsTrue(Lights().Any(l => l.transform.parent == floor), "The whole floor is lit.");
+            Assert.IsFalse(Lights().Any(l => l.transform.parent == Renderer().DropAreaOf(DropZone.OfPlanetGroup(StarSystemId.Orion))), "The Orion column does not light up: the Planet fits no Planet Group.");
+            StringAssert.StartsWith("Place in Andromeda", Label().GetComponentInChildren<TMP_Text>().text);
+            Release();
+            yield return WaitForPlayback();
+
+            Assert.IsTrue(Renderer().FloorColumns.Any(n => n.name == "Column Andromeda"), "A new Planet Group joined the floor.");
         }
 
         [UnityTest]
@@ -345,6 +581,7 @@ namespace StarCartel.Tests
             yield return WaitForPlayback();
 
             Assert.IsEmpty(Lights());
+            vault.GetComponent<VaultBubble>().SetOpen(true);
             Assert.IsTrue(vault.GetComponentsInChildren<CardView>().Any(c => c != null && c.isActiveAndEnabled && c.name == cardName), "The held card was still dropped in the Vault.");
         }
 
@@ -372,13 +609,13 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator DiscardDrops_MarkTwoCards_AllowReturningOneToTheHand_AndOnlyTheButtonDiscardsThem()
+        public IEnumerator PlayedPileDrops_MarkTwoCards_AllowReturningOneToTheHand_AndOnlyTheButtonDiscardsThem()
         {
             yield return OpenGame(Scenarios.OverTheHandLimit);
             var before = HandNames();
             var moneyName = HandCard("money.5").name;
             var planetName = HandCard("planet.lyra").name;
-            var pile = Renderer().DropAreaOf(DropZone.DiscardPile);
+            var pile = Renderer().DropAreaOf(DropZone.PlayedPile);
 
             yield return DragCard(HandCard("money.5"), ScreenCentre(pile));
             Assert.IsTrue(HasDiscardTag(HandCard("money.5")));
@@ -403,11 +640,13 @@ namespace StarCartel.Tests
             Release(_mouse.leftButton);
             yield return WaitForPlayback();
 
-            var discarded = pile.GetComponentsInChildren<CardView>().Select(c => c.name).ToArray();
+            pile.GetComponentInChildren<Button>().onClick.Invoke();
+            yield return null;
+            var discarded = Renderer().OverlayArea.GetComponentsInChildren<CardView>().Select(c => c.name).ToArray();
             CollectionAssert.Contains(discarded, moneyName);
             CollectionAssert.Contains(discarded, planetName);
             Assert.IsFalse(Object.FindObjectsByType<HoloButton>(FindObjectsSortMode.None)
-                .Any(b => b.isActiveAndEnabled && b.GetComponentInChildren<TMP_Text>()?.text == "DISCARD"));
+                .Any(b => b.isActiveAndEnabled && b.LabelText() == "DISCARD"));
         }
 
         private IEnumerator DragCard(RectTransform card, Vector2 to)
@@ -420,10 +659,13 @@ namespace StarCartel.Tests
             yield return null;
         }
 
+        /// <summary>The Holo Floor column with this name, whose cards lie face up in it.</summary>
+        private static RectTransform Column(string name) => Renderer().FloorColumns.Single(n => n.name == name);
+
         private static bool HasDiscardTag(RectTransform card) => card.GetComponentsInChildren<TMP_Text>().Any(t => t.text == "DISCARD");
 
         private static HoloButton DiscardButton() => Object.FindObjectsByType<HoloButton>(FindObjectsSortMode.None)
-            .Single(b => b.isActiveAndEnabled && b.GetComponentInChildren<TMP_Text>()?.text == "DISCARD");
+            .Single(b => b.isActiveAndEnabled && b.LabelText() == "DISCARD");
 
         private static void Redraw() => typeof(GameScreen).GetMethod("Redraw", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
             .Invoke(Object.FindFirstObjectByType<GameScreen>(), null);
@@ -443,11 +685,10 @@ namespace StarCartel.Tests
                     g => new EndTurn(Viewer), g => new EndTurn(new PlayerId(1)),
                 });
             yield return OpenGame(scenario);
-            var table = Renderer().TableOf(Viewer);
-            var dual = (RectTransform)table.GetComponentsInChildren<CardDrag>().Single(d => d.name.StartsWith("dual.phoenix-orion#")).transform;
-            var name = dual.name;
-            Assert.IsNull(table.GetComponentsInChildren<CardView>().Single(c => c.name.StartsWith("planet.phoenix#"))
+            Assert.IsNull(Column("Column Phoenix").GetComponentsInChildren<CardView>().Single(c => c.name.StartsWith("planet.phoenix#"))
                 .GetComponent<CardDrag>(), "An ordinary Planet cannot be dragged.");
+            var dual = (RectTransform)Column("Column Orion").GetComponentsInChildren<CardDrag>().Single(d => d.name.StartsWith("dual.phoenix-orion#")).transform;
+            var name = dual.name;
             var target = Renderer().DropAreaOf(DropZone.OfPlanetGroup(StarSystemId.Phoenix));
             var grab = ClickablePoint(dual);
             yield return Press(grab);
@@ -457,24 +698,24 @@ namespace StarCartel.Tests
             yield return WaitForPlayback();
             Assert.IsFalse(Object.FindObjectsByType<TMP_Text>(FindObjectsSortMode.None)
                 .Any(t => t.isActiveAndEnabled && t.text == "CONFIRM"));
-            target = Renderer().DropAreaOf(DropZone.OfPlanetGroup(StarSystemId.Phoenix));
-            var moved = table.GetComponentsInChildren<CardView>().Single(c => c.name == name);
-            Assert.AreEqual(target.anchoredPosition.x + (target.rect.width - ((RectTransform)moved.transform).rect.width * moved.transform.localScale.x) / 2f,
-                ((RectTransform)moved.transform).anchoredPosition.x, 1f, "The Dual Planet is drawn in the Phoenix column.");
+            var column = Renderer().FloorColumns.Single();
+            Assert.AreEqual("Column Phoenix", column.name, "The Orion column is gone and the Dual Planet joined Phoenix.");
+            Assert.AreEqual("2/2", column.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Held").text);
+            Assert.IsTrue(column.GetComponentsInChildren<CardView>().Any(c => c.name == name), "The Dual Planet lies in the Phoenix column.");
         }
 
         [UnityTest]
-        public IEnumerator DroppingBountyOnTheDiscardPile_LightsIt_ThenChoosesAPlayerAndConfirms()
+        public IEnumerator DroppingBountyOnThePlayedPile_LightsIt_ThenChoosesAPlayerAndConfirms()
         {
             yield return OpenGame(Scenarios.ActionsToPlay, 3);
             var card = HandCard("action.bounty");
             var cardName = card.name;
             var grab = ClickablePoint(card);
-            var discard = Renderer().DropAreaOf(DropZone.DiscardPile);
+            var playedPile = Renderer().DropAreaOf(DropZone.PlayedPile);
 
             yield return Press(grab);
-            yield return MoveTo(grab, ScreenCentre(discard));
-            Assert.IsTrue(Lights().Any(l => l.transform.parent == discard), "The discard pile lights up for Bounty.");
+            yield return MoveTo(grab, ScreenCentre(playedPile));
+            Assert.IsTrue(Lights().Any(l => l.transform.parent == playedPile), "The Played Pile lights up for Bounty.");
             Assert.AreEqual("Play Bounty", Label().GetComponentInChildren<TMP_Text>().text);
             Release();
             yield return null;
@@ -483,7 +724,7 @@ namespace StarCartel.Tests
             Assert.IsTrue(Shows("Choose a player"));
             Assert.IsTrue(Hand().GetComponentsInChildren<CardView>().Any(c => c.name == cardName), "Bounty waits in the hand until confirmed.");
             var target = Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
-                .First(b => b.isActiveAndEnabled && b.GetComponentInChildren<TMP_Text>()?.text == "PLAYER 2");
+                .First(b => b.isActiveAndEnabled && b.LabelText() == "PLAYER 2");
             yield return Press(ScreenCentre((RectTransform)target.transform));
             Release();
             yield return null;
@@ -500,7 +741,7 @@ namespace StarCartel.Tests
 
         private IEnumerator OpenGame(string scenario, int playerCount = 2) => OpenGame(Scenarios.Find(scenario), playerCount);
 
-        private IEnumerator OpenGame(Scenario scenario = null, int playerCount = 2)
+        private IEnumerator OpenGame(Scenario scenario = null, int playerCount = 2, bool portrait = false)
         {
             var seats = Enumerable.Repeat(SeatKind.HumanPlayer, playerCount).ToArray();
             GameLaunch.Setup = new GameSetup(scenario ?? Scenarios.Find(Scenarios.PlanetsToPlace), openHands: true, seats: seats);
@@ -511,7 +752,38 @@ namespace StarCartel.Tests
             var module = Object.FindFirstObjectByType<InputSystemUIInputModule>();
             module.enabled = false;
             module.enabled = true;
+            if (portrait) yield return UsePhoneScreen();
             yield return WaitForPlayback();
+        }
+
+        /// <summary>Lays the screen out as on a phone held upright, in world space so that screen points follow the canvas.</summary>
+        private static IEnumerator UsePhoneScreen()
+        {
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var canvas = layout.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            const int width = 720;
+            const int height = 1280;
+            layout.Simulate(DevicePlatform.Mobile, 360f, new Vector2Int(width, height), new Rect(0f, 0f, width, height));
+            var scaler = layout.GetComponent<CanvasScaler>();
+            var reference = scaler.referenceResolution;
+            var scale = Mathf.Exp(Mathf.Lerp(Mathf.Log(width / reference.x), Mathf.Log(height / reference.y), scaler.matchWidthOrHeight));
+            var rect = (RectTransform)canvas.transform;
+            rect.sizeDelta = new Vector2(width, height) / scale;
+            // The whole phone screen is shrunk to lie inside the game window, so every point of it is a point of the screen.
+            var fit = Mathf.Min(1f, Mathf.Min(Screen.width / (float)width, Screen.height / (float)height));
+            rect.localScale = new Vector3(fit, fit, 1f);
+            rect.position = new Vector3(Screen.width / 2f, Screen.height / 2f, 0f);
+            // A camera that maps one world unit to one screen pixel lets the pointer reach the world-space canvas.
+            var camera = new GameObject("Phone screen camera", typeof(Camera)).GetComponent<Camera>();
+            camera.orthographic = true;
+            camera.orthographicSize = Screen.height / 2f;
+            camera.transform.position = new Vector3(Screen.width / 2f, Screen.height / 2f, -100f);
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            canvas.worldCamera = camera;
+            yield return null;
+            yield return null;
+            Canvas.ForceUpdateCanvases();
         }
 
         private static IEnumerator WaitForPlayback()
@@ -557,8 +829,24 @@ namespace StarCartel.Tests
         private static List<Image> Lights() => Object.FindObjectsByType<Image>(FindObjectsSortMode.None)
             .Where(i => i.isActiveAndEnabled && i.name == "DropHighlight").ToList();
 
-        private static GameObject Label() => Object.FindObjectsByType<Image>(FindObjectsSortMode.None)
-            .FirstOrDefault(i => i.name == "DropLabel" && i.gameObject.activeInHierarchy)?.gameObject;
+        /// <summary>Every Drop Zone light that still exists, active or not.</summary>
+        private static List<Image> AllLights() => Resources.FindObjectsOfTypeAll<Image>()
+            .Where(i => i.gameObject.scene.IsValid() && (i.name == "DropHighlight" || i.name == "DropLabel")).ToList();
+
+        private static GameObject Label()
+        {
+            var label = Object.FindObjectsByType<Image>(FindObjectsSortMode.None).FirstOrDefault(i => i.name == "DropLabel" && i.gameObject.activeInHierarchy);
+            return label != null ? label.gameObject : null;
+        }
+
+        /// <summary>A point of the Holo Floor that lies on no column: near its bottom right corner.</summary>
+        private static Vector2 EmptyFloorPoint()
+        {
+            var floor = Renderer().HoloFloor;
+            var point = RectTransformUtility.WorldToScreenPoint(null, floor.TransformPoint(new Vector2(floor.rect.xMax - 12f, floor.rect.yMin + 12f)));
+            Assert.IsFalse(Renderer().FloorColumns.Any(c => RectTransformUtility.RectangleContainsScreenPoint(c, point)), "The point is empty floor.");
+            return point;
+        }
 
         private static Vector2 ScreenCentre(RectTransform area) => RectTransformUtility.WorldToScreenPoint(null, area.TransformPoint(area.rect.center));
 
@@ -566,9 +854,11 @@ namespace StarCartel.Tests
         private static Vector2 ClickablePoint(RectTransform card)
         {
             var hits = new List<RaycastResult>();
+            // A card overlapped by its neighbours is reached at its left edge, which the next card leaves bare.
+            foreach (var x in new[] { 0.5f, 0.2f, 0.1f, 0.8f })
             foreach (var y in new[] { 0.5f, 0.75f, 0.9f, 0.25f, 0.1f })
             {
-                var local = new Vector2(card.rect.center.x, card.rect.yMin + card.rect.height * y);
+                var local = new Vector2(card.rect.xMin + card.rect.width * x, card.rect.yMin + card.rect.height * y);
                 var point = RectTransformUtility.WorldToScreenPoint(null, card.TransformPoint(local));
                 hits.Clear();
                 EventSystem.current.RaycastAll(new PointerEventData(EventSystem.current) { position = point }, hits);

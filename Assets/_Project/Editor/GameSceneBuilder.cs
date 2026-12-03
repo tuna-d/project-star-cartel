@@ -1,3 +1,4 @@
+using System;
 using StarCartel.Interaction;
 using StarCartel.Presentation;
 using TMPro;
@@ -9,15 +10,12 @@ using UnityEngine.UI;
 namespace StarCartel.EditorTools
 {
     /// <summary>
-    /// Builds the Game scene (uGUI, 1920×1080 reference, ADR-0002): Star Cartel → Build Game Scene. Re-running overwrites
+    /// Builds the Game scene (uGUI, landscape from a 1920×1080 reference and portrait from 720×1280 at run time, ADR-0002): Star Cartel → Build Game Scene. Re-running overwrites
     /// the scene, so change the layout here rather than in the scene; the developer settings on its GameScreen return to their defaults.
     /// </summary>
     public static class GameSceneBuilder
     {
         public const string ScenePath = "Assets/_Project/Scenes/Game.unity";
-
-        private const float Margin = 24f;
-        private const float VaultWidth = 180f;
 
         [MenuItem("Star Cartel/Build Game Scene", priority = 20)]
         public static void Build()
@@ -42,74 +40,83 @@ namespace StarCartel.EditorTools
 
             var style = new UiStyle(heading, body, bold, rounded);
             var space = Ui.Panel("Background", canvas, Tokens.Colors.Background);
-            space.gameObject.AddComponent<TableSurface>();
+            PlaceholderArt.EnsureAll();
+            var horizon = new SerializedObject(space.gameObject.AddComponent<PlanetHorizon>());
+            horizon.FindProperty("spaceSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.SpaceBackground);
+            horizon.FindProperty("starsTexture").objectReferenceValue = PlaceholderArt.LoadTexture(PlaceholderArt.Stars);
+            horizon.FindProperty("rimSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.PlanetRim);
+            horizon.FindProperty("ringedPlanetSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.RingedPlanet);
+            horizon.FindProperty("ambientMoonSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.AmbientMoon);
+            horizon.FindProperty("asteroidSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.Asteroid);
+            horizon.FindProperty("satelliteSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.Satellite);
+            horizon.FindProperty("ambientGlowSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.PaymentSpark);
+            var ships = horizon.FindProperty("shipSprites");
+            var shipKinds = (ShipKind[])Enum.GetValues(typeof(ShipKind));
+            if (shipKinds.Length != ShipSpecs.Count) throw new InvalidOperationException("ShipSpecs has to have one row per ShipKind.");
+            ships.arraySize = shipKinds.Length;
+            for (var i = 0; i < shipKinds.Length; i++)
+            {
+                // The list is in the order of the enum; each picture is named after its kind, so a mix-up cannot go unseen.
+                var ship = PlaceholderArt.Load($"{PlaceholderArt.Folder}/{ShipSpecs.ImageName(shipKinds[i])}.png");
+                if (ship == null || ship.name != ShipSpecs.ImageName(shipKinds[i]))
+                    throw new InvalidOperationException($"The sprite for {shipKinds[i]} is missing or misnamed.");
+                ships.GetArrayElementAtIndex(i).objectReferenceValue = ship;
+            }
+            horizon.ApplyModifiedPropertiesWithoutUndo();
             Ui.Stretch(space.rectTransform);
+            // Everything a player touches lies in the safe area, which the device layout sizes to the notch-free part of the screen.
+            var safe = Ui.Stretch(Ui.Rect("Safe", canvas));
 
-            var opponents = TopStretch(Ui.Rect("Opponents", canvas), Margin, 16f, Margin, 210f);
+            // The builder creates the areas and GameAreas places them (the single source of the layout numbers); the rects
+            // here only hold their content.
+            var opponents = Ui.Rect("Opponents", safe);
 
-            var middle = TopStretch(style.Panel("Middle", canvas).rectTransform, Margin, 238f, Margin, 96f);
+            var middle = Ui.Rect("HUD", safe);
             // The status bar keeps the turn controls; the piles have their own row below it.
-            var pause = PauseButton(style, middle);
-            // The turn title and the plays pips share the top row; the title shrinks for a long name and the pips follow
-            // it. The prompt has the row below to itself.
+            var pause = PauseButton(style, safe);
+            // A centred banner keeps the active player, used plays and viewer progress together.
             var turn = style.Heading("Turn", middle, "", Tokens.Type.Lead);
-            turn.fontStyle = FontStyles.UpperCase;
+            turn.alignment = TextAlignmentOptions.Center;
             turn.enableAutoSizing = true;
             turn.fontSizeMin = Tokens.Type.Caption;
             turn.fontSizeMax = Tokens.Type.Lead;
             turn.overflowMode = TextOverflowModes.Ellipsis;
-            Ui.Place(turn.rectTransform, 88f, 12f, 602f, 40f);
-            var plays = Ui.Rect("Plays", turn.rectTransform);
-            plays.anchorMin = plays.anchorMax = new Vector2(1f, 0.5f);
-            plays.pivot = new Vector2(0f, 0.5f);
-            plays.anchoredPosition = new Vector2(12f, 0f);
+            var plays = Ui.Rect("Plays", middle);
             plays.sizeDelta = new Vector2(66f, 18f);
             var prompt = style.Body("Prompt", middle, "", Tokens.Type.Label);
+            prompt.alignment = TextAlignmentOptions.Right;
             prompt.enableAutoSizing = true;
             prompt.fontSizeMin = Tokens.Type.Caption;
             prompt.fontSizeMax = Tokens.Type.Label;
             prompt.overflowMode = TextOverflowModes.Ellipsis;
-            TopStretch(prompt.rectTransform, 88f, 54f, 300f, 30f);
-            var rejection = Ui.Text("Rejection", middle, bold, Tokens.Type.Caption, CardPalette.Action, TextAlignmentOptions.Right);
-            TopStretch(rejection.rectTransform, 1000f, 56f, 300f, 30f);
-            var endTurn = EndTurnButton(style, middle);
+            var rejection = Ui.Text("Rejection", middle, bold, Tokens.Type.Caption, CardPalette.Action, TextAlignmentOptions.Center);
+            var systems = Ui.Text("Systems count", middle, heading, Tokens.Type.Caption, Tokens.Colors.TextMuted,
+                TextAlignmentOptions.Left);
+            systems.rectTransform.sizeDelta = new Vector2(160f, 30f);
+            var endTurn = EndTurnButton(style, safe);
 
-            // The piles have a left column so the discard fan can extend below the Move Log without covering the Table.
-            var piles = Ui.Rect("Piles", canvas);
-            piles.anchorMin = piles.anchorMax = piles.pivot = new Vector2(0f, 1f);
-            piles.anchoredPosition = new Vector2(Margin, -346f);
-            piles.sizeDelta = new Vector2(400f, 312f);
-            var drawLabel = style.Body("Draw count", piles, "", Tokens.Type.Label, TextAlignmentOptions.Center, Tokens.Colors.TextMuted);
-            Ui.Place(drawLabel.rectTransform, 0f, 0f, 110f, 28f);
-            var drawPile = Ui.Place(Ui.Rect("Draw pile", piles), 23f, 32f, 64f, 90f);
-            var discardLabel = style.Body("Discard label", piles, "DISCARD", Tokens.Type.Label, TextAlignmentOptions.Center, Tokens.Colors.TextMuted);
-            Ui.Place(discardLabel.rectTransform, 110f, 0f, 280f, 28f);
-            var discardPile = Ui.Place(Ui.Rect("Discard pile", piles), 110f, 32f, 280f, 280f);
-            var moveLog = BuildMoveLog(style, canvas, body, bold);
+            // The layout places the deck and the Played Pile on the left above the rim, or in the row above the hand.
+            var piles = Ui.Rect("Piles", safe);
+            var drawPile = Ui.Rect("Draw pile", piles);
+            var playedPile = Ui.Rect("Played Pile", piles);
+            var moveLog = BuildMoveLog(style, safe, body, bold);
 
-            // The Vault is one narrow stack down the right edge, beside the Table and the hand, which get the rest of the width.
-            var table = TopStretch(Ui.Rect("Table", canvas), 440f, 486f, Margin + VaultWidth + 16f, 264f);
-            var vault = Ui.Rect("Vault", canvas);
-            vault.anchorMin = new Vector2(1f, 0f);
-            vault.anchorMax = vault.pivot = new Vector2(1f, 1f);
-            vault.offsetMin = new Vector2(-Margin - VaultWidth, 12f);
-            vault.offsetMax = new Vector2(-Margin, -346f);
-
-            var hand = Ui.Rect("Hand", canvas);
-            hand.anchorMin = new Vector2(0f, 0f);
-            hand.anchorMax = new Vector2(1f, 0f);
-            hand.pivot = new Vector2(0.5f, 0f);
-            // Tall enough for a full-size card under the hand's label (36 + 280), which ends just above the Table.
-            hand.offsetMin = new Vector2(Margin, 6f);
-            hand.offsetMax = new Vector2(-Margin - VaultWidth - 16f, 6f + 316f);
+            var table = Ui.Rect("Table", safe);
+            var vault = Ui.Rect("Vault", safe);
+            var hand = Ui.Rect("Hand", safe);
+            moveLog.transform.SetAsLastSibling();
 
             // Over everything else: the play menu and bars, the cards flying while events play, the zoomed card, then
             // the Handoff Screen, and over all of them the pause menu. None of them catches clicks itself.
-            var overlay = Ui.Stretch(Ui.Rect("Overlay", canvas));
+            // The Comm Pods open into drawers here, over the screen's middle and under the overlay.
+            var commPodDrawers = Ui.Stretch(Ui.Rect("Comm Pod drawers", safe));
+            var overlay = Ui.Stretch(Ui.Rect("Overlay", safe));
             var flights = Ui.Stretch(Ui.Rect("Flights", canvas));
             var zoom = Ui.Stretch(Ui.Rect("Zoom", canvas)).gameObject.AddComponent<CardZoom>();
-            var handoff = Ui.Stretch(Ui.Rect("Handoff", canvas));
-            var pauseArea = Ui.Stretch(Ui.Rect("Pause", canvas));
+            // The Handoff Screen and the pause menu lie in a safe area of their own, above the zoom; their backdrops reach over the notch.
+            var overlaySafe = Ui.Stretch(Ui.Rect("Overlay safe", canvas));
+            var handoff = Ui.Stretch(Ui.Rect("Handoff", overlaySafe));
+            var pauseArea = Ui.Stretch(Ui.Rect("Pause", overlaySafe));
             var z = new SerializedObject(zoom);
             z.FindProperty("zoomedCardPrefab").objectReferenceValue = AssetDatabase.LoadAssetAtPath<CardView>(CardPrefabBuilder.ZoomedCardPath);
             z.FindProperty("library").objectReferenceValue = library;
@@ -125,15 +132,20 @@ namespace StarCartel.EditorTools
             r.FindProperty("bodyFont").objectReferenceValue = body;
             r.FindProperty("boldFont").objectReferenceValue = bold;
             r.FindProperty("roundedSprite").objectReferenceValue = rounded;
-            r.FindProperty("opponentsArea").objectReferenceValue = opponents;
+            r.FindProperty("cardBackEmblemSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.CardBackEmblem);
+            r.FindProperty("cardBackSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.CardBack);
+            r.FindProperty("vaultDoorSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.VaultDoor);
+            r.FindProperty("paymentSparkSprite").objectReferenceValue = PlaceholderArt.Load(PlaceholderArt.PaymentSpark);
+            r.FindProperty("commPodsArea").objectReferenceValue = opponents;
+            r.FindProperty("commPodDrawersArea").objectReferenceValue = commPodDrawers;
             r.FindProperty("tableArea").objectReferenceValue = table;
             r.FindProperty("vaultArea").objectReferenceValue = vault;
             r.FindProperty("handArea").objectReferenceValue = hand;
             r.FindProperty("turnText").objectReferenceValue = turn;
             r.FindProperty("playsArea").objectReferenceValue = plays;
+            r.FindProperty("systemsText").objectReferenceValue = systems;
             r.FindProperty("drawPileArea").objectReferenceValue = drawPile;
-            r.FindProperty("discardPileArea").objectReferenceValue = discardPile;
-            r.FindProperty("drawPileText").objectReferenceValue = drawLabel;
+            r.FindProperty("playedPileArea").objectReferenceValue = playedPile;
             r.FindProperty("moveLogView").objectReferenceValue = moveLog;
             r.FindProperty("promptText").objectReferenceValue = prompt;
             r.FindProperty("rejectionText").objectReferenceValue = rejection;
@@ -161,6 +173,34 @@ namespace StarCartel.EditorTools
             ps.FindProperty("area").objectReferenceValue = pauseArea;
             ps.ApplyModifiedPropertiesWithoutUndo();
 
+            var gameAreas = canvasObject.AddComponent<GameAreas>();
+            var a = new SerializedObject(gameAreas);
+            a.FindProperty("opponents").objectReferenceValue = opponents;
+            a.FindProperty("middle").objectReferenceValue = middle;
+            a.FindProperty("pause").objectReferenceValue = pause.transform;
+            a.FindProperty("turn").objectReferenceValue = turn.rectTransform;
+            a.FindProperty("prompt").objectReferenceValue = prompt.rectTransform;
+            a.FindProperty("rejection").objectReferenceValue = rejection.rectTransform;
+            a.FindProperty("endTurn").objectReferenceValue = endTurn.transform;
+            a.FindProperty("piles").objectReferenceValue = piles;
+            a.FindProperty("drawPile").objectReferenceValue = drawPile;
+            a.FindProperty("playedPile").objectReferenceValue = playedPile;
+            a.FindProperty("moveLog").objectReferenceValue = moveLog.transform;
+            a.FindProperty("table").objectReferenceValue = table;
+            a.FindProperty("vault").objectReferenceValue = vault;
+            a.FindProperty("hand").objectReferenceValue = hand;
+            a.ApplyModifiedPropertiesWithoutUndo();
+
+            // The scene is saved in the landscape layout; the device layout puts the areas where the device wants them when the game starts.
+            var deviceLayout = canvasObject.AddComponent<DeviceLayout>();
+            var d = new SerializedObject(deviceLayout);
+            d.FindProperty("safeArea").objectReferenceValue = safe;
+            d.FindProperty("overlaySafeArea").objectReferenceValue = overlaySafe;
+            d.FindProperty("scaler").objectReferenceValue = canvasObject.GetComponent<CanvasScaler>();
+            d.FindProperty("areas").objectReferenceValue = gameAreas;
+            d.ApplyModifiedPropertiesWithoutUndo();
+            gameAreas.Apply(ScreenLayout.Landscape);
+
             var screen = new GameObject("GameScreen", typeof(GameScreen)).GetComponent<GameScreen>();
             var s = new SerializedObject(screen);
             s.FindProperty("screenRenderer").objectReferenceValue = renderer;
@@ -168,6 +208,7 @@ namespace StarCartel.EditorTools
             s.FindProperty("endTurnButton").objectReferenceValue = endTurn;
             s.FindProperty("pauseButton").objectReferenceValue = pause;
             s.FindProperty("pauseScreen").objectReferenceValue = pauseScreen;
+            s.FindProperty("deviceLayout").objectReferenceValue = deviceLayout;
             s.ApplyModifiedPropertiesWithoutUndo();
 
             EditorSceneManager.SaveScene(scene, ScenePath);
@@ -176,30 +217,40 @@ namespace StarCartel.EditorTools
         }
 
         /// <summary>
-        /// The scrollable Move Log beside the piles, with a header naming the speed-up key while events play.
+        /// The plain LOG pill and its reading window, with a header naming the speed-up key while events play.
         /// </summary>
         private static MoveLogView BuildMoveLog(UiStyle style, Transform canvas, TMP_FontAsset body, TMP_FontAsset bold)
         {
             const float padding = Tokens.Space.L;
             var area = Ui.Rect("Move log", canvas);
-            // From the screen's middle to just left of the Vault, beside the piles' left column.
-            area.anchorMin = new Vector2(0.5f, 1f);
-            area.anchorMax = area.pivot = new Vector2(1f, 1f);
-            area.offsetMin = new Vector2(-10f, -346f - 128f);
-            area.offsetMax = new Vector2(-Margin - VaultWidth - 16f - 24f, -346f);
 
-            var background = style.Panel("Background", area, catchesClicks: true);
-            Ui.Stretch(background.rectTransform);
-
-            var title = style.SectionLabel("Title", area, "MOVE LOG");
-            TopStretch(title.rectTransform, padding, 8f, padding, 22f);
-            var hint = Ui.Text("Hint", area, bold, Tokens.Type.Caption, Tokens.Colors.Accent, TextAlignmentOptions.Right, "");
+            var bubble = Ui.Button("Move Log pill", area, bold, Tokens.Type.Caption, "LOG",
+                Tokens.Colors.SurfaceRaised, Tokens.Colors.Accent, style.RoundedSprite, null);
+            Ui.Stretch((RectTransform)bubble.transform);
+            Ui.Place(bubble.GetComponentInChildren<TMP_Text>().rectTransform, 34f, 0f, 44f, 42f);
+            for (var i = 0; i < 3; i++)
+            {
+                var dot = Ui.Panel("List dot", bubble.transform, Tokens.Colors.Accent, style.RoundedSprite);
+                Ui.Place(dot.rectTransform, 12f, 12f + i * 7f, 3f, 3f);
+                var line = Ui.Panel("List line", bubble.transform, Tokens.Colors.Accent, style.RoundedSprite);
+                Ui.Place(line.rectTransform, 19f, 12f + i * 7f, 10f, 3f);
+            }
+            var background = Ui.Panel("Move Log window", area, Tokens.Colors.Surface, style.RoundedSprite);
+            background.pixelsPerUnitMultiplier = Tokens.Radius.Panel;
+            background.raycastTarget = true;
+            var window = background.rectTransform;
+            window.gameObject.AddComponent<CanvasGroup>();
+            Ui.Place(window, 72f, 0f, 540f, 300f);
+            var title = style.SectionLabel("Title", window, "MOVE LOG");
+            var hint = Ui.Text("Hint", window, bold, Tokens.Type.Caption, Tokens.Colors.Accent, TextAlignmentOptions.Right, "");
             hint.characterSpacing = 4f;
-            TopStretch(hint.rectTransform, padding, 8f, padding, 22f);
+            var headerHeight = Mathf.Ceil(Mathf.Max(title.preferredHeight, hint.GetPreferredValues("SPACE: FASTER").y));
+            TopStretch(title.rectTransform, padding, 8f, padding, headerHeight);
+            TopStretch(hint.rectTransform, padding, 8f, padding, headerHeight);
 
-            var viewportImage = Ui.Panel("Entries", area, Color.clear);
+            var viewportImage = Ui.Panel("Entries", window, Color.clear);
             viewportImage.raycastTarget = true;
-            var viewport = Ui.Stretch(viewportImage.rectTransform, padding, 34f, padding, 4f);
+            var viewport = Ui.Stretch(viewportImage.rectTransform, padding, 8f + headerHeight + 8f, padding, 4f);
             viewport.gameObject.AddComponent<RectMask2D>();
             var content = Ui.Rect("Content", viewport);
             content.anchorMin = new Vector2(0f, 1f);
@@ -218,27 +269,37 @@ namespace StarCartel.EditorTools
             m.FindProperty("hint").objectReferenceValue = hint;
             m.FindProperty("newestFont").objectReferenceValue = bold;
             m.FindProperty("olderFont").objectReferenceValue = body;
+            m.FindProperty("bubble").objectReferenceValue = bubble;
+            m.FindProperty("window").objectReferenceValue = window;
             m.ApplyModifiedPropertiesWithoutUndo();
+            window.gameObject.SetActive(false);
             return view;
         }
 
         private static Button EndTurnButton(UiStyle style, RectTransform parent)
         {
-            var button = style.PrimaryButton(parent, "END TURN", null);
-            button.name = "EndTurn";
-            var rect = (RectTransform)button.transform;
-            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(1f, 0.5f);
-            rect.anchoredPosition = new Vector2(-24f, 0f);
-            rect.sizeDelta = new Vector2(240f, 64f);
+            var button = Ui.Button("EndTurn", parent, style.HeadingFont, Tokens.Type.Caption, "END TURN",
+                Color.white, Tokens.Colors.Text, null, null);
+            ((Image)button.targetGraphic).type = Image.Type.Simple;
+            UnityEngine.Object.DestroyImmediate(button.transform.Find("Label").gameObject);
+            ((Image)button.targetGraphic).color = Color.clear;
+            ThrusterKey.Build(button, style.HeadingFont);
             return button;
         }
 
-        /// <summary>A square icon button with the pause sign, two bars, at the left of the middle panel.</summary>
+        /// <summary>An untinted placeholder image from Art/Placeholders (see docs/art-list.md).</summary>
+        private static Image Art(string name, Transform parent, string path)
+        {
+            var image = Ui.Panel(name, parent, Color.white, PlaceholderArt.Load(path));
+            image.type = Image.Type.Simple;
+            return image;
+        }
+
+        /// <summary>A square pause control beside the turn line.</summary>
         private static Button PauseButton(UiStyle style, RectTransform parent)
         {
             var button = style.IconButton(parent, "II", null);
             button.name = "Pause";
-            Ui.Place((RectTransform)button.transform, 24f, 24f, 48f, 48f);
             return button;
         }
 

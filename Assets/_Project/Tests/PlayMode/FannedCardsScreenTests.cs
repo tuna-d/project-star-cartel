@@ -15,8 +15,8 @@ using Object = UnityEngine.Object;
 namespace StarCartel.Tests
 {
     /// <summary>
-    /// Cards drawn overlapping (the winner screen's Complete Systems, the Vault, the discard pile, the Table) show their name
-    /// plate at the top, where it is not covered; a small card of an opponent's panel is drawn by the same card rules.
+    /// Cards drawn overlapping (the winner screen's Complete Systems, the Vault, the Played Pile, the Table) show their name
+    /// plate at the top, where it is not covered; a small card of a Comm Pod is drawn by the same card rules.
     /// </summary>
     public class FannedCardsScreenTests : PlayModeInputFixture
     {
@@ -54,6 +54,11 @@ namespace StarCartel.Tests
             _renderer.Render(WinnerScreenModel(), false);
             yield return null;
 
+            var labels = _renderer.OverlayArea.GetComponentsInChildren<TMP_Text>();
+            Assert.IsFalse(labels.Any(t => t.text.Contains("+S") || t.text.Contains("+C")));
+            var station = _renderer.OverlayArea.GetComponentsInChildren<Image>().Single(i => i.name == "Space Station icon");
+            Assert.IsNotNull(station.sprite, "The winner's Space Station uses its existing card icon.");
+
             var cards = _renderer.OverlayArea.GetComponentsInChildren<CardView>().ToList();
             Assert.Greater(cards.Count, 1);
             foreach (var card in cards) Assert.IsTrue(card.PlateOnTop, card.name);
@@ -79,13 +84,15 @@ namespace StarCartel.Tests
             _renderer.Render(session.Screen, false);
             yield return null;
 
+            _renderer.VaultOf(session.Screen.Viewer).GetComponent<VaultBubble>().SetOpen(true);
+            yield return new WaitForSecondsRealtime(0.2f);
             var cards = _renderer.VaultOf(session.Screen.Viewer).GetComponentsInChildren<CardView>().ToList();
             Assert.AreEqual(session.Screen.Vault.Count, cards.Count);
             foreach (var card in cards) Assert.IsTrue(card.PlateOnTop, card.name);
         }
 
         [UnityTest]
-        public IEnumerator TheDiscardPilesOverlappingGrid_ShowsEveryCardsNamePlateOnTop()
+        public IEnumerator ThePlayedPilesOverlappingGrid_ShowsEveryCardsNamePlateOnTop()
         {
             yield return Open();
             var game = Scenarios.Find(Scenarios.OverTheHandLimit).CreateGame();
@@ -93,15 +100,15 @@ namespace StarCartel.Tests
             var discard = game.ViewFor(player).Hand.Take(2).Select(c => c.InstanceId).ToList();
             Assert.IsTrue(game.Execute(new DiscardCards(player, discard)).Accepted);
             var session = HotSeatSession.Start(game, openHands: true);
-            session.InspectDiscardPile();
-            Assert.IsNotEmpty(session.Screen.DiscardPile);
+            session.InspectPlayedPile();
+            Assert.IsNotEmpty(session.Screen.PlayedPile);
 
             _renderer.Render(session.Screen, false);
             yield return null;
 
-            var panel = _renderer.OverlayArea.Cast<Transform>().Single(t => t.name == "Discard pile");
+            var panel = _renderer.OverlayArea.Cast<Transform>().Single(t => t.name == "Played Pile");
             var cards = panel.GetComponentsInChildren<CardView>().ToList();
-            Assert.AreEqual(session.Screen.DiscardPile.Count, cards.Count);
+            Assert.AreEqual(session.Screen.PlayedPile.Count, cards.Count);
             foreach (var card in cards) Assert.IsTrue(card.PlateOnTop, card.name);
         }
 

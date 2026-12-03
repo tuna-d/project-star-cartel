@@ -36,7 +36,7 @@ namespace StarCartel.Tests
         [TearDown]
         public void Cleanup()
         {
-            if (AudioService.Instance != null) Object.Destroy(AudioService.Instance.gameObject);
+            RestoreGameAudioService();
             Object.Destroy(_root);
             if (_eventSystem != null) Object.Destroy(_eventSystem);
             Object.DestroyImmediate(_table);

@@ -30,6 +30,66 @@ namespace StarCartel.Tests
         private static TargetedAction Demand(CardDefinition levy, PlayerId player, PlayerId target) =>
             TargetedAction.Demand(player, target, C(levy), 2);
 
+        [Test]
+        public void SystemInvasion_PlansTheOrbitTransferAndTheVictimsDirectedImpact()
+        {
+            var group = new PlanetGroup(StarSystemId.Lyra, new[] { C(Lyra), C(Lyra) });
+            var cues = Cues(new SystemInvaded(P0, P1, group));
+            var transfer = cues.SingleOrDefault(c => c.Motion?.ToString() == "SystemInvasion");
+            Assert.IsNotNull(transfer, "The whole orbit moves as a single cue.");
+            Assert.AreEqual(P0, transfer.Player);
+            Assert.AreEqual(StarSystemId.Lyra, transfer.System);
+            foreach (var kind in new[] { MotionCueKind.Flash, MotionCueKind.Shake })
+            {
+                var impact = Motions(cues, kind).Single();
+                Assert.AreEqual(CueTarget.Player, impact.Target);
+                Assert.AreEqual(P1, impact.Player);
+            }
+        }
+
+        [Test]
+        public void InvasionWithReduceMotion_StillTransfersThePublicGroup_ButHasNoTrailOrImpact()
+        {
+            var group = new PlanetGroup(StarSystemId.Lyra, new[] { C(Lyra), C(Lyra) });
+            var invaded = new SystemInvaded(P0, P1, group);
+            var cues = Cues(invaded, Context(reduceMotion: true));
+            var transfer = Motions(cues, MotionCueKind.SystemInvasion).Single();
+            Assert.AreSame(group, transfer.TransferredGroup);
+            Assert.AreEqual(P1, transfer.FromPlayer);
+            Assert.IsFalse(transfer.LeavesTrail);
+            Assert.IsEmpty(Motions(cues, MotionCueKind.Flash));
+            Assert.IsEmpty(Motions(cues, MotionCueKind.Shake));
+            Assert.IsEmpty(Motions(cues, MotionCueKind.Burst));
+            var fast = Cues(invaded, Context(P1, false, AISpeed.Fast, P0));
+            var fastTransfer = Motions(fast, MotionCueKind.SystemInvasion).Single();
+            Assert.AreSame(group, fastTransfer.TransferredGroup);
+            Assert.AreEqual(P1, fastTransfer.FromPlayer);
+            Assert.IsTrue(fastTransfer.LeavesTrail);
+            Assert.AreEqual(Feedback.FastAIDurationScale, fastTransfer.DurationScale);
+        }
+
+        [Test]
+        public void InvadingASystemTheRecipientAlreadyCounts_KeepsItsExistingCounterStarLit()
+        {
+            var game = GameWhere(new[] { SystemInvasion, Draco, Draco }, new[] { Draco, Draco });
+            foreach (var player in new[] { P0, P1 })
+            {
+                for (var n = 0; n < 2; n++)
+                    GameAssert.Accepted(game, new PlacePlanet(player, InHand(game, player, Draco).InstanceId, StarSystemId.Draco));
+                GameAssert.Accepted(game, new EndTurn(player));
+            }
+            var target = game.ViewFor(P0).Tables[P1].Single().Cards[0];
+            var events = GameAssert.AcceptedUnshielded(game,
+                new PlaySystemInvasion(P0, InHand(game, P0, SystemInvasion).InstanceId, target.InstanceId)).Events;
+            var view = game.ViewFor(P0);
+            Assert.AreEqual(1, view.CountedCompleteSystems(P0).Count);
+            var cues = Feedback.Plan(events, view, Context()).SelectMany(c => c).ToArray();
+            Assert.AreEqual(1, Motions(cues, MotionCueKind.SystemInvasion).Single().GroupIndex,
+                "The taken Complete System remains a separate second group of Draco.");
+            Assert.IsEmpty(Motions(cues, MotionCueKind.StarFlight),
+                "A second group of an already-counted Star System adds no new counter star.");
+        }
+
         // Cards moving
 
         [Test]
@@ -120,33 +180,141 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void ATaxLevy_OrASystemInvasion_LandingOnTheViewer_ShakesTheScreenAndBursts()
+        public void ASystemInvasion_LandingOnTheViewer_ShakesTheScreenAndBursts()
         {
-            foreach (var definition in new[] { Regional, Universal, SystemInvasion })
+            var cues = Cues(new ActionAccepted(Demand(SystemInvasion, P1, P0), new Card[0]));
+
+            Assert.AreEqual(CueTarget.Screen, Motions(cues, MotionCueKind.Shake).Single().Target);
+            Assert.AreEqual(P0, Motions(cues, MotionCueKind.Burst).Single().Player);
+        }
+
+        [Test]
+        public void ATaxLevy_LandingOnTheViewer_DoesNotShakeOrBurstUntilTheViewerPays()
+        {
+            foreach (var definition in new[] { Regional, Universal })
             {
                 var cues = Cues(new ActionAccepted(Demand(definition, P1, P0), new Card[0]));
 
-                Assert.AreEqual(CueTarget.Screen, Motions(cues, MotionCueKind.Shake).Single().Target, definition.Id);
-                var burst = Motions(cues, MotionCueKind.Burst).Single();
-                Assert.AreEqual(P0, burst.Player, definition.Id);
+                Assert.IsEmpty(Motions(cues, MotionCueKind.Shake), definition.Id);
+                Assert.IsEmpty(Motions(cues, MotionCueKind.Burst), definition.Id);
             }
         }
 
         [Test]
-        public void ARegionalTaxLevy_ChargingEveryOpponent_ShakesAndBurstsForTheViewerWhoIsOneOfThem()
+        public void ATaxLevy_AgainstAViewerWithNothingToPayWith_ProducesNoShakeAndNoBurst()
         {
-            // The Game resolves a Regional Tax Levy as one action per charged opponent, so the screen gets one ActionAccepted for each.
             var events = new GameEvent[]
             {
-                new ActionAccepted(Demand(Regional, P1, P2), new Card[0]),
                 new ActionAccepted(Demand(Regional, P1, P0), new Card[0]),
+                new PaymentMade(P0, P1, new Card[0]),
             };
 
-            var cues = Feedback.Plan(events, null, Context(P0));
+            var cues = Feedback.Plan(events, null, Context(P0)).SelectMany(c => c).ToList();
 
-            Assert.IsEmpty(cues[0], "The levy landing on another opponent is not the viewer's hit.");
-            Assert.AreEqual(1, Motions(cues[1], MotionCueKind.Shake).Count());
-            Assert.AreEqual(P0, Motions(cues[1], MotionCueKind.Burst).Single().Player);
+            Assert.IsEmpty(Motions(cues, MotionCueKind.Shake));
+            Assert.IsEmpty(Motions(cues, MotionCueKind.Burst));
+        }
+
+        [Test]
+        public void ATaxLevy_AgainstAViewerHoldingOnlyRoguePlanets_ProducesNoShakeAndNoBurst()
+        {
+            var events = new GameEvent[]
+            {
+                new ActionAccepted(Demand(Universal, P1, P0), new Card[0]),
+                new PaymentMade(P0, P1, new Card[0], heldOnlyRoguePlanets: true),
+            };
+
+            var cues = Feedback.Plan(events, null, Context(P0)).SelectMany(c => c).ToList();
+
+            Assert.IsEmpty(Motions(cues, MotionCueKind.Shake));
+            Assert.IsEmpty(Motions(cues, MotionCueKind.Burst));
+        }
+
+        private static IReadOnlyList<FeedbackCue> CuesOfPaymentAnswering(GameEvent demand, PaymentMade payment, FeedbackContext context) =>
+            Feedback.Plan(new[] { demand, payment }, null, context)[1];
+
+        private static GameEvent TaxLevyBy(PlayerId creditor) => new TaxLevied(creditor, C(Regional), new Card[0], StarSystemId.Draco, 2);
+
+        [Test]
+        public void ATaxLevy_ThatTheViewerPaysWithAtLeastOneCard_ShakesAndBurstsAtThePayment()
+        {
+            foreach (var paid in new[] { C(Money3), C(Lyra) })
+            {
+                var cues = CuesOfPaymentAnswering(TaxLevyBy(P1), new PaymentMade(P0, P1, new[] { paid }), Context(P0));
+
+                Assert.AreEqual(CueTarget.Screen, Motions(cues, MotionCueKind.Shake).Single().Target);
+                var burst = Motions(cues, MotionCueKind.Burst).Single();
+                Assert.AreEqual(CueTarget.Table, burst.Target);
+                Assert.AreEqual(P0, burst.Player);
+            }
+        }
+
+        [Test]
+        public void ATaxLevyPaid_InALaterBatchThanTheLevy_StillShakesAndBursts()
+        {
+            var breakdown = new PaymentBreakdown();
+            breakdown.Record(new[] { TaxLevyBy(P1) });
+            var payment = new PaymentMade(P0, P1, new[] { C(Money3) });
+            var later = new GameEvent[] { payment };
+            breakdown.Record(later);
+
+            var cues = Feedback.Plan(later, null, Context(P0), breakdown.LedgersOf(later))[0];
+
+            Assert.AreEqual(1, Motions(cues, MotionCueKind.Shake).Count());
+            Assert.AreEqual(1, Motions(cues, MotionCueKind.Burst).Count());
+        }
+
+        [Test]
+        public void ABountyOrGalacticGala_PaidByTheViewer_DoesNotShakeOrBurst()
+        {
+            foreach (var definition in new[] { Bounty, GalacticGala })
+            {
+                var cues = CuesOfPaymentAnswering(new ActionPlayed(P1, C(definition)), new PaymentMade(P0, P1, new[] { C(Money3) }), Context(P0));
+
+                Assert.IsEmpty(Motions(cues, MotionCueKind.Shake), definition.Id);
+                Assert.IsEmpty(Motions(cues, MotionCueKind.Burst), definition.Id);
+                Assert.AreEqual(-3, Motions(cues, MotionCueKind.PopUp).Single().Amount, definition.Id);
+            }
+        }
+
+        [Test]
+        public void AnEmptyPayment_ByTheViewer_NeverShakesOrBursts()
+        {
+            var cues = CuesOfPaymentAnswering(TaxLevyBy(P1), new PaymentMade(P0, P1, new Card[0]), Context(P0));
+
+            Assert.IsEmpty(Motions(cues, MotionCueKind.Shake));
+            Assert.IsEmpty(Motions(cues, MotionCueKind.Burst));
+        }
+
+        [Test]
+        public void APaymentTheViewerReceivesOrWatches_DoesNotShakeOrBurst()
+        {
+            Assert.IsEmpty(Motions(CuesOfPaymentAnswering(TaxLevyBy(P0), new PaymentMade(P1, P0, new[] { C(Money3) }), Context(P0)), MotionCueKind.Shake));
+            Assert.IsEmpty(Motions(CuesOfPaymentAnswering(TaxLevyBy(P2), new PaymentMade(P1, P2, new[] { C(Money3) }), Context(P0)), MotionCueKind.Burst));
+        }
+
+        [Test]
+        public void TheVaultPopUp_ShowsOnlyTheCashPartOfAPayment_ForPayerAndCreditor()
+        {
+            var payment = new PaymentMade(P0, P1, new[] { C(Money3), C(Lyra) });
+
+            var paid = Motions(Cues(payment, Context(P0)), MotionCueKind.PopUp).Single();
+            var received = Motions(Cues(payment, Context(P1)), MotionCueKind.PopUp).Single();
+            var watched = Motions(Cues(payment, Context(P2)), MotionCueKind.PopUp).Single();
+
+            Assert.AreEqual(-3, paid.Amount);
+            Assert.AreEqual(P0, paid.Player);
+            Assert.AreEqual(3, received.Amount);
+            Assert.AreEqual(P1, received.Player);
+            Assert.AreEqual(3, watched.Amount);
+            Assert.AreEqual(P1, watched.Player);
+        }
+
+        [Test]
+        public void APaymentMadeOnlyOfPlanets_ShowsNoVaultPopUp()
+        {
+            foreach (var viewer in new[] { P0, P1, P2 })
+                Assert.IsEmpty(Motions(Cues(new PaymentMade(P0, P1, new[] { C(Lyra) }), Context(viewer)), MotionCueKind.PopUp));
         }
 
         [Test]
@@ -222,10 +390,116 @@ namespace StarCartel.Tests
             var cues = plan.SelectMany(c => c).ToList();
             CollectionAssert.AreEqual(new[] { SoundCue.CardPlace, SoundCue.CompleteSystem }, Sounds(cues));
             var glow = Motions(cues, MotionCueKind.Glow).Single();
-            Assert.AreEqual(CueTarget.Table, glow.Target);
+            Assert.AreEqual(CueTarget.PlanetGroup, glow.Target);
             Assert.AreEqual(P0, glow.Player);
             Assert.AreEqual(StarSystemId.Lyra, glow.System);
             Assert.AreEqual(1, Motions(cues, MotionCueKind.Flash).Count());
+        }
+
+        private static List<FeedbackCue> CompletionCues(GameCoreHolder holder, FeedbackContext context)
+        {
+            var events = holder.Complete();
+            return Feedback.Plan(events, holder.Game.ViewFor(P0), context).SelectMany(c => c).ToList();
+        }
+
+        /// <summary>P0 holds two Lyra Planets and places them one after the other; <see cref="Complete"/> returns the events of the second.</summary>
+        private sealed class GameCoreHolder
+        {
+            public Game Game = GameWhereP0Holds(Lyra, Lyra);
+
+            public List<GameEvent> Complete()
+            {
+                GameAssert.Accepted(Game, new PlacePlanet(P0, InHand(Game, P0, Lyra).InstanceId, StarSystemId.Lyra));
+                return new List<GameEvent>(GameAssert.Accepted(Game, new PlacePlanet(P0, InHand(Game, P0, Lyra).InstanceId, StarSystemId.Lyra)).Events);
+            }
+        }
+
+        [Test]
+        public void ACompletion_IgnitesThePlanetGroupOfItsOwner_WithRingsAndABurst_AndSendsAStarToTheirCounter()
+        {
+            var cues = CompletionCues(new GameCoreHolder(), Context());
+
+            foreach (var kind in new[] { MotionCueKind.Glow, MotionCueKind.Rings, MotionCueKind.Burst })
+            {
+                var cue = Motions(cues, kind).Single();
+                Assert.AreEqual(CueTarget.PlanetGroup, cue.Target, kind.ToString());
+                Assert.AreEqual(P0, cue.Player, kind.ToString());
+                Assert.AreEqual(StarSystemId.Lyra, cue.System, kind.ToString());
+                Assert.AreEqual(0, cue.GroupIndex, kind.ToString());
+            }
+            var star = Motions(cues, MotionCueKind.StarFlight).Single();
+            Assert.AreEqual(CueTarget.PlanetGroup, star.Target);
+            Assert.AreEqual(P0, star.Player);
+            Assert.AreEqual(StarSystemId.Lyra, star.System);
+        }
+
+        [Test]
+        public void ACompletion_UpdatesTheTaxPill_FromTheTaxBeforeToTheTaxAfter()
+        {
+            var holder = new GameCoreHolder();
+            var cues = CompletionCues(holder, Context());
+
+            var update = Motions(cues, MotionCueKind.TaxUpdate).Single();
+            Assert.AreEqual(CueTarget.PlanetGroup, update.Target);
+            Assert.AreEqual(P0, update.Player);
+            Assert.AreEqual(StarSystemId.Lyra, update.System);
+            var table = StarSystems.Get(StarSystemId.Lyra).TaxTable;
+            Assert.AreEqual(table[0], update.TaxBefore, "With one of two Planets the pill read the first step of the ladder.");
+            Assert.AreEqual(table[1], update.TaxAfter);
+            Assert.AreEqual(holder.Game.ViewFor(P0).Tax(P0, StarSystemId.Lyra), update.TaxAfter);
+        }
+
+        [Test]
+        public void ATaxUpdate_DoesNotAssumeOnePlanetArrived_WhenBothPlanetsOfTheGroupArriveInOneEventBatch()
+        {
+            var game = GameWhereP0Holds(Lyra, Lyra);
+            var events = new List<GameEvent>();
+            foreach (var _ in new[] { 0, 1 })
+                events.AddRange(GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, Lyra).InstanceId, StarSystemId.Lyra)).Events);
+
+            var cues = Feedback.Plan(events, game.ViewFor(P0), Context()).SelectMany(c => c).ToList();
+
+            var update = Motions(cues, MotionCueKind.TaxUpdate).Single();
+            Assert.AreEqual(0, update.TaxBefore, "Before the batch P0 held no Lyra Planet, so the pill showed nothing.");
+            Assert.AreEqual(StarSystems.Get(StarSystemId.Lyra).TaxTable[1], update.TaxAfter);
+        }
+
+        [Test]
+        public void ACompletion_WithReduceMotion_LeavesOutTheRingsAndTheBurst_ButTheStarStillFlies()
+        {
+            var cues = CompletionCues(new GameCoreHolder(), Context(reduceMotion: true));
+
+            Assert.IsEmpty(Motions(cues, MotionCueKind.Rings));
+            Assert.IsEmpty(Motions(cues, MotionCueKind.Burst));
+            Assert.AreEqual(1, Motions(cues, MotionCueKind.StarFlight).Count());
+            Assert.AreEqual(1, Motions(cues, MotionCueKind.TaxUpdate).Count());
+        }
+
+        [Test]
+        public void ACompletionByAnAIPlayer_AtFastSpeed_IsShortenedLikeOtherCues()
+        {
+            var holder = new GameCoreHolder();
+            var cues = CompletionCues(holder, Context(P1, false, AISpeed.Fast, P0));
+
+            Assert.That(Motions(cues, MotionCueKind.StarFlight).All(c => c.DurationScale == Feedback.FastAIDurationScale));
+            Assert.That(Motions(cues, MotionCueKind.Rings).All(c => c.DurationScale == Feedback.FastAIDurationScale));
+        }
+
+        [Test]
+        public void ACompletionOfASecondPlanetGroupOfTheSameStarSystem_IsAimedAtThatGroup()
+        {
+            var game = GameWhereP0Holds(Lyra, Lyra, Lyra, Lyra);
+            foreach (var _ in new[] { 0, 1, 2 })
+                GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, Lyra).InstanceId, StarSystemId.Lyra));
+            GameAssert.Accepted(game, new EndTurn(P0));
+            GameAssert.Accepted(game, new EndTurn(P1));
+            var events = GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, Lyra).InstanceId, StarSystemId.Lyra)).Events;
+
+            var cues = Feedback.Plan(events, game.ViewFor(P0), Context()).SelectMany(c => c).ToList();
+
+            var rings = Motions(cues, MotionCueKind.Rings).Single();
+            Assert.AreEqual(StarSystemId.Lyra, rings.System);
+            Assert.AreEqual(1, rings.GroupIndex, "The second Planet Group of Lyra is the second Drop Zone of Lyra.");
         }
 
         [Test]
@@ -282,7 +556,8 @@ namespace StarCartel.Tests
             var completing = GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, Lyra).InstanceId, StarSystemId.Lyra)).Events;
             var events = new List<GameEvent>(completing)
             {
-                new ActionAccepted(Demand(Regional, P1, P0), new Card[0]),
+                new ActionAccepted(Demand(SystemInvasion, P1, P0), new Card[0]),
+                TaxLevyBy(P1),
                 new PaymentMade(P0, P1, new[] { C(Money3) }),
                 new TurnStarted(P0),
             };

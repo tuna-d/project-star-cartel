@@ -58,7 +58,34 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void DroppingAPlanetOfOneStarSystemOnTheTable_PlacesItAtOnce_LikeClickingItsEntry()
+        public void APlanetOfOneStarSystem_ListsOnlyThePlanetGroupItJoins_NotTheTable()
+        {
+            var session = Open(GameWhereP0Placed(new[] { Draco, Draco }, (Draco, StarSystemId.Draco)));
+
+            CollectionAssert.AreEqual(new[] { "PlanetGroup(Draco, 0): Place in Draco" }, OffersOf(session, IdOf(session, Draco)));
+        }
+
+        [Test]
+        public void APlanetOfOneStarSystem_WhoseGroupIsComplete_ListsTheTableAlone_ToStartANewGroup()
+        {
+            var game = GameWhereP0Placed(new[] { Lyra, Lyra, Lyra },
+                (Lyra, StarSystemId.Lyra), (Lyra, StarSystemId.Lyra));
+            var session = Open(game);
+            Assert.IsTrue(Groups(session, StarSystemId.Lyra).Single().IsComplete);
+
+            CollectionAssert.AreEqual(new[] { "Table: Place in Lyra" }, OffersOf(session, IdOf(session, Lyra)));
+        }
+
+        [Test]
+        public void ADualPlanet_WithNoPlanetGroupItFits_ListsTheTableAlone_SoTheWholeFloorCanTakeIt()
+        {
+            var session = Open(GameWhereP0Placed(new[] { Lyra, PhoenixOrion }, (Lyra, StarSystemId.Lyra)));
+
+            CollectionAssert.AreEqual(new[] { "Table: Place Dual Planet" }, OffersOf(session, IdOf(session, PhoenixOrion)));
+        }
+
+        [Test]
+        public void DroppingAPlanetOfOneStarSystemOnThePlanetGroupItJoins_PlacesItAtOnce_LikeClickingItsEntry()
         {
             var clicked = Open(GameWhereP0Placed(new[] { Draco, Draco }, (Draco, StarSystemId.Draco)));
             var dropped = Open(GameWhereP0Placed(new[] { Draco, Draco }, (Draco, StarSystemId.Draco)));
@@ -67,7 +94,7 @@ namespace StarCartel.Tests
 
             clicked.SelectCard(id);
             Choose(clicked, "Place in Draco");
-            dropped.DropCard(id, DropZone.Table);
+            dropped.DropCard(id, DropZone.OfPlanetGroup(StarSystemId.Draco));
 
             AssertPlayedAtOnce(dropped, id, plays);
             Assert.AreEqual(2, Groups(dropped, StarSystemId.Draco).Single().Cards.Count);
@@ -77,11 +104,11 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void ADualPlanet_ListsThePlanetGroupsItFits_ThenTheTable()
+        public void ADualPlanet_ListsThePlanetGroupsItFits_ThenTheTableOnlyForTheStarSystemsWhereItStartsAGroup()
         {
             var session = Open(GameWhereP0Placed(new[] { Phoenix, PhoenixOrion }, (Phoenix, StarSystemId.Phoenix)));
 
-            CollectionAssert.AreEqual(new[] { "PlanetGroup(Phoenix, 0): Place in Phoenix", "Table: Place Dual Planet" },
+            CollectionAssert.AreEqual(new[] { "PlanetGroup(Phoenix, 0): Place in Phoenix", "Table: Place in Orion" },
                 OffersOf(session, IdOf(session, PhoenixOrion)));
         }
 
@@ -104,9 +131,23 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void DroppingADualPlanetOnTheTable_OpensTheStarSystemChoice_AndCancelLeavesItInTheHand()
+        public void DroppingADualPlanetOnTheTable_StartsANewGroupInTheStarSystemWithoutOne_AtOnce()
         {
             var session = Open(GameWhereP0Placed(new[] { Phoenix, PhoenixOrion }, (Phoenix, StarSystemId.Phoenix)));
+            var id = IdOf(session, PhoenixOrion);
+            var plays = session.Screen.View.PlaysLeft;
+
+            session.DropCard(id, DropZone.Table);
+
+            AssertPlayedAtOnce(session, id, plays);
+            Assert.AreEqual(id, Groups(session, StarSystemId.Orion).Single().Cards.Single().InstanceId);
+            Assert.AreEqual(1, Groups(session, StarSystemId.Phoenix).Single().Cards.Count);
+        }
+
+        [Test]
+        public void DroppingADualPlanetOnTheTable_WithNoGroupToJoin_OpensTheStarSystemChoice_AndCancelLeavesItInTheHand()
+        {
+            var session = Open(GameWhereP0Holds(PhoenixOrion));
             var id = IdOf(session, PhoenixOrion);
             var plays = session.Screen.View.PlaysLeft;
 
@@ -115,7 +156,6 @@ namespace StarCartel.Tests
             var screen = session.Screen;
             CollectionAssert.AreEquivalent(new[] { StarSystemId.Phoenix, StarSystemId.Orion }, screen.SelectableSystems);
             Assert.AreEqual(id, screen.SelectedCard);
-            Assert.IsNull(screen.Confirmation);
             Assert.IsTrue(screen.CanCancel);
             Assert.AreEqual(plays, screen.View.PlaysLeft);
 
@@ -123,14 +163,13 @@ namespace StarCartel.Tests
 
             Assert.IsNull(session.Screen.SelectedCard);
             Assert.IsEmpty(session.Screen.SelectableSystems);
-            Assert.AreEqual(plays, session.Screen.View.PlaysLeft);
             CollectionAssert.Contains(session.Screen.Hand.Select(c => c.InstanceId), id);
         }
 
         [Test]
         public void ChoosingAStarSystemAfterADropOnTheTable_PlacesTheDualPlanetThere()
         {
-            var session = Open(GameWhereP0Placed(new[] { Phoenix, PhoenixOrion }, (Phoenix, StarSystemId.Phoenix)));
+            var session = Open(GameWhereP0Holds(PhoenixOrion));
             var id = IdOf(session, PhoenixOrion);
             session.DropCard(id, DropZone.Table);
 
@@ -139,7 +178,6 @@ namespace StarCartel.Tests
             Assert.AreEqual(id, Groups(session, StarSystemId.Orion).Single().Cards.Single().InstanceId);
             Assert.IsNull(session.Screen.Confirmation);
             Assert.IsNull(session.Screen.SelectedCard);
-            Assert.AreEqual(CoreInfo.MaxPlaysPerTurn - 2, session.Screen.View.PlaysLeft);
         }
 
         [Test]
@@ -160,7 +198,7 @@ namespace StarCartel.Tests
             var id = IdOf(session, CygnusLyra);
             Assert.AreEqual(2, Groups(session, StarSystemId.Lyra).Length);
 
-            CollectionAssert.AreEqual(new[] { "PlanetGroup(Lyra, 1): Place in Lyra", "Table: Place Dual Planet" }, OffersOf(session, id));
+            CollectionAssert.AreEqual(new[] { "PlanetGroup(Lyra, 1): Place in Lyra", "Table: Place in Cygnus" }, OffersOf(session, id));
             session.DropCard(id, DropZone.OfPlanetGroup(StarSystemId.Lyra, 1));
 
             Assert.AreEqual(2, Groups(session, StarSystemId.Lyra)[1].Cards.Count);
@@ -168,14 +206,12 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void ARoguePlanet_ListsThePlanetGroupsItCanJoin_ThenTheTableAsAChoice()
+        public void ARoguePlanet_ListsThePlanetGroupsItCanJoin_AndNoTable()
         {
             var session = Open(GameWhereP0Placed(new[] { Draco, Andromeda, Rogue }, (Draco, StarSystemId.Draco), (Andromeda, StarSystemId.Andromeda)));
 
-            var offers = OffersOf(session, IdOf(session, Rogue));
-
-            CollectionAssert.AreEquivalent(new[] { "PlanetGroup(Draco, 0): Place in Draco", "PlanetGroup(Andromeda, 0): Place in Andromeda", "Table: Place Rogue Planet" }, offers);
-            Assert.AreEqual("Table: Place Rogue Planet", offers.Last());
+            CollectionAssert.AreEquivalent(new[] { "PlanetGroup(Draco, 0): Place in Draco", "PlanetGroup(Andromeda, 0): Place in Andromeda" },
+                OffersOf(session, IdOf(session, Rogue)));
         }
 
         [Test]
@@ -198,27 +234,13 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void DroppingARoguePlanetOnTheTable_OpensTheStarSystemChoice_AndCancelLeavesItInTheHand()
-        {
-            var session = Open(GameWhereP0Placed(new[] { Draco, Andromeda, Rogue }, (Draco, StarSystemId.Draco), (Andromeda, StarSystemId.Andromeda)));
-            var id = IdOf(session, Rogue);
-
-            session.DropCard(id, DropZone.Table);
-
-            CollectionAssert.AreEquivalent(new[] { StarSystemId.Draco, StarSystemId.Andromeda }, session.Screen.SelectableSystems);
-            session.Cancel();
-            CollectionAssert.Contains(session.Screen.Hand.Select(c => c.InstanceId), id);
-            Assert.AreEqual(1, session.Screen.View.PlaysLeft);
-        }
-
-        [Test]
-        public void ARoguePlanet_WithOneStarSystemToJoin_PlacesAtOnceWhenDroppedOnTheTable()
+        public void ARoguePlanet_WithOneStarSystemToJoin_ListsOnlyThatGroup_AndPlacesAtOnceWhenDroppedOnIt()
         {
             var session = Open(GameWhereP0Placed(new[] { Draco, Rogue }, (Draco, StarSystemId.Draco)));
             var id = IdOf(session, Rogue);
 
-            CollectionAssert.AreEqual(new[] { "PlanetGroup(Draco, 0): Place in Draco", "Table: Place in Draco" }, OffersOf(session, id));
-            session.DropCard(id, DropZone.Table);
+            CollectionAssert.AreEqual(new[] { "PlanetGroup(Draco, 0): Place in Draco" }, OffersOf(session, id));
+            session.DropCard(id, DropZone.OfPlanetGroup(StarSystemId.Draco));
 
             Assert.AreEqual(2, Groups(session, StarSystemId.Draco).Single().Cards.Count);
             Assert.IsNull(session.Screen.Confirmation);
@@ -248,35 +270,6 @@ namespace StarCartel.Tests
             CollectionAssert.AreEqual(clicked.Screen.View.UnassignedRoguePlanets[P0].Select(c => c.InstanceId),
                 dropped.Screen.View.UnassignedRoguePlanets[P0].Select(c => c.InstanceId));
             CollectionAssert.AreEqual(clicked.Screen.EventsToPlay.Select(e => e.GetType()), dropped.Screen.EventsToPlay.Select(e => e.GetType()));
-        }
-
-        [Test]
-        public void ChoosingAStarSystemAfterARoguePlanetDrop_PlacesItAtOnce_ButTheClickFlowStillConfirms()
-        {
-            var session = Open(GameWhereP0Placed(new[] { Draco, Andromeda, Rogue, Rogue }, (Draco, StarSystemId.Draco), (Andromeda, StarSystemId.Andromeda)));
-            var id = IdOf(session, Rogue);
-            session.DropCard(id, DropZone.Table);
-
-            session.SelectSystem(StarSystemId.Draco);
-
-            Assert.IsNull(session.Screen.Confirmation);
-            Assert.AreEqual(2, Groups(session, StarSystemId.Draco).Single().Cards.Count);
-            Assert.AreEqual(0, session.Screen.View.PlaysLeft);
-        }
-
-        [Test]
-        public void ClickingAStarSystemChoice_AfterACancelledDrop_StillAsksToConfirm()
-        {
-            var session = Open(GameWhereP0Placed(new[] { Draco, Andromeda, Rogue }, (Draco, StarSystemId.Draco), (Andromeda, StarSystemId.Andromeda)));
-            var id = IdOf(session, Rogue);
-            session.DropCard(id, DropZone.Table);
-            session.Cancel();
-
-            session.SelectCard(id);
-            Choose(session, "Place in a Star System");
-            session.SelectSystem(StarSystemId.Draco);
-
-            Assert.AreEqual("Place in Draco", session.Screen.Confirmation);
         }
 
         [Test]
@@ -420,6 +413,26 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void APlanetThatWouldOnlyJoinAGroup_ListsNoTable_AndDroppingItThereChangesNothing()
+        {
+            var session = Open(GameWhereP0Placed(new[] { Draco, Draco }, (Draco, StarSystemId.Draco)));
+            var screen = session.Screen;
+
+            Assert.IsFalse(screen.DropZones[IdOf(session, Draco)].Any(o => o.Zone == DropZone.Table));
+            session.DropCard(IdOf(session, Draco), DropZone.Table);
+
+            Assert.AreSame(screen, session.Screen);
+        }
+
+        [Test]
+        public void APlanetOfAStarSystemWithNoGroup_ListsTheTable_ToStartOne()
+        {
+            var session = Open(GameWhereP0Placed(new[] { Draco, Lyra }, (Draco, StarSystemId.Draco)));
+
+            CollectionAssert.AreEqual(new[] { "Table: Place in Lyra" }, OffersOf(session, IdOf(session, Lyra)));
+        }
+
+        [Test]
         public void DroppingOnAZoneTheCardDoesNotList_ChangesNothing()
         {
             var session = Open(GameWhereP0Placed(new[] { Phoenix, PhoenixOrion, Lyra }, (Phoenix, StarSystemId.Phoenix)));
@@ -458,7 +471,7 @@ namespace StarCartel.Tests
         [Test]
         public void ADropThatOpensAChoice_LeavesAutoSortOn()
         {
-            var session = Open(GameWhereP0Placed(new[] { Phoenix, PhoenixOrion }, (Phoenix, StarSystemId.Phoenix)));
+            var session = Open(GameWhereP0Holds(PhoenixOrion));
             session.SetAutoSort(true);
 
             session.DropCard(IdOf(session, PhoenixOrion), DropZone.Table);

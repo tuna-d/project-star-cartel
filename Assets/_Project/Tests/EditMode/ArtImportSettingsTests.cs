@@ -32,7 +32,7 @@ namespace StarCartel.Tests
         public void EveryMenuLayer_IsAtMost2048_OnWebGLAndAndroid()
         {
             var paths = PngsUnder(ArtImportSettings.MenuFolder);
-            Assert.AreEqual(3, paths.Length, "background, mid and foreground");
+            Assert.AreEqual(6, paths.Length, "background, station, gas giant, moon, horizon and foreground");
             foreach (var path in paths)
             {
                 var importer = (TextureImporter)AssetImporter.GetAtPath(path);
@@ -44,6 +44,18 @@ namespace StarCartel.Tests
                 }
                 Assert.IsTrue(ArtImportSettings.IsCompliant(path, importer), path);
             }
+        }
+
+        [Test]
+        public void PlanetRim_UsesFullResolutionAndHighQualityOnStandalone_And2048OnAndroid()
+        {
+            var importer = (TextureImporter)AssetImporter.GetAtPath(PlaceholderArt.PlanetRim);
+            var standalone = importer.GetPlatformTextureSettings("Standalone");
+            Assert.IsTrue(standalone.overridden);
+            Assert.AreEqual(4096, standalone.maxTextureSize);
+            Assert.AreEqual(TextureImporterCompression.CompressedHQ, standalone.textureCompression);
+            var android = importer.GetPlatformTextureSettings("Android");
+            Assert.AreEqual(2048, android.maxTextureSize);
         }
 
         [Test]

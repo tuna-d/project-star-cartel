@@ -106,7 +106,8 @@ namespace StarCartel.Tests
 
             session.SelectCard(IdOf(session, SpySatellite));
 
-            CollectionAssert.AreEqual(new[] { "Put in Vault (3<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)" }, session.Screen.PlayOptions.Select(o => o.Label));
+            CollectionAssert.AreEqual(new[] { "Put in Vault (3<sprite=\"CutGem\" name=\"cut-gem\" tint=1>)" },
+                session.Screen.PlayOptions.Where(o => !o.IsLocked).Select(o => o.Label));
         }
 
         [Test]
@@ -332,6 +333,49 @@ namespace StarCartel.Tests
             Assert.IsTrue(screen.CanConfirm);
         }
 
+        [TestCase(0, "Uses 1 play · 2 plays left after.")]
+        [TestCase(1, "Uses 1 play · 1 play left after.")]
+        [TestCase(2, "Uses 1 play · 0 plays left after.")]
+        public void DualPlanetMove_ExplainsThePlayCostAndBothGroupsBeforeAndAfter(int playsUsed, string cost)
+        {
+            var game = GameWhereP0Holds(PhoenixOrion, Orion, Phoenix);
+            var dual = InHand(game, P0, PhoenixOrion).InstanceId;
+            GameAssert.Accepted(game, new PlacePlanet(P0, dual, StarSystemId.Orion));
+            GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, Orion).InstanceId, StarSystemId.Orion));
+            GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, Phoenix).InstanceId, StarSystemId.Phoenix));
+            GameAssert.Accepted(game, new EndTurn(P0, forced: true));
+            GameAssert.Accepted(game, new EndTurn(P1, forced: true));
+            for (var i = 0; i < playsUsed; i++)
+                GameAssert.Accepted(game, new PlayToVault(P0, game.ViewFor(P0).Hand.First().InstanceId));
+            var session = HotSeatSession.Start(game, openHands: true);
+            session.AutoEndTurn = false;
+
+            session.SelectCard(dual);
+
+            Assert.AreEqual(cost, session.Screen.ConfirmationOutcome);
+            Assert.AreEqual("MOVE", session.Screen.ConfirmLabel);
+            CollectionAssert.AreEqual(new[] { "Orion 2/4 → 1/4", "Phoenix 1/2 → 2/2" }, session.Screen.ConfirmationGroups.Select(g => g.Text));
+            Assert.IsFalse(session.Screen.ConfirmationGroups[0].CompleteAfter);
+            Assert.IsTrue(session.Screen.ConfirmationGroups[1].CompleteAfter);
+            Assert.AreEqual(3 - playsUsed, session.Screen.View.PlaysLeft);
+            session.Confirm();
+            Assert.AreEqual(2 - playsUsed, session.Screen.View.PlaysLeft);
+            Assert.IsTrue(session.Screen.View.Tables[P0].Single(g => g.System == StarSystemId.Phoenix).IsComplete);
+        }
+
+        [Test]
+        public void MovingTheOnlyHostPlanet_ShowsTheSourceGroupEmptyWhenItsRogueBecomesUnassigned()
+        {
+            var game = GameWhereP0Holds(PhoenixOrion, Rogue);
+            var dual = InHand(game, P0, PhoenixOrion).InstanceId;
+            GameAssert.Accepted(game, new PlacePlanet(P0, dual, StarSystemId.Orion));
+            GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, Rogue).InstanceId, StarSystemId.Orion));
+            var session = HotSeatSession.Start(game, openHands: true);
+            session.SelectCard(dual);
+
+            CollectionAssert.AreEqual(new[] { "Orion 2/4 → 0/4", "Phoenix 0/2 → 1/2" }, session.Screen.ConfirmationGroups.Select(g => g.Text));
+        }
+
         [Test]
         public void MovingAWildcardPlanet_UsesAPlay()
         {
@@ -384,7 +428,7 @@ namespace StarCartel.Tests
             var rogue = IdOf(session, Rogue);
             session.SelectCard(rogue);
 
-            CollectionAssert.AreEqual(new[] { "Place unassigned" }, session.Screen.PlayOptions.Select(o => o.Label));
+            CollectionAssert.AreEqual(new[] { "Place unassigned" }, session.Screen.PlayOptions.Where(o => !o.IsLocked).Select(o => o.Label));
             Choose(session, "Place unassigned");
 
             var screen = session.Screen;

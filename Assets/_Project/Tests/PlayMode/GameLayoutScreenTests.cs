@@ -24,6 +24,67 @@ namespace StarCartel.Tests
         public void ForgetSetup() => GameLaunch.Setup = null;
 
         [UnityTest]
+        public IEnumerator HandAndStrip_AreCentredWithThreeSevenAndTenCards_AndClearEndTurn([Values(false, true)] bool portrait)
+        {
+            GameLaunch.Setup = new GameSetup(2, seed: 7UL, openHands: true);
+            yield return Open();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            renderer.ReduceMotion = true;
+            renderer.HandSways = false;
+            var layout = renderer.GetComponent<DeviceLayout>();
+            var canvas = renderer.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            var width = portrait ? 720 : 1920;
+            var height = portrait ? 1280 : 1080;
+            layout.Simulate(portrait ? DevicePlatform.Mobile : DevicePlatform.Desktop, portrait ? 360f : 800f,
+                new Vector2Int(width, height), new Rect(0f, 0f, width, height));
+            var screenRect = (RectTransform)canvas.transform;
+            screenRect.sizeDelta = new Vector2(width, height);
+            screenRect.localScale = Vector3.one;
+            Canvas.ForceUpdateCanvases();
+
+            var warp = DeckFactory.CreateDeck().First(d => d.Id == "action.warp-jump");
+            var viewer = new PlayerId(0);
+            foreach (var count in new[] { 3, 7, 10 })
+            {
+                var game = Game.Create(2, Enumerable.Repeat(warp, 50).ToArray(), new Pcg32(1));
+                void Execute(Command command) => Assert.IsTrue(game.Execute(command).Accepted);
+                void BankThree()
+                {
+                    for (var i = 0; i < 3; i++) Execute(new PlayToVault(viewer, game.ViewFor(viewer).Hand.First().InstanceId));
+                }
+                if (count == 3)
+                {
+                    BankThree();
+                    Execute(new EndTurn(viewer));
+                    Execute(new EndTurn(new PlayerId(1)));
+                    BankThree();
+                }
+                else if (count == 10)
+                    for (var i = 0; i < 3; i++) Execute(new PlayAction(viewer, game.ViewFor(viewer).Hand.First().InstanceId));
+                var session = HotSeatSession.Start(game, openHands: true);
+                renderer.Render(session.Screen, false);
+                Canvas.ForceUpdateCanvases();
+                var hand = renderer.HandOf(viewer);
+                var cards = hand.GetComponentsInChildren<CardView>().Select(c => Bounds((RectTransform)c.transform)).ToArray();
+                Assert.AreEqual(count, cards.Length);
+                var centre = Bounds(screenRect).center.x;
+                Assert.AreEqual(centre, (cards.Min(c => c.xMin) + cards.Max(c => c.xMax)) / 2f, 2f, $"{count} cards");
+                Assert.AreEqual(centre, Bounds((RectTransform)hand.Find("Hand pip strip")).center.x, 2f);
+                var endTurn = Bounds((RectTransform)renderer.GetComponentsInChildren<Button>().Single(b => b.name == "EndTurn").transform);
+                Assert.IsFalse(cards.Any(c => c.Overlaps(endTurn)), "The fan narrows to clear END TURN.");
+            }
+        }
+
+        private static Rect Bounds(RectTransform rect)
+        {
+            var corners = new Vector3[4];
+            rect.GetWorldCorners(corners);
+            return Rect.MinMaxRect(corners.Min(c => c.x), corners.Min(c => c.y), corners.Max(c => c.x), corners.Max(c => c.y));
+        }
+
+        [UnityTest]
         public IEnumerator PlayAgainButton_RotatesStartingPlayerAndANewMenuSetupResetsIt()
         {
             var names = new[] { "Ada", "Grace", "Linus" };
@@ -74,17 +135,22 @@ namespace StarCartel.Tests
                 renderer.Render(session.Screen, false);
                 yield return new WaitForSecondsRealtime(Tokens.Motion.FadeDuration * 3f);
                 var buttons = renderer.GetComponentsInChildren<Button>();
-                var pay = (HoloButton)buttons.Single(b => b.GetComponentInChildren<TMP_Text>()?.text == "PAY");
-                var shields = (HoloButton)buttons.Single(b => b.GetComponentInChildren<TMP_Text>()?.text == "RAISE SHIELDS");
+                var pay = (HoloButton)buttons.Single(b => b.LabelText() == "PAY");
+                var shields = (HoloButton)buttons.Single(b => b.LabelText() == "RAISE SHIELDS");
                 // The design system gives a button that cannot be pressed its own, faded look: gold and teal when it can.
                 Assert.AreEqual("F2C14E", ColorUtility.ToHtmlStringRGB(pay.LookFor(ButtonState.Normal).Fill));
                 Assert.AreEqual("0A0E1A", ColorUtility.ToHtmlStringRGB(pay.LookFor(ButtonState.Normal).Label));
-                Assert.AreEqual("2FE6C4", ColorUtility.ToHtmlStringRGB(shields.LookFor(ButtonState.Normal).Fill));
+                Assert.AreEqual(ButtonKind.Outlined, shields.Kind, "Raise Shields in the Ledger is the outlined choice.");
+                Assert.AreEqual("2FE6C4", ColorUtility.ToHtmlStringRGB(shields.LookFor(ButtonState.Normal).Label));
                 Assert.AreEqual(choosePayment, pay.interactable);
                 if (choosePayment) Assert.AreEqual("F2C14E", ColorUtility.ToHtmlStringRGB(((Image)pay.targetGraphic).color));
                 else Assert.AreEqual(ColorUtility.ToHtmlStringRGB(pay.LookFor(ButtonState.Disabled).Fill), ColorUtility.ToHtmlStringRGB(((Image)pay.targetGraphic).color));
             }
         }
+
+        /// <summary>Touches the first column of the Holo Floor, without opening an overlay.</summary>
+        private static void OpenFirstColumn(ScreenRenderer renderer) => UnityEngine.EventSystems.ExecuteEvents.Execute(renderer.FloorColumns[0].gameObject,
+            new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current), UnityEngine.EventSystems.ExecuteEvents.pointerClickHandler);
 
         [UnityTest]
         public IEnumerator DualPlanetFrame_FollowsItsStarSystem_OnOwnAndOpponentTables()
@@ -99,44 +165,26 @@ namespace StarCartel.Tests
 
             renderer.Render(HotSeatSession.Start(game, openHands: true).Screen, false);
             yield return null;
+            OpenFirstColumn(renderer);
             Assert.AreEqual("F1F4FA", ColorUtility.ToHtmlStringRGB(renderer.FindCard(dual.InstanceId).GetComponent<Image>().color));
 
             Assert.IsTrue(game.Execute(new MovePlanet(player, dual.InstanceId, StarSystemId.Phoenix)).Accepted);
             renderer.Render(HotSeatSession.Start(game, openHands: true).Screen, false);
             yield return null;
+            OpenFirstColumn(renderer);
             Assert.AreEqual("B5E61D", ColorUtility.ToHtmlStringRGB(renderer.FindCard(dual.InstanceId).GetComponent<Image>().color));
 
             Assert.IsTrue(game.Execute(new EndTurn(player)).Accepted);
             renderer.Render(HotSeatSession.Start(game, openHands: true).Screen, false);
             yield return null;
-            var opponentCard = renderer.TableOf(player).GetComponentsInChildren<CardPointer>()
+            renderer.ToggleCommPod(player);
+            var opponentCard = renderer.CommPodDrawerOf(player).GetComponentsInChildren<CardPointer>()
                 .Single(p => p.name == dual.ToString());
             Assert.AreEqual("B5E61D", ColorUtility.ToHtmlStringRGB(opponentCard.GetComponent<Image>().color));
         }
 
         [UnityTest]
-        public IEnumerator OpponentPanels_FollowTurnOrderLeftToRight_ForTwoThroughFivePlayers()
-        {
-            for (var count = 2; count <= 5; count++)
-            {
-                var names = Enumerable.Range(1, count).Select(i => $"Seat {i}").ToArray();
-                GameLaunch.Setup = new GameSetup(count, names, seed: 7UL);
-                yield return Open();
-
-                var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
-                var panels = Enumerable.Range(1, count - 1).Select(i => renderer.TableOf(new PlayerId(i))).ToArray();
-                Assert.AreEqual(count - 1, panels.Length);
-                Assert.IsTrue(panels[0].GetComponentsInChildren<TMP_Text>().Any(t => t.text == "NEXT"));
-                for (var i = 1; i < panels.Length; i++)
-                    Assert.Less(panels[i - 1].position.x, panels[i].position.x, $"Turn order in a {count}-player game.");
-                if (count == 2)
-                    Assert.AreEqual(((RectTransform)panels[0].parent).rect.width,
-                        panels[0].anchoredPosition.x + panels[0].rect.width, 0.1f, "The single panel keeps its right-edge position.");
-            }
-        }
-
-        [UnityTest]
-        public IEnumerator DiscardPile_ShowsTwoCardFaces_AndClickingItOpensEveryCard()
+        public IEnumerator PlayedPile_ShowsTheCount_AndClickingItOpensEveryCard()
         {
             var warp = DeckFactory.CreateDeck().First(d => d.Id == "action.warp-jump");
             var money = DeckFactory.CreateDeck().First(d => d.Id == "money.1");
@@ -149,25 +197,17 @@ namespace StarCartel.Tests
                 deck, new[] { playWarp, playWarp }));
             yield return Open();
 
-            var pile = Object.FindFirstObjectByType<ScreenRenderer>().DiscardPile;
-            var pointers = pile.GetComponentsInChildren<CardPointer>();
-            Assert.AreEqual(2, pointers.Length, "Both discarded cards are on the pile.");
-            var faces = pile.GetComponentsInChildren<CardView>();
-            Assert.AreEqual(2, faces.Length, "The pile uses real card faces.");
-            Assert.AreEqual(0.8f, faces.Last().transform.localScale.x, 0.01f);
-            Assert.Less(faces[0].transform.GetSiblingIndex(), faces[1].transform.GetSiblingIndex());
-            Assert.IsTrue(pile.GetComponentsInChildren<TMP_Text>().Any(t => t.text == "Warp Jump"));
-            Assert.IsTrue(pile.GetComponentsInChildren<TMP_Text>().Any(t => t.text.Contains("Draw 2 cards")));
-
-            yield return Click((RectTransform)pointers.Last().transform);
-
+            var pile = Object.FindFirstObjectByType<ScreenRenderer>().PlayedPile;
+            Assert.AreEqual(1, pile.GetComponentsInChildren<CardView>().Length, "Only the top card shows on the pile.");
+            Assert.IsTrue(pile.GetComponentsInChildren<TMP_Text>().Any(t => t.text == "2 cards"));
+            yield return Click((RectTransform)pile.Find("Open"));
             var overlay = Object.FindObjectsByType<Image>(FindObjectsSortMode.None)
-                .Single(i => i.isActiveAndEnabled && i.name == "Discard pile" && i.transform.parent.name == "Overlay");
-            Assert.AreEqual(2, overlay.GetComponentsInChildren<CardView>().Length, "The whole discard pile still opens.");
+                .Single(i => i.isActiveAndEnabled && i.name == "Played Pile" && i.transform.parent.name == "Overlay");
+            Assert.AreEqual(2, overlay.GetComponentsInChildren<CardView>().Length, "The whole Played Pile still opens.");
         }
 
         [UnityTest]
-        public IEnumerator DiscardFan_UpdatesFromOneToThreeCards_AndClearsAfterReshuffling()
+        public IEnumerator PlayedPile_CountUpdatesFromOneToThree_AndClearsAfterReshuffling()
         {
             GameLaunch.Setup = new GameSetup(2, seed: 7UL);
             yield return Open();
@@ -182,12 +222,7 @@ namespace StarCartel.Tests
                 Assert.IsTrue(game.Execute(new PlayAction(player, card.InstanceId)).Accepted);
                 renderer.Render(HotSeatSession.Start(game, openHands: true).Screen, false);
                 yield return null;
-                var faces = renderer.DiscardPile.GetComponentsInChildren<CardView>();
-                Assert.AreEqual(count, faces.Length);
-                Assert.AreSame(renderer.FindCard(card.InstanceId), faces.Last(), "Newest discard is in front.");
-                Assert.AreEqual(Quaternion.identity, faces.Last().transform.localRotation, "Top card stays upright.");
-                if (count > 1)
-                    Assert.Less(faces[0].transform.position.x, faces.Last().transform.position.x, "Older cards peek out on the left.");
+                Assert.IsTrue(renderer.PlayedPile.GetComponentsInChildren<TMP_Text>().Any(t => t.text == (count == 1 ? "1 card" : $"{count} cards")));
             }
 
             Assert.IsTrue(game.Execute(new EndTurn(player)).Accepted);
@@ -197,12 +232,12 @@ namespace StarCartel.Tests
             Assert.IsTrue(result.Events.Any(e => e is DrawPileReshuffled));
             renderer.Render(HotSeatSession.Start(game, openHands: true).Screen, false);
             yield return null;
-            Assert.IsEmpty(renderer.DiscardPile.GetComponentsInChildren<CardView>());
-            Assert.IsTrue(renderer.DiscardPile.GetComponentsInChildren<TMP_Text>().Any(t => t.text == "EMPTY"));
+            Assert.IsEmpty(renderer.PlayedPile.GetComponentsInChildren<CardView>());
+            Assert.IsTrue(renderer.PlayedPile.GetComponentsInChildren<TMP_Text>().Any(t => t.text == "0 cards"));
         }
 
         [UnityTest]
-        public IEnumerator DiscardFan_ShowsOnlyTheLastThreeCards_InDiscardOrder()
+        public IEnumerator PlayedPile_OpensAllDiscardedCards_InDiscardOrder()
         {
             var deck = DeckFactory.CreateDeck();
             var money = deck.First(d => d.Id == "money.1");
@@ -213,7 +248,7 @@ namespace StarCartel.Tests
             ordered[6] = deck.First(d => d.Id == "money.5");
             ordered[8] = ordered[10] = deck.First(d => d.Id == "action.warp-jump");
             var player = new PlayerId(0);
-            Func<Game, Command> end = _ => new EndTurn(player);
+            Func<Game, Command> end = _ => new EndTurn(player, forced: true);
             Func<Game, Command> playWarp = game => new PlayAction(player,
                 game.ViewFor(player).Hand.First(c => c.Definition.Id == "action.warp-jump").InstanceId);
             GameLaunch.Setup = new GameSetup(new Scenario("Four discards", "Four Money cards discarded.", 2,
@@ -222,26 +257,25 @@ namespace StarCartel.Tests
                 openHands: true, seats: new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer });
             yield return Open();
 
-            var pile = Object.FindFirstObjectByType<ScreenRenderer>().DiscardPile;
-            CollectionAssert.AreEqual(new[] { "money.3", "money.4", "money.5" },
-                pile.GetComponentsInChildren<CardView>().Select(c => c.Definition.Id).ToArray());
-            yield return Click((RectTransform)pile.GetComponentsInChildren<CardView>().Last().transform);
+            var pile = Object.FindFirstObjectByType<ScreenRenderer>().PlayedPile;
+            Assert.AreEqual(1, pile.GetComponentsInChildren<CardView>().Length, "Only the top card shows on the pile.");
+            yield return Click((RectTransform)pile.Find("Open"));
             var overlay = Object.FindObjectsByType<Image>(FindObjectsSortMode.None)
-                .Single(i => i.isActiveAndEnabled && i.name == "Discard pile" && i.transform.parent.name == "Overlay");
+                .Single(i => i.isActiveAndEnabled && i.name == "Played Pile" && i.transform.parent.name == "Overlay");
             Assert.AreEqual(6, overlay.GetComponentsInChildren<CardView>().Length, "Four discards and the two Warp Jumps all open.");
         }
 
         [UnityTest]
-        public IEnumerator EmptyDiscardPile_ShowsEmpty_AndOpensAnEmptyPile()
+        public IEnumerator EmptyPlayedPile_ShowsEmpty_AndOpensAnEmptyPile()
         {
             GameLaunch.Setup = new GameSetup(2, seed: 7UL);
             yield return Open();
-            var pile = Object.FindFirstObjectByType<ScreenRenderer>().DiscardPile;
+            var pile = Object.FindFirstObjectByType<ScreenRenderer>().PlayedPile;
             Assert.IsEmpty(pile.GetComponentsInChildren<CardPointer>());
-            Assert.IsTrue(pile.GetComponentsInChildren<TMP_Text>().Any(t => t.text == "EMPTY"));
+            Assert.IsTrue(pile.GetComponentsInChildren<TMP_Text>().Any(t => t.text == "0 cards"));
             yield return Click(pile);
             Assert.IsTrue(Object.FindObjectsByType<TMP_Text>(FindObjectsSortMode.None)
-                .Any(t => t.isActiveAndEnabled && t.text == "DISCARD PILE  EMPTY"));
+                .Any(t => t.isActiveAndEnabled && t.text == "PLAYED PILE · 0 · TOP CARD LAST"));
         }
 
         private IEnumerator Open()

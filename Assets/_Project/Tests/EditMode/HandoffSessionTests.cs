@@ -75,7 +75,7 @@ namespace StarCartel.Tests
 
             session.EndTurn();
             session.PlaybackFinished();
-            session.SpeedUpPlayback();
+            session.SetSpeedUpHeld(true);
             session.Confirm();
             session.Cancel();
 
@@ -102,7 +102,7 @@ namespace StarCartel.Tests
             var drawn = screen.EventsToPlay.OfType<CardsDrawn>().Single();
             Assert.AreEqual(P1, drawn.Player);
             CollectionAssert.IsSubsetOf(drawn.Cards, screen.View.Hand);
-            StringAssert.StartsWith("Player 2", screen.Prompt);
+            Assert.IsEmpty(screen.Prompt);
         }
 
         [Test]
@@ -134,7 +134,7 @@ namespace StarCartel.Tests
         [Test]
         public void ADecisionForTheSamePlayer_KeepsTheScreen()
         {
-            var session = HotSeatSession.Start(2, 7UL);
+            var session = HotSeatSession.Start(2, 7UL, turnTimerSeconds: 60);
             for (var turn = 0; turn < 2; turn++)
             {
                 session.ConfirmHandoff();
@@ -144,7 +144,8 @@ namespace StarCartel.Tests
             session.ConfirmHandoff();
             session.PlaybackFinished();
 
-            session.EndTurn();
+            // Nine cards with plays left: only the Turn Timer ends the turn.
+            session.TimePassed(60);
 
             var screen = session.Screen;
             Assert.IsFalse(screen.ShowsHandoffScreen);
@@ -155,7 +156,7 @@ namespace StarCartel.Tests
         [Test]
         public void ADecisionInTheMiddleOfAnotherPlayersTurn_HidesTheGameForThePlayerItWaitsOn()
         {
-            var game = GameWhere(new[] { Bounty }, new[] { RaiseShields });
+            var game = GameWhereOpponentsHaveBanked(new[] { Bounty }, new[] { RaiseShields });
             GameAssert.Accepted(game, new PlayAction(P0, InHand(game, P0, Bounty).InstanceId, P1));
             var session = HotSeatSession.Start(game);
 

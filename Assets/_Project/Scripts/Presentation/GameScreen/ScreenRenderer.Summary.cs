@@ -1,0 +1,39 @@
+using StarCartel.Interaction;
+using UnityEngine;
+
+namespace StarCartel.Presentation
+{
+    /// <summary>
+    /// What just happened, in <see cref="ScreenRenderer"/>: the <see cref="SummaryCardView"/> under the LOG pill, made on
+    /// first use, which shows the summaries of the actions against the viewer once the events that resolved them have played.
+    /// </summary>
+    public sealed partial class ScreenRenderer
+    {
+        private SummaryCardView _summaryCard;
+
+        /// <summary>The side card under the LOG pill.</summary>
+        public SummaryCardView SummaryCard => _summaryCard != null ? _summaryCard : _summaryCard = SummaryCardView.Build(
+            (RectTransform)moveLogView.transform,
+            headingFont, bodyFont, boldFont, roundedSprite, CommPodColour, CreateGhost, moveLogView.OpenAt, () => ReduceMotion);
+
+        /// <summary>Offers the summaries of the events <paramref name="played"/> has just played to the side card.</summary>
+        public void OfferSummaries(ScreenModel played)
+        {
+            if (played.SummariesToPlay.Count == 0) return;
+            SummaryCard.SetNames(played.PlayerNames);
+            SummaryCard.Offer(played.SummariesToPlay);
+        }
+
+        /// <summary>Dismisses the current Action Summary and drops any waiting ones.</summary>
+        internal void ClearSummaries()
+        {
+            if (_summaryCard != null) _summaryCard.Clear();
+        }
+
+        /// <summary>Drops the summaries of another viewer, and those of a game the Handoff Screen hides.</summary>
+        private void ForgetSummariesFor(ScreenModel screen)
+        {
+            if (screen.ShowsHandoffScreen || screen.Viewer != _viewer) ClearSummaries();
+        }
+    }
+}

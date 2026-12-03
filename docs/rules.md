@@ -76,13 +76,13 @@ Eşleşmeler ve nakit değerleri orijinal oyunla birebir aynıdır (Railroad = O
 
 ## Kurallar
 **Amaç:** İlk 3 **farklı** tam yıldız sistemini oluşturan kazanır. Kontrol her durum değişiminden sonra yapılır; başkasının turunda (ör. ödeme olarak gezegen alarak) üç sisteme ulaşan da anında kazanır.
-**Kartların tükenmesi (Deck Exhaustion):** Çekme destesi, atma destesi ve bütün eller aynı anda boşalırsa (ve bekleyen bir karar yoksa) kimse kart çekemez ya da oynayamaz; oyun hemen biter. En çok farklı tam yıldız sistemine sahip oyuncu kazanır; bunda eşitlik varsa hazinesindeki toplam Kr değeri en yüksek olan kazanır.
+**Kartların tükenmesi (Deck Exhaustion):** Çekme destesi, atma destesi (Played Pile) ve bütün eller aynı anda boşalırsa (ve bekleyen bir karar yoksa) kimse kart çekemez ya da oynayamaz; oyun hemen biter. En çok farklı tam yıldız sistemine sahip oyuncu kazanır; bunda eşitlik varsa hazinesindeki toplam Kr değeri en yüksek olan kazanır.
 **Beraberlik (Tie):** Kartların tükenmesinde hem tam sistem sayısında hem hazine değerinde eşit olan oyuncular birlikte kazanır.
 **Kurulum:** 106 oynanabilir kart karıştırılır, herkese 5 kart. Kalanlar çekme destesi. 2-5 oyuncu.
 **Tur:**
 1. 2 kart çek. Turuna elinde 0 kartla başlıyorsan 5 kart çek.
 2. En fazla 3 hamle yap (zorunlu değil). Elden oynanan her kart ve masadaki bir gezegen wildcard'ının taşınması bu hakka sayılır.
-3. Tur sonunda elinde 7'den fazla kart varsa fazlasını at.
+3. Hamle hakkın kalmışken elinde 7'den fazla kart varsa turu bitiremezsin: elin 7'ye inene ya da hakların bitene kadar oynamaya devam edersin (her kart her zaman oynanabilir). Tur sonunda elinde hâlâ 7'den fazla kart varsa fazlasını at. Turn Timer dolarsa tur yine biter ve fazlası atılır. (ADR 0007)
 
 **Bir kartı oynamanın üç yolu:**
 - Nakit: hazine alanına koy, rozetteki Kr değeri kadar sayılır. Para ve aksiyon kartları nakit olarak oynanabilir.
@@ -98,8 +98,8 @@ Eşleşmeler ve nakit değerleri orijinal oyunla birebir aynıdır (Railroad = O
 
 **Diğer:**
 - İstasyon/koloni olan sistem Sistem İstilası ile alınırsa eklentiler de geçer.
-- Çekme destesi biterse atma destesi karıştırılıp yeni çekme destesi olur.
-- Atma destesi açıktır: herkes içindeki kartları atıldıkları sırayla görebilir.
+- Çekme destesi biterse atma destesi (Played Pile) karıştırılıp yeni çekme destesi olur.
+- Atma destesi (Played Pile) açıktır: herkes içindeki kartları atıldıkları sırayla görebilir.
 - Konuma gelme/üzerinden geçme mekaniği yoktur.
-- Kalkanları Kaldır, sana karşı oynanan bir aksiyona yanıt olarak oynandığında 3 kart hakkından sayılmaz; kendi turunda zincire karşılık oynanan sayılır; bu yüzden hakkı bitmiş oyuncu kendi aksiyonunu geri getiremez. Herkesi hedefleyen aksiyonlarda her hedef ayrı karar verir. Çifte Vergi'li bir faturaya kalkan kaldırılırsa ikisi birlikte iptal olur.
+- Kalkanları Kaldır, sana karşı oynanan bir aksiyona yanıt olarak oynandığında 3 kart hakkından sayılmaz; kendi turunda zincire karşılık oynanan sayılır; bu yüzden hakkı bitmiş oyuncu kendi aksiyonunu geri getiremez. Herkesi hedefleyen aksiyonlarda her hedef ayrı karar verir. Çifte Vergi'li bir faturaya kalkan kaldırılırsa ikisi birlikte iptal olur. Ödeme isteyen bir aksiyonda (vergi faturası, Zorunlu Vergi Tahsilatı, Galaktik Kutlama) ödeyebileceği hiçbir şeyi olmayan hedefe (Rogue Planet ödemede sayılmaz) kalkan sorulmaz; ödemesi boş olarak geçer (Nothing to Pay).
 - Burada belirtilmeyen her durumda resmi Monopoly Deal kuralları geçerlidir.

@@ -1,0 +1,2351 @@
+using System.Collections;
+using System.IO;
+using System.Linq;
+using NUnit.Framework;
+using StarCartel.AI;
+using StarCartel.GameCore;
+using StarCartel.Interaction;
+using StarCartel.Presentation;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using UnityEngine.UI;
+using Object = UnityEngine.Object;
+
+namespace StarCartel.Tests
+{
+    /// <summary>
+    /// A developer tool, not a test: starts the game in the staged <see cref="Scenarios.ScreenShowcase"/> position and saves
+    /// the game screen as images, so a visual change can be shown next to the approved mockups. It is <see cref="ExplicitAttribute"/>,
+    /// so no normal run touches it. Run it on purpose (needs graphics, so no <c>-nographics</c>):
+    /// <c>Unity.exe -batchmode -projectPath . -runTests -testPlatform PlayMode -testFilter StarCartel.Tests.ScreenshotTool -testResults Logs/TestResults-Screenshots.xml</c>
+    /// or from the Test Runner (PlayMode, "ScreenshotTool", Run Selected). The images land in <c>Logs/screenshot-landscape.png</c>
+    /// (1920x1080) and <c>Logs/screenshot-portrait.png</c> (1080x2340).
+    /// </summary>
+    [Explicit("Developer tool: saves screenshots of the staged game screen under Logs; run it on purpose.")]
+    public class ScreenshotTool : PlayModeInputFixture
+    {
+        private bool _reduceMotionBefore;
+
+        [UnityTest]
+        public IEnumerator SavesThePortraitMainMenuAt130Percent()
+        {
+            const int width = 551;
+            const int height = 900;
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            var previousTextSize = GameLaunch.Settings.TextSize;
+            try
+            {
+                GameLaunch.Settings.ReduceMotion = true;
+                GameLaunch.Settings.TextSize = TextSize.Percent130;
+                GameLaunch.ApplyTextSettings();
+                SceneManager.LoadScene(GameLaunch.MainMenuScene);
+                yield return PlayModeWait.Until(() => GameObject.Find("Tagline") != null, "the main menu subtitle");
+
+                var menu = Object.FindFirstObjectByType<MainMenuScreen>();
+                var canvas = menu.GetComponent<Canvas>();
+                var scaler = menu.GetComponent<CanvasScaler>();
+                var reference = scaler.referenceResolution;
+                var scale = Mathf.Exp(Mathf.Lerp(Mathf.Log(width / reference.x), Mathf.Log(height / reference.y), scaler.matchWidthOrHeight));
+                canvas.renderMode = RenderMode.WorldSpace;
+                var rect = (RectTransform)canvas.transform;
+                rect.sizeDelta = new Vector2(width, height) / scale;
+                rect.localScale = Vector3.one;
+                rect.position = Vector3.zero;
+                menu.Rebuild();
+                Canvas.ForceUpdateCanvases();
+                SnapCanvas(canvas, width, height, "screenshot-557-main-menu-portrait-130.png");
+            }
+            finally
+            {
+                GameLaunch.Settings.TextSize = previousTextSize;
+                GameLaunch.ApplyTextSettings();
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator SavesTheOnlinePadlock_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            SceneManager.LoadScene(GameLaunch.MainMenuScene);
+            yield return PlayModeWait.Until(() => GameObject.Find("Online lock") != null, "the ONLINE tab");
+            var menu = Object.FindFirstObjectByType<MainMenuScreen>();
+            var canvas = menu.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            var rect = (RectTransform)canvas.transform;
+            foreach (var portrait in new[] { false, true })
+            {
+                var width = portrait ? 1080 : 1920;
+                var height = portrait ? 2340 : 1080;
+                rect.sizeDelta = new Vector2(width, height);
+                rect.localScale = Vector3.one;
+                rect.position = Vector3.zero;
+                menu.Rebuild();
+                Canvas.ForceUpdateCanvases();
+                yield return PlayModeWait.Until(() => GameObject.Find("Online lock") != null, "the rebuilt ONLINE tab");
+                SnapCanvas(canvas, width, height, "screenshot-online-" + (portrait ? "portrait" : "landscape") + ".png");
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator SavesAdjacentCompleteMiniatures_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(2, seed: 7UL);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var screen = HotSeatSession.Start(CommPodScreenTests.AdjacentCompleteMiniaturesGame(), openHands: true).Screen;
+            void Redraw() => renderer.Render(screen, false);
+            // The "YOUR TURN" banner fades in over the scene; wait until it is gone so it covers nothing.
+            bool BannerGone() => GameObject.Find("Turn banner") == null;
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-533-miniatures-landscape.png", Redraw, ready: BannerGone);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-533-miniatures-portrait.png", Redraw, ready: BannerGone);
+        }
+
+        /// <summary>
+        /// Saves the Shields Window open with the status line's short form, and a status line that wraps (a long name) with the
+        /// Holo Floor's headers moved down under it, as <c>Logs/screenshot-554-*.png</c>.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesTheShortAndWrappedStatusLine_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(3, seed: 7UL);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+
+            // Player 1 plays a Spy Satellite on a Planet of Player 2, who is asked in the Shields Window.
+            ScreenModel Spy(string[] names)
+            {
+                var game = Scenarios.Find(Scenarios.PlanetsToTake).CreateGame();
+                var player = new PlayerId(0);
+                var spy = game.ViewFor(player).Hand.First(c => c.Definition.ActionType == ActionType.SpySatellite);
+                var target = game.ViewFor(player).Tables[new PlayerId(1)].SelectMany(g => g.Cards).First();
+                Assert.IsTrue(game.Execute(new PlaySpySatellite(player, spy.InstanceId, target.InstanceId)).Accepted);
+                return HotSeatSession.Start(game, names, openHands: true).Screen;
+            }
+
+            var shortForm = Spy(new[] { "Ada", "tuna-d", "Grace" });
+            var wrapped = Spy(new[] { "Ada", "Bartholomew Montgomery-Fitzgerald", "Grace" });
+            // A status line that wraps outside the Shields Window: a Planet picked from the hand, a long name in front.
+            var picked = HotSeatSession.Start(Scenarios.Find(Scenarios.PlanetsToPlace).CreateGame(),
+                new[] { "Bartholomew Montgomery-Fitzgerald", "Ada" }, openHands: true);
+            picked.ClickCard(picked.Screen.Hand.First(c => c.Definition.Kind == CardKind.Planet).InstanceId);
+            var pickedScreen = picked.Screen;
+            bool BannerGone() => GameObject.Find("Turn banner") == null;
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-554-shields-window-landscape.png",
+                () => renderer.Render(shortForm, false), ready: BannerGone);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-554-shields-window-portrait.png",
+                () => renderer.Render(shortForm, false), ready: BannerGone);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-554-wrapped-landscape.png",
+                () => renderer.Render(wrapped, false), ready: BannerGone);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-554-wrapped-portrait.png",
+                () => renderer.Render(wrapped, false), ready: BannerGone);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-554-wrapped-headers-landscape.png",
+                () => renderer.Render(pickedScreen, false), ready: BannerGone);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-554-wrapped-headers-portrait.png",
+                () => renderer.Render(pickedScreen, false), ready: BannerGone);
+        }
+
+        [UnityTest]
+        public IEnumerator SavesTheOpponentVaultMiniCards_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(2, seed: 7UL);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var screen = HotSeatSession.Start(CommPodScreenTests.MixedVaultGame(), openHands: true).Screen;
+            void Redraw()
+            {
+                renderer.OneCommPodAtATime = layout.Layout == ScreenLayout.Portrait;
+                renderer.Render(screen, false);
+                if (!renderer.IsCommPodOpen(new PlayerId(1))) renderer.ToggleCommPod(new PlayerId(1));
+            }
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-528-vault-landscape.png", Redraw);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-528-vault-portrait.png", Redraw);
+        }
+
+        /// <summary>A Galactic Gala between payments, with the paid total and remaining debt.</summary>
+        [UnityTest]
+        public IEnumerator SavesAGalacticGalaMidPayment_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ActionsToPlay));
+            yield return PlayModeWait.LoadGameScene();
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+            yield return PlayModeWait.Until(() => !playback.IsPlaying, "the game to settle");
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var viewer = renderer.Viewer;
+            var deck = DeckFactory.CreateDeck();
+            var gala = new Card(9601, deck.First(d => d.ActionType == ActionType.GalacticGala));
+            var money = new Card(9602, deck.First(d => d.Id == "money.3"));
+            var payer = new PlayerId((viewer.Index + 1) % 3);
+            var next = new PlayerId((viewer.Index + 2) % 3);
+            var breakdown = new PaymentBreakdown();
+            breakdown.Record(new GameEvent[]
+            {
+                new ActionPlayed(viewer, gala),
+                new PaymentRequired(payer, viewer, 2),
+                new PaymentMade(payer, viewer, new[] { money }),
+            }, new PaymentDecision(next, viewer, 2));
+            void Redraw()
+            {
+                renderer.CloseLedger();
+                renderer.LedgerFor(breakdown.Open(viewer, null));
+            }
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-502-gala-landscape.png", Redraw);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-502-gala-portrait.png", Redraw);
+        }
+
+        [UnityTest]
+        public IEnumerator SavesWrappedMoveLogEntries_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.TablesInPlay));
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var log = Object.FindFirstObjectByType<MoveLogView>();
+            void Redraw()
+            {
+                log.Show(new[]
+                {
+                    "Player 1 drew 2 cards.",
+                    "Vex charged Player 1 a Regional Tax Levy for the Draco and Andromeda Star Systems.",
+                    "Player 1 paid Vex 3 Crystals."
+                });
+                if (!log.IsOpen) log.Toggle();
+            }
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-543-log-landscape.png", Redraw);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-543-log-portrait.png", Redraw);
+        }
+
+        [UnityTest]
+        public IEnumerator SavesChoiceOnlyBanner_IdleAndAI()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(3, seed: 7UL);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var game = Scenarios.Find(Scenarios.TablesInPlay).CreateGame();
+            var session = HotSeatSession.Start(game, seats: new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer, SeatKind.AIPlayer });
+            session.PlaybackFinished();
+            void Redraw() => renderer.Render(session.Screen, false);
+            Assert.IsEmpty(session.Screen.Prompt);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-501-idle.png", Redraw);
+            session.EndTurn();
+            session.PlaybackFinished();
+            Assert.IsNotNull(session.Screen.WaitingOnAI);
+            Assert.IsEmpty(session.Screen.Prompt);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-501-ai.png", Redraw);
+        }
+
+
+        /// <summary>Ticket #489: incomplete, Complete and Add-on column headings in both layouts.</summary>
+        [UnityTest]
+        public IEnumerator SavesTheFloorTaxHeadings_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.OneMoveFromWinning), openHands: true,
+                seats: new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer });
+            yield return PlayModeWait.OpenGameScene();
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-489-landscape.png");
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-489-portrait.png");
+        }
+
+        /// <summary>Saves the monitor resolution and disabled arrows in Fullscreen Settings.</summary>
+        [UnityTest]
+        public IEnumerator SavesFullscreenSettings()
+        {
+            var settings = GameLaunch.Settings;
+            var beforeMode = settings.DisplayMode;
+            var beforeCapabilities = GameLaunch.Capabilities;
+            _reduceMotionBefore = settings.ReduceMotion;
+            settings.ReduceMotion = true;
+            settings.DisplayMode = DisplayMode.Fullscreen;
+            GameLaunch.Capabilities = PlatformCapabilities.Windows;
+            try
+            {
+                GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ScreenShowcase));
+                yield return PlayModeWait.OpenGameScene();
+                var layout = Object.FindFirstObjectByType<DeviceLayout>();
+                var pause = Object.FindFirstObjectByType<PauseScreen>();
+                yield return Prepare(layout, DevicePlatform.Desktop, 800f, 1920, 1080);
+                pause.Open();
+                Object.FindObjectsByType<HoloButton>(FindObjectsSortMode.None)
+                    .Single(b => b.LabelText() == "SETTINGS").onClick.Invoke();
+                yield return PlayModeWait.Until(() => GameObject.Find("Resolution") != null, "the Fullscreen Resolution row");
+                Canvas.ForceUpdateCanvases();
+                Snap(layout, 1920, 1080, "screenshot-559-fullscreen-settings.png");
+            }
+            finally
+            {
+                settings.DisplayMode = beforeMode;
+                settings.ReduceMotion = _reduceMotionBefore;
+                GameLaunch.Capabilities = beforeCapabilities;
+                GameLaunch.SaveSettings();
+            }
+        }
+
+        /// <summary>Saves ticket #466's Settings frame, full How to Play title and Game Over add-on icons.</summary>
+        [UnityTest]
+        public IEnumerator SavesSmallClarityFixes_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = false;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.OneMoveFromWinning));
+            yield return PlayModeWait.OpenGameScene();
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var pause = Object.FindFirstObjectByType<PauseScreen>();
+            void Click(string label) => Object.FindObjectsByType<HoloButton>(FindObjectsSortMode.None)
+                .Single(b => b.isActiveAndEnabled && b.GetComponentInChildren<TMPro.TMP_Text>().text == label).onClick.Invoke();
+            pause.Open();
+            Click("SETTINGS");
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-small-fixes-settings-landscape.png");
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-small-fixes-settings-portrait.png");
+            pause.Back();
+            Click("HOW TO PLAY");
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-small-fixes-how-to-play-landscape.png");
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-small-fixes-how-to-play-portrait.png");
+            pause.Back();
+            pause.Toggle();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var game = Scenarios.Find(Scenarios.OneMoveFromWinning).CreateGame();
+            var player = new PlayerId(0);
+            var draco = game.ViewFor(player).Hand.Single(c => c.Definition.Id == "planet.draco");
+            Assert.IsTrue(game.Execute(new PlacePlanet(player, draco.InstanceId, StarSystemId.Draco)).Accepted);
+            var screen = HotSeatSession.Start(game, openHands: true).Screen;
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            void Redraw() => renderer.Render(screen, false);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-small-fixes-winner-landscape.png", Redraw);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-small-fixes-winner-portrait.png", Redraw);
+        }
+
+        /// <summary>Saves the shared modal glass on Pause in both layouts for comparison with Clarity tab 7.</summary>
+        [UnityTest]
+        public IEnumerator SavesThePauseGlass_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ScreenShowcase));
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return PlayModeWait.Until(() => Object.FindFirstObjectByType<PauseScreen>() != null, "the Pause screen to load");
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var pause = Object.FindFirstObjectByType<PauseScreen>();
+            bool PauseSettled()
+            {
+                var page = layout.GetComponentsInChildren<RectTransform>().SingleOrDefault(t => t.name == "Pause page");
+                return page != null && (!page.TryGetComponent<CanvasGroup>(out var group) || Mathf.Approximately(group.alpha, 1f))
+                    && page.Find("Pause").localScale == Vector3.one;
+            }
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-pause-glass-landscape.png",
+                pause.Open, ready: PauseSettled);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-pause-glass-portrait.png",
+                pause.Open, ready: PauseSettled);
+        }
+
+        /// <summary>The game screen and the Settings screen at Text Size 130 %, for comparison with Clarity tab 28 (Text Size).</summary>
+        [UnityTest]
+        public IEnumerator SavesTheTextSize_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            var sizeBefore = GameLaunch.Settings.TextSize;
+            GameLaunch.Settings.TextSize = TextSize.Percent130;
+            GameLaunch.ApplyTextSettings();
+            try
+            {
+                GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ScreenShowcase));
+                SceneManager.LoadScene(GameLaunch.GameScene);
+                yield return PlayModeWait.Until(() => Object.FindFirstObjectByType<PauseScreen>() != null, "the Pause screen to load");
+                var layout = Object.FindFirstObjectByType<DeviceLayout>();
+                var pause = Object.FindFirstObjectByType<PauseScreen>();
+                yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-text-size-game-landscape.png");
+                yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-text-size-game-portrait.png");
+                void OpenSettings()
+                {
+                    if (!pause.IsPaused) pause.Open();
+                    var settings = layout.GetComponentsInChildren<Button>()
+                        .FirstOrDefault(b => b.isActiveAndEnabled && b.LabelText() == "SETTINGS");
+                    if (settings != null) settings.onClick.Invoke();
+                }
+                yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-text-size-settings-landscape.png", OpenSettings);
+                yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-text-size-settings-portrait.png", OpenSettings);
+            }
+            finally
+            {
+                GameLaunch.Settings.TextSize = sizeBefore;
+                GameLaunch.ApplyTextSettings();
+            }
+        }
+
+        /// <summary>
+        /// The turn header with the longest name allowed choosing how to play a Planet card, at Text Size 115 % and 130 %, as
+        /// <c>Logs/screenshot-572-header-{115,130}-{landscape,portrait}.png</c>: SYSTEMS sits under the PLAYS LEFT pips.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesTheTurnHeaderWithALongName_At115And130Percent()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            var sizeBefore = GameLaunch.Settings.TextSize;
+            try
+            {
+                foreach (var size in new[] { TextSize.Percent115, TextSize.Percent130 })
+                {
+                    GameLaunch.Settings.TextSize = size;
+                    GameLaunch.ApplyTextSettings();
+                    GameLaunch.Setup = new GameSetup(3, seed: 7UL);
+                    yield return PlayModeWait.OpenGameScene();
+                    Object.FindFirstObjectByType<GameScreen>().enabled = false;
+                    var layout = Object.FindFirstObjectByType<DeviceLayout>();
+                    var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+                    var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PlanetsToPlace).CreateGame(),
+                        new[] { "Admiral Starfall", "Ada" }, openHands: true);
+                    session.ClickCard(session.Screen.Hand.First(c => c.Definition.Kind == CardKind.Planet).InstanceId);
+                    var screen = session.Screen;
+                    bool BannerGone() => GameObject.Find("Turn banner") == null;
+                    var tag = (int)size;
+                    yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, $"screenshot-572-header-{tag}-landscape.png",
+                        () => renderer.Render(screen, false), ready: BannerGone);
+                    yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, $"screenshot-572-header-{tag}-portrait.png",
+                        () => renderer.Render(screen, false), ready: BannerGone);
+                }
+            }
+            finally
+            {
+                GameLaunch.Settings.TextSize = sizeBefore;
+                GameLaunch.ApplyTextSettings();
+            }
+        }
+
+        /// <summary>The VAULT captions, Auto-sort tooltip and matching plays left, for comparison with Clarity tab 14.</summary>
+        [UnityTest]
+        public IEnumerator SavesClarityLabels_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ScreenShowcase));
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.ScreenShowcase).CreateGame(), openHands: true);
+            session.PlaybackFinished();
+            session.DropCard(session.Screen.Hand[0].InstanceId, DropZone.Vault);
+            session.PlaybackFinished();
+            session.SetAutoSort(true);
+            void Redraw()
+            {
+                renderer.ReduceMotion = true;
+                renderer.OneCommPodAtATime = layout.Layout == ScreenLayout.Portrait;
+                renderer.Render(session.Screen, false);
+                var toggle = renderer.HandOf(renderer.Viewer).GetComponentsInChildren<HoloButton>().Single(b => b.name == "AutoSort");
+                UnityEngine.EventSystems.ExecuteEvents.Execute(toggle.gameObject,
+                    new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current),
+                    UnityEngine.EventSystems.ExecuteEvents.pointerEnterHandler);
+                Canvas.ForceUpdateCanvases();
+            }
+            bool LabelsReady() => renderer.HandOf(renderer.Viewer).GetComponentsInChildren<LockTip>().Any(t => t.IsShown);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-labels-landscape.png", Redraw,
+                ready: LabelsReady);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-labels-portrait.png", Redraw,
+                ready: LabelsReady);
+        }
+
+        /// <summary>#553: the Match Point tab on the Comm Pods, with one and with four opponents, as <c>Logs/screenshot-553-{one,four}-landscape.png</c>.</summary>
+        [UnityTest]
+        public IEnumerator SavesTheMatchPointTab_WithOneAndFourOpponents()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            foreach (var players in new[] { 2, 5 })
+            {
+                GameLaunch.Setup = new GameSetup(players, seed: 7UL);
+                yield return PlayModeWait.OpenGameScene();
+                Object.FindFirstObjectByType<GameScreen>().enabled = false;
+                var layout = Object.FindFirstObjectByType<DeviceLayout>();
+                var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+                var seats = Enumerable.Range(0, players).Select(i => i == 0 ? SeatKind.HumanPlayer : SeatKind.AIPlayer).ToArray();
+                var difficulties = Enumerable.Repeat(Difficulty.Normal, players).ToArray();
+                var names = new[] { "You", "Vex", "Nyra", "Korr", "Zaelorian Vantab" }.Take(players).ToArray();
+                var session = HotSeatSession.Start(CommPodScreenTests.OpponentsAtMatchPoint(players), names, openHands: true, seats: seats, difficulties: difficulties);
+                session.PlaybackFinished();
+                void Redraw()
+                {
+                    renderer.ReduceMotion = true;
+                    renderer.Render(session.Screen, false);
+                }
+                yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, $"screenshot-553-{(players == 2 ? "one" : "four")}-landscape.png", Redraw,
+                    ready: () => GameObject.Find("Turn banner") == null);
+            }
+        }
+
+        /// <summary>Clarity #458: the enlarged four-group Floor and Complete pills on the Floor and in a drawer.</summary>
+        [UnityTest]
+        public IEnumerator SavesTheClarityFloorAndCompletePills_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(HoloFloorScreenTests.FourPlanetGroups(), openHands: true);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var floor = HotSeatSession.Start(HoloFloorScreenTests.FourPlanetGroups().CreateGame(), openHands: true);
+            floor.PlaybackFinished();
+            var drawer = HotSeatSession.Start(Scenarios.Find(Scenarios.TablesInPlay).CreateGame(), openHands: true);
+            drawer.PlaybackFinished();
+            void Show(HotSeatSession session, bool openDrawer)
+            {
+                renderer.ReduceMotion = true;
+                renderer.OneCommPodAtATime = layout.Layout == ScreenLayout.Portrait;
+                renderer.Render(session.Screen, false);
+                if (openDrawer && !renderer.IsCommPodOpen(new PlayerId(1))) renderer.ToggleCommPod(new PlayerId(1));
+            }
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-458-floor-landscape.png", () => Show(floor, false));
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-458-floor-portrait.png", () => Show(floor, false));
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-458-drawer-landscape.png", () => Show(drawer, true));
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-458-drawer-portrait.png", () => Show(drawer, true));
+        }
+
+        [UnityTest]
+        public IEnumerator SavesLiveTaxChips_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.OneMoveFromWinning), openHands: true);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.OneMoveFromWinning).CreateGame(), openHands: true);
+            session.PlaybackFinished();
+            void Redraw() { renderer.ReduceMotion = true; renderer.Render(session.Screen, false); }
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-tax-chips-landscape.png", Redraw);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-tax-chips-portrait.png", Redraw);
+        }
+
+        /// <summary>#571: the Star System choice of a Universal Tax Levy with a Double Tax added, as <c>Logs/screenshot-571-double-tax-{landscape,portrait}.png</c>.</summary>
+        [UnityTest]
+        public IEnumerator SavesTheStarSystemChoiceOfAUniversalTaxLevy_WithADoubleTaxAdded()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.TaxesToLevy), openHands: true);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.TaxesToLevy).CreateGame(), openHands: true);
+            session.PlaybackFinished();
+            int InHand(string id) => session.Screen.Hand.First(c => c.Definition.Id == id).InstanceId;
+            session.SelectCard(InHand("tax.universal"));
+            session.ChoosePlay(0);
+            session.ClickCard(InHand("action.double-tax"));
+            void Redraw()
+            {
+                renderer.ReduceMotion = true;
+                renderer.OneCommPodAtATime = layout.Layout == ScreenLayout.Portrait;
+                renderer.Render(session.Screen, false);
+            }
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-571-double-tax-landscape.png", Redraw);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-571-double-tax-portrait.png", Redraw);
+        }
+
+        /// <summary>The Complete System rim as a still frame, mid-sheen, and on a Comm Pod miniature.</summary>
+        [UnityTest]
+        public IEnumerator SavesTheBreathingRim_StillMidSheenAndOnACommPod()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.OneMoveFromWinning), openHands: true);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var floor = HotSeatSession.Start(Scenarios.Find(Scenarios.OneMoveFromWinning).CreateGame(), openHands: true);
+            floor.PlaybackFinished();
+            var drawer = HotSeatSession.Start(Scenarios.Find(Scenarios.TablesInPlay).CreateGame(), openHands: true);
+            drawer.PlaybackFinished();
+            void Show(HotSeatSession session, bool reduceMotion, bool openDrawer)
+            {
+                renderer.ReduceMotion = reduceMotion;
+                renderer.OneCommPodAtATime = layout.Layout == ScreenLayout.Portrait;
+                renderer.Render(session.Screen, false);
+                if (openDrawer && !renderer.IsCommPodOpen(new PlayerId(1))) renderer.ToggleCommPod(new PlayerId(1));
+            }
+            bool MidSheen()
+            {
+                var sheen = renderer.FloorColumns[0].Find("Complete frame/Sheen");
+                if (sheen == null) return false;
+                var band = (RectTransform)sheen.GetChild(0);
+                var frame = (RectTransform)band.parent;
+                var x = frame.InverseTransformPoint(band.TransformPoint(band.rect.center)).x;
+                return Mathf.Abs(x - frame.rect.center.x) < frame.rect.width * 0.1f;
+            }
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-512-still.png", () => Show(floor, true, false));
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-512-sheen.png", () => Show(floor, false, false), ready: MidSheen);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-512-pod-landscape.png", () => Show(drawer, true, true));
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-512-pod-portrait.png", () => Show(drawer, true, true));
+        }
+
+        /// <summary>The Complete System rim glow at the top and at the bottom of its breath, on the Holo Floor and on a Comm Pod miniature (ticket 522).</summary>
+        [UnityTest]
+        public IEnumerator SavesTheRimGlow_AtTheTopAndBottomOfItsBreath()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.OneMoveFromWinning), openHands: true);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var floor = HotSeatSession.Start(Scenarios.Find(Scenarios.OneMoveFromWinning).CreateGame(), openHands: true);
+            floor.PlaybackFinished();
+            var drawer = HotSeatSession.Start(Scenarios.Find(Scenarios.TablesInPlay).CreateGame(), openHands: true);
+            drawer.PlaybackFinished();
+            void Show(HotSeatSession session, bool openDrawer)
+            {
+                renderer.ReduceMotion = false;
+                renderer.OneCommPodAtATime = false;
+                renderer.Render(session.Screen, false);
+                if (openDrawer && !renderer.IsCommPodOpen(new PlayerId(1))) renderer.ToggleCommPod(new PlayerId(1));
+            }
+            // Breath position 0 is the top of the breath, half a period is the bottom.
+            System.Func<bool> At(float phase) => () =>
+            {
+                var t = (float)(Time.unscaledTimeAsDouble % ScreenRenderer.RimBreathPeriod) / ScreenRenderer.RimBreathPeriod;
+                return Mathf.Abs(Mathf.DeltaAngle(t * 360f, phase * 360f)) < 12f;
+            };
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-522-floor-high.png", () => Show(floor, false), ready: At(0f));
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-522-floor-low.png", () => Show(floor, false), ready: At(0.5f));
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-522-pod-high.png", () => Show(drawer, true), ready: At(0f));
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-522-pod-low.png", () => Show(drawer, true), ready: At(0.5f));
+        }
+
+        /// <summary>
+        /// The Complete System rim of ticket 532: a Complete System at the low and at the high point of its breath, and a crowded
+        /// Holo Floor (columns at their 8 px minimum gap) with two Complete Systems side by side, in landscape and portrait.
+        /// Saved as <c>Logs/screenshot-532-{low,high,crowded}-{landscape,portrait}.png</c>.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesTheCompleteRim_AtLowAndHighBreath_AndOnACrowdedFloor()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.OneMoveFromWinning), openHands: true);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var single = HotSeatSession.Start(Scenarios.Find(Scenarios.OneMoveFromWinning).CreateGame(), openHands: true);
+            single.PlaybackFinished();
+            var crowded = HotSeatSession.Start(HoloFloorScreenTests.TwoCompleteSystemsAmongFive().CreateGame(), openHands: true);
+            crowded.PlaybackFinished();
+            void Show(HotSeatSession session)
+            {
+                renderer.ReduceMotion = false;
+                renderer.Render(session.Screen, false);
+            }
+            // Breath position 0 is the top of the breath, half a period is the bottom.
+            System.Func<bool> At(float phase) => () =>
+            {
+                var t = (float)(Time.unscaledTimeAsDouble % ScreenRenderer.RimBreathPeriod) / ScreenRenderer.RimBreathPeriod;
+                return Mathf.Abs(Mathf.DeltaAngle(t * 360f, phase * 360f)) < 12f;
+            };
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-532-high-landscape.png", () => Show(single), ready: At(0f));
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-532-low-landscape.png", () => Show(single), ready: At(0.5f));
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-532-high-portrait.png", () => Show(single), ready: At(0f));
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-532-low-portrait.png", () => Show(single), ready: At(0.5f));
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1000, 1400, "screenshot-532-crowded-landscape.png", () => Show(crowded), ready: At(0f));
+            LogFloorGap("landscape", renderer, layout);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-532-crowded-portrait.png", () => Show(crowded), ready: At(0f));
+            LogFloorGap("portrait", renderer, layout);
+        }
+
+        /// <summary>
+        /// The Holo Floor headers of ticket 569: the TAX line under each name line, with one, three and five Planet Groups, in
+        /// landscape and portrait. Saved as <c>Logs/screenshot-569-{1,3,5}-{landscape,portrait}.png</c>.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesTheHoloFloorHeaders_WithOneThreeAndFivePlanetGroups()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.OneMoveFromWinning), openHands: true);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var definitions = DeckFactory.CreateDeck();
+            var deck = Enumerable.Repeat(definitions.First(d => d.Id == "money.1"), 60).ToArray();
+            deck[0] = definitions.First(d => d.Id == "planet.orion");
+            var viewer = new PlayerId(0);
+            var one = new Scenario("One group", "A single Planet Group.", 2, deck, new System.Func<Game, Command>[]
+            {
+                g => new PlacePlanet(viewer, g.ViewFor(viewer).Hand.First(c => c.Definition.Id == "planet.orion").InstanceId, StarSystemId.Orion),
+            });
+            var sessions = new[]
+            {
+                (Name: "1", Session: HotSeatSession.Start(one.CreateGame(), openHands: true)),
+                (Name: "3", Session: HotSeatSession.Start(Scenarios.Find(Scenarios.OneMoveFromWinning).CreateGame(), openHands: true)),
+                (Name: "5", Session: HotSeatSession.Start(HoloFloorScreenTests.TwoCompleteSystemsAmongFive().CreateGame(), openHands: true)),
+            };
+            foreach (var (name, session) in sessions)
+            {
+                session.PlaybackFinished();
+                void Show()
+                {
+                    renderer.ReduceMotion = true;
+                    renderer.Render(session.Screen, false);
+                }
+                yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, $"screenshot-569-{name}-landscape.png", Show);
+                yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, $"screenshot-569-{name}-portrait.png", Show);
+            }
+        }
+
+        private static void LogFloorGap(string name, ScreenRenderer renderer, DeviceLayout layout)
+        {
+            var columns = renderer.FloorColumns;
+            var corners = new Vector3[4];
+            float XMin(RectTransform r) { r.GetWorldCorners(corners); return corners.Min(c => c.x); }
+            float XMax(RectTransform r) { r.GetWorldCorners(corners); return corners.Max(c => c.x); }
+            var unit = layout.transform.lossyScale.x;
+            Debug.Log($"[532] {name}: {columns.Count} columns, gap {(XMin(columns[1]) - XMax(columns[0])) / unit} px, complete: " +
+                string.Join(",", columns.Select(c => c.Find("Complete frame") != null)));
+        }
+
+        /// <summary>Saves How to Play's Basics (Your Turn, with the Hand limit exception) and Reference tabs in both layouts.</summary>
+        [UnityTest]
+        public IEnumerator SavesHowToPlayTabs_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ScreenShowcase));
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return PlayModeWait.Until(() => Object.FindFirstObjectByType<PauseScreen>() != null, "the Pause screen to load");
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var pause = Object.FindFirstObjectByType<PauseScreen>();
+            var deck = DeckFactory.CreateDeck();
+            var planet = deck.First(card => card.Kind == CardKind.Planet);
+            var bounty = deck.First(card => card.ActionType == ActionType.Bounty);
+
+            void BasicsYourTurn()
+            {
+                // The Planet's own page is Basics 3 (Planets & Star Systems); one page back is Your Turn.
+                if (pause.IsPaused) pause.Toggle();
+                pause.OpenHowToPlay(planet);
+                var previous = layout.GetComponentsInChildren<Button>().First(button => button.name == "Previous");
+                previous.onClick.Invoke();
+            }
+
+            bool Settled() => layout.GetComponentsInChildren<RectTransform>().Any(t => t.name == "Page viewport");
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-howtoplay-basics-landscape.png", BasicsYourTurn, ready: Settled);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-howtoplay-basics-portrait.png", BasicsYourTurn, ready: Settled);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-howtoplay-reference-landscape.png",
+                () => { if (pause.IsPaused) pause.Toggle(); pause.OpenHowToPlay(bounty); }, ready: Settled);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-howtoplay-reference-portrait.png",
+                () => { if (pause.IsPaused) pause.Toggle(); pause.OpenHowToPlay(bounty); }, ready: Settled);
+        }
+
+        [TearDown]
+        public void Cleanup()
+        {
+            GameLaunch.Setup = null;
+            GameLaunch.Settings.ReduceMotion = _reduceMotionBefore;
+        }
+
+        /// <summary>The END TURN ring at 24 s, 7 s and timeout, plus the timed payment layout.</summary>
+        [UnityTest]
+        public IEnumerator SavesTheTurnTimer_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ScreenShowcase));
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return new WaitUntil(() => Object.FindFirstObjectByType<ScreenRenderer>() != null
+                && Object.FindFirstObjectByType<ScreenRenderer>().DrawCount > 0);
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+            yield return new WaitUntil(() => !playback.IsPlaying);
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            renderer.ReduceMotion = true;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            foreach (var portrait in new[] { false, true })
+            {
+                var platform = portrait ? DevicePlatform.Mobile : DevicePlatform.Desktop;
+                var dp = portrait ? 360f : 800f;
+                var width = portrait ? 1080 : 1920;
+                var height = portrait ? 2340 : 1080;
+                var suffix = portrait ? "portrait" : "landscape";
+                var session = HotSeatSession.Start(Scenarios.Find(Scenarios.ScreenShowcase).CreateGame(),
+                    openHands: true, turnTimerSeconds: 60);
+                session.TimePassed(36f);
+                yield return CaptureTimer(session.Screen, $"screenshot-timer-24-{suffix}.png");
+                session.TimePassed(17f);
+                yield return CaptureTimer(session.Screen, $"screenshot-timer-7-{suffix}.png");
+                session.TimePassed(7f);
+                renderer.Render(session.Screen, false);
+                Canvas.ForceUpdateCanvases();
+                Snap(layout, width, height, $"screenshot-timer-expired-{suffix}.png");
+                yield return new WaitUntil(() => !renderer.GetComponentsInChildren<TMPro.TMP_Text>()
+                    .Any(t => t.text == "TIME UP"));
+                var payment = HotSeatSession.Start(Scenarios.Find(Scenarios.PaymentDue).CreateGame(),
+                    openHands: true, turnTimerSeconds: 60);
+                yield return CaptureTimer(payment.Screen, $"screenshot-timer-payment-{suffix}.png");
+
+                IEnumerator CaptureTimer(ScreenModel screen, string fileName)
+                {
+                    yield return Prepare(layout, platform, dp, width, height);
+                    renderer.Render(screen, false);
+                    yield return new WaitUntil(() => !renderer.PaymentMotionPlaying);
+                    Canvas.ForceUpdateCanvases();
+                    Snap(layout, width, height, fileName);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Saves a Tip (the Dual Planet one) over the staged game screen as <c>Logs/screenshot-tip-landscape.png</c> and
+        /// <c>Logs/screenshot-tip-portrait.png</c>.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesTheTip_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            var tipsOn = GameLaunch.Settings.Tips.On;
+            var seen = GameLaunch.Settings.Tips.Seen.ToArray();
+            try
+            {
+                GameLaunch.Settings.ReduceMotion = true;
+                GameLaunch.Settings.Tips.Reset();
+                GameLaunch.Settings.Tips.On = true;
+                GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ScreenShowcase));
+                SceneManager.LoadScene(GameLaunch.GameScene);
+                yield return new WaitUntil(() => Object.FindFirstObjectByType<ScreenRenderer>() != null
+                    && Object.FindFirstObjectByType<ScreenRenderer>().ShowsTip);
+                // Time must not close the note while the layouts are set up.
+                Object.FindFirstObjectByType<GameScreen>().enabled = false;
+                var layout = Object.FindFirstObjectByType<DeviceLayout>();
+                var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+                var screen = HotSeatSession.Start(Scenarios.Find(Scenarios.ScreenShowcase).CreateGame(), openHands: true);
+                screen.Tips = new TipBook();
+                // The note is drawn again for each layout, as the game screen does when the window changes.
+                void Redraw() => renderer.Render(screen.Screen, false);
+                yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-tip-landscape.png", Redraw);
+                yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-tip-portrait.png", Redraw);
+            }
+            finally
+            {
+                var tips = GameLaunch.Settings.Tips;
+                tips.On = tipsOn;
+                tips.Reset();
+                foreach (var tip in seen) tips.MarkSeen(tip);
+            }
+        }
+
+        /// <summary>
+        /// Saves the Tutorial Game's coach note at its first step, beside an open play menu and while paying, and the end panel, in both layouts. The
+        /// Clarity mockups have no tab for the Tutorial Game, so there is no frame to set beside them.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesTheTutorialGame_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = GameSetup.ForTutorialGame("Ada");
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var first = TutorialGame.Start("Ada");
+            first.PlaybackFinished();
+            var paying = TutorialWalkthrough.PlayToTheEnd(6);
+            var done = TutorialWalkthrough.PlayToTheEnd();
+            // Step 2 with the play menu of its Money card open: the coach stands clear of the menu.
+            var menu = TutorialWalkthrough.PlayToTheEnd(1);
+            menu.SelectCard(menu.Screen.View.Hand.First(c => c.Definition.Id == "money.2").InstanceId);
+            void Show(HotSeatSession session)
+            {
+                renderer.ReduceMotion = true;
+                renderer.OneCommPodAtATime = layout.Layout == ScreenLayout.Portrait;
+                renderer.Render(session.Screen, false);
+            }
+            foreach (var (name, session) in new[] { ("first-step", first), ("menu", menu), ("paying", paying), ("complete", done) })
+            {
+                yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, $"screenshot-tutorial-{name}-landscape.png", () => Show(session));
+                yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, $"screenshot-tutorial-{name}-portrait.png", () => Show(session));
+            }
+            // A tall desktop window (a computer always uses the landscape layout): the Ledger keeps clear of the Pause button and the LOG pill.
+            yield return Capture(layout, DevicePlatform.Desktop, 551f, 551, 900, "screenshot-tutorial-paying-tall-window.png", () => Show(paying));
+        }
+
+        [UnityTest]
+        public IEnumerator SavesTheTutorialPaymentInATallWindowAt130Percent()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            var previousTextSize = GameLaunch.Settings.TextSize;
+            try
+            {
+                GameLaunch.Settings.ReduceMotion = true;
+                GameLaunch.Settings.TextSize = TextSize.Percent130;
+                GameLaunch.ApplyTextSettings();
+                GameLaunch.Setup = GameSetup.ForTutorialGame("Ada");
+                yield return PlayModeWait.OpenGameScene();
+                Object.FindFirstObjectByType<GameScreen>().enabled = false;
+                var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+                var layout = renderer.GetComponent<DeviceLayout>();
+                var paying = TutorialWalkthrough.PlayToTheEnd(6);
+                yield return Capture(layout, DevicePlatform.Desktop, 551f, 551, 900, "screenshot-568-tutorial-payment-130.png",
+                    () => renderer.Render(paying.Screen, false));
+            }
+            finally
+            {
+                GameLaunch.Settings.TextSize = previousTextSize;
+                GameLaunch.ApplyTextSettings();
+            }
+        }
+
+        /// <summary>Saves the plain LOG pill and its centred window in both device layouts.</summary>
+        [UnityTest]
+        public IEnumerator SavesTheMoveLog_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ScreenShowcase));
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return new WaitUntil(() => Object.FindFirstObjectByType<MoveLogView>() != null);
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var log = Object.FindFirstObjectByType<MoveLogView>();
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-log-pill-landscape.png");
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-log-pill-portrait.png");
+            void OpenLog()
+            {
+                log.Show(new[] { "Player 1 drew 2 cards.", "Player 1 played a Planet.", "Player 1 banked 3 Cr.",
+                    "Player 1 ended their turn.", "Vex drew 2 cards.", "Vex played a Planet." });
+                if (!log.IsOpen) log.Toggle();
+            }
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-log-window-landscape.png", OpenLog);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-log-window-portrait.png", OpenLog);
+        }
+
+        /// <summary>
+        /// Saves the What just happened side card under the LOG pill as <c>Logs/screenshot-summary-card-landscape.png</c> and
+        /// <c>Logs/screenshot-summary-card-portrait.png</c>: Vex charged Player 1 with a Bounty and took two Planets.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesTheSummaryCard_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ScreenShowcase));
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return null;
+            yield return null;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var deck = GameCore.DeckFactory.CreateDeck();
+            var planets = new[] { "planet.cygnus", "planet.lyra" }
+                .Select((id, i) => new GameCore.Card(900 + i, deck.First(d => d.Id == id))).ToArray();
+            var summary = new ActionSummary(new GameCore.TurnStarted(new GameCore.PlayerId(1)), new GameCore.PlayerId(1),
+                $"Vex charged you {Crystals.Format(5)} (Bounty) · Vault empty, you gave Cygnus and Lyra.", planets, 0);
+
+            foreach (var (platform, dp, width, height, file) in new[]
+            {
+                (DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-summary-card-landscape.png"),
+                (DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-summary-card-portrait.png"),
+            })
+            {
+                yield return Prepare(layout, platform, dp, width, height);
+                renderer.SummaryCard.SetNames(new[] { "Player 1", "Vex", "Nyra", "Korr" });
+                renderer.SummaryCard.Clear();
+                renderer.SummaryCard.Offer(new[] { summary });
+                yield return new WaitForSecondsRealtime(0.6f);
+                Canvas.ForceUpdateCanvases();
+                Snap(layout, width, height, file);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator SavesDifficultyTagsAndTheEnlargedCashValuePill()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            var names = new[] { "Ava", "Nyra", "Korr", "Vex" };
+            var difficulties = new[] { Difficulty.Normal, Difficulty.Easy, Difficulty.Normal, Difficulty.Hard };
+            GameLaunch.Setup = new GameSetup(4, names, seed: 7UL, difficulties: difficulties);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var screen = GameLaunch.Setup.Start(7UL).Screen;
+            var zoom = Object.FindFirstObjectByType<CardZoom>();
+            var planet = DeckFactory.CreateDeck().First(card => card.Id == "planet.orion");
+
+            void Redraw()
+            {
+                renderer.OneCommPodAtATime = layout.Layout == ScreenLayout.Portrait;
+                renderer.Render(screen, false);
+            }
+
+            void Enlarge()
+            {
+                Redraw();
+                zoom.Open(planet, default);
+            }
+
+            bool BannerGone() => GameObject.Find("Turn banner") == null;
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-545-difficulty-landscape.png", Redraw, ready: BannerGone);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-545-difficulty-portrait.png", Redraw, ready: BannerGone);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-545-cash-value.png", Enlarge, ready: BannerGone);
+        }
+
+        /// <summary>Seven miniature groups at the minimum scale, including a Complete System colour pill.</summary>
+        [UnityTest]
+        public IEnumerator SavesCrowdedCommPods_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(2, seed: 7UL);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var screen = HotSeatSession.Start(CommPodScreenTests.CrowdedMiniaturesGame(7), openHands: true).Screen;
+            void Redraw() => renderer.Render(screen, false);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-commpods-landscape.png", Redraw);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-commpods-portrait.png", Redraw);
+        }
+
+        /// <summary>The Choose a player rings around playing and idle opponents, in both layouts.</summary>
+        [UnityTest]
+        public IEnumerator SavesThePlayerChoiceRings_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = false;
+            GameLaunch.Setup = new GameSetup(3, seed: 7UL);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            void Redraw()
+            {
+                renderer.OneCommPodAtATime = layout.Layout == ScreenLayout.Portrait;
+                renderer.Render(TargetChoiceScreenTests.PlayerChoice(), false);
+            }
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-player-choice-landscape.png", Redraw);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-player-choice-portrait.png", Redraw);
+        }
+
+        /// <summary>A Spy Satellite choosing its target: the lit and dimmed Comm Pods, then the lit pod zoomed, for comparison with mockup tab 15 C.</summary>
+        [UnityTest]
+        public IEnumerator SavesTheTargetingZoom_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(3, seed: 7UL);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PlanetsToTake).CreateGame(), openHands: true);
+            session.SelectCard(session.Screen.Hand.First(c => c.Definition.Id == "action.spy-satellite").InstanceId);
+            session.ChoosePlay(session.Screen.PlayOptions.ToList().FindIndex(o => o.Label == "Steal a Planet"));
+            var holder = new PlayerId(1);
+            void Redraw(bool zoomed)
+            {
+                renderer.OneCommPodAtATime = layout.Layout == ScreenLayout.Portrait;
+                renderer.Render(session.Screen, false);
+                if (renderer.IsCommPodOpen(holder) != zoomed) renderer.ToggleCommPod(holder);
+            }
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-targeting-lit-landscape.png", () => Redraw(false));
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-targeting-zoom-landscape.png", () => Redraw(true));
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-targeting-lit-portrait.png", () => Redraw(false));
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-targeting-zoom-portrait.png", () => Redraw(true));
+        }
+
+        /// <summary>The playing AI Player's lifted pod and step underline, for comparison with mockup tab 2 F.</summary>
+        [UnityTest]
+        public IEnumerator SavesThePlayingAIPod_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = false;
+            GameLaunch.Setup = new GameSetup(3, seed: 7UL);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var game = Scenarios.Find(Scenarios.TablesInPlay).CreateGame();
+            game.Execute(new EndTurn(new PlayerId(0)));
+            var screen = HotSeatSession.Start(game, seats: new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer, SeatKind.AIPlayer }).Screen;
+            void Redraw()
+            {
+                renderer.OneCommPodAtATime = layout.Layout == ScreenLayout.Portrait;
+                renderer.Render(screen, false);
+                renderer.ShowAIStepProgress(0.42f, 1.2f);
+            }
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-ai-pod-landscape.png", Redraw);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-ai-pod-portrait.png", Redraw);
+        }
+
+        /// <summary>The "Hold SPACE to speed up" hint during an AI turn (the touch wording in portrait).</summary>
+        [UnityTest]
+        public IEnumerator SavesTheSpeedUpHint_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = false;
+            GameLaunch.Setup = new GameSetup(3, seed: 7UL);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var game = Scenarios.Find(Scenarios.TablesInPlay).CreateGame();
+            game.Execute(new EndTurn(new PlayerId(0)));
+            var session = HotSeatSession.Start(game, seats: new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer, SeatKind.AIPlayer });
+            session.PlaybackFinished();
+            var screen = session.Screen;
+            var touch = false;
+            void Redraw()
+            {
+                renderer.OneCommPodAtATime = layout.Layout == ScreenLayout.Portrait;
+                renderer.SpeedUpHintText = SpeedUpHint.Text("Space", touch);
+                renderer.Render(screen, false);
+                renderer.ShowAIStepProgress(0.42f, 1.2f);
+            }
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-speedup-hint-landscape.png", Redraw);
+            touch = true;
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-speedup-hint-portrait.png", Redraw);
+            void RedrawGrown()
+            {
+                foreach (var juice in renderer.HandOf(renderer.Viewer).GetComponentsInChildren<CardJuice>())
+                    juice.OnPointerExit(new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current));
+                Redraw();
+                renderer.HandSways = false;
+                var cards = renderer.HandOf(renderer.Viewer).GetComponentsInChildren<CardJuice>();
+                cards[cards.Length / 2].Resume(new CardJuice.PointerState(false, 1f, CardJuice.EnlargeDwell, 1f));
+            }
+            bool Grown() => renderer.HandOf(renderer.Viewer).GetComponentsInChildren<CardJuice>().Any(c => c.transform.localScale.x >= CardJuice.EnlargeScale - 0.01f);
+            touch = false;
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-speedup-hint-grown-landscape.png", RedrawGrown, ready: Grown);
+            touch = true;
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-speedup-hint-grown-portrait.png", RedrawGrown, ready: Grown);
+        }
+
+        /// <summary>The Match Point alarm sweep and the red pod pulse, for comparison with mockup tab 12 B.</summary>
+        [UnityTest]
+        public IEnumerator SavesTheMatchPointAlarm_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = false;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.OneMoveFromWinning), openHands: true,
+                seats: new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer });
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return new WaitUntil(() => Object.FindFirstObjectByType<ScreenRenderer>() != null);
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+            yield return new WaitUntil(() => !playback.IsPlaying);
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.OneMoveFromWinning).CreateGame(), openHands: true);
+            session.PlaybackFinished();
+            session.EndTurn();
+            var screen = session.Screen;
+            var effects = new GameEffects(renderer);
+            try
+            {
+                foreach (var (platform, dp, width, height, name) in new[]
+                    { (DevicePlatform.Desktop, 800f, 1920, 1080, "landscape"), (DevicePlatform.Mobile, 360f, 1080, 2340, "portrait") })
+                {
+                    yield return Prepare(layout, platform, dp, width, height);
+                    renderer.OneCommPodAtATime = layout.Layout == ScreenLayout.Portrait;
+                    renderer.ReduceMotion = false;
+                    renderer.Render(screen, false);
+                    Canvas.ForceUpdateCanvases();
+                    effects.Play(Feedback.ForMatchPointAlerts(screen.MatchPointAlerts, FeedbackContext.For(screen, false, AISpeed.Normal)));
+                    for (var waited = 0f; waited < 1.1f; waited += Time.unscaledDeltaTime) yield return null;
+                    Canvas.ForceUpdateCanvases();
+                    Snap(layout, width, height, $"screenshot-match-point-{name}.png");
+                    effects.Stop();
+                    yield return null;
+                }
+            }
+            finally { effects.Stop(); }
+        }
+
+        [UnityTest]
+        public IEnumerator SavesTheSystemCompleteTitle_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ScreenShowcase));
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return new WaitUntil(() => Object.FindFirstObjectByType<ScreenRenderer>() != null);
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+            yield return new WaitUntil(() => !playback.IsPlaying);
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.ScreenShowcase).CreateGame(), openHands: true);
+            var effects = new GameEffects(renderer);
+            try
+            {
+                foreach (var (platform, dp, width, height, name) in new[]
+                    { (DevicePlatform.Desktop, 800f, 1920, 1080, "landscape"), (DevicePlatform.Mobile, 360f, 1080, 2340, "portrait") })
+                {
+                    yield return Prepare(layout, platform, dp, width, height);
+                    foreach (var opponent in new[] { false, true })
+                    {
+                        renderer.Render(session.Screen, false);
+                        renderer.ReduceMotion = false;
+                        Canvas.ForceUpdateCanvases();
+                        var owner = opponent ? session.Screen.Opponents[0].Player : session.Screen.Viewer;
+                        var system = opponent ? GameCore.StarSystemId.Draco : GameCore.StarSystemId.Lyra;
+                        var cues = new[]
+                        {
+                            FeedbackCue.PlayAtPlanetGroup(MotionCueKind.Glow, owner, system, 0),
+                            FeedbackCue.PlayAtPlanetGroup(MotionCueKind.StarFlight, owner, system, 0),
+                        };
+                        effects.Begin(cues);
+                        effects.Play(cues);
+                        var title = effects.Layer.Find("System Complete").GetComponent<CanvasGroup>();
+                        for (var waited = 0f; title != null && title.alpha < 0.99f && waited < 4f; waited += Time.unscaledDeltaTime)
+                            yield return null;
+                        Assert.IsNotNull(title);
+                        Assert.GreaterOrEqual(title.alpha, 0.99f);
+                        Canvas.ForceUpdateCanvases();
+                        foreach (var text in title.GetComponentsInChildren<TMPro.TMP_Text>())
+                            Assert.IsFalse(text.isTextTruncated, $"{name}: {text.text} must fit the title card.");
+                        var corners = new Vector3[4];
+                        ((RectTransform)title.transform).GetWorldCorners(corners);
+                        foreach (var corner in corners)
+                            Assert.IsTrue(effects.Layer.rect.Contains(effects.Layer.InverseTransformPoint(corner)), "The title stays inside the viewport.");
+                        Snap(layout, width, height, $"screenshot-system-complete-{(opponent ? "opponent-" : "")}{name}.png");
+                        effects.Stop();
+                        yield return null;
+                    }
+                }
+            }
+            finally { effects.Stop(); }
+        }
+
+        [UnityTest]
+        public IEnumerator SavesTheStagedGameScreen_InLandscapeAndPortrait()
+        {
+            // Reduce Motion keeps the entrance animations and the star twinkle out of the picture, so two runs match.
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ScreenShowcase));
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return null;
+            yield return null;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-landscape.png");
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-portrait.png");
+        }
+
+        /// <summary>
+        /// Saves the Payment Ledger of a Regional Tax Levy as <c>Logs/screenshot-payment-landscape.png</c> and
+        /// <c>Logs/screenshot-payment-portrait.png</c>: Player 2 has paid, Player 3 pays with one card chosen.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesAPayment_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.TaxesToLevy));
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return null;
+            yield return null;
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.TaxesToLevy).CreateGame(), openHands: true);
+            var levy = session.Screen.Hand.First(c => c.Definition.Id == "tax.regional.draco-andromeda");
+            session.DropCard(levy.InstanceId, DropZone.PlayedPile);
+            if (session.Screen.SelectableSystems.Count > 0) session.SelectSystem(GameCore.StarSystemId.Draco);
+            session.Confirm();
+            session.PlaybackFinished();
+            session.ClickCard(session.Screen.Vault.First(c => c.Definition.Id == "money.5").InstanceId);
+            session.Confirm();
+            session.PlaybackFinished();
+            session.ClickCard(session.Screen.Vault.First(c => c.Definition.Id == "money.2").InstanceId);
+            void Redraw() => renderer.Render(session.Screen, false);
+
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-payment-landscape.png", Redraw);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-payment-portrait.png", Redraw);
+        }
+
+        /// <summary>
+        /// Saves "Why can't I" (spec #451, ticket #463): the card detail of an Orbital Colony with no Space Station to go on,
+        /// its locked entry hovered, as <c>Logs/screenshot-locked-option-landscape.png</c> and <c>-portrait.png</c>; and END
+        /// TURN over the Hand limit, hovered, as <c>Logs/screenshot-locked-endturn-landscape.png</c> and <c>-portrait.png</c>.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesTheLockedOptions_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            var toTake = Scenarios.Find(Scenarios.PlanetsToTake);
+            GameLaunch.Setup = new GameSetup(toTake);
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return null;
+            yield return null;
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+
+            var menu = HotSeatSession.Start(toTake.CreateGame(), openHands: true);
+            menu.SelectCard(menu.Screen.Hand.First(c => c.Definition.Id == "action.orbital-colony").InstanceId);
+            void RedrawMenu()
+            {
+                renderer.Render(menu.Screen, false);
+                foreach (var tip in Object.FindObjectsByType<LockTip>(FindObjectsSortMode.None)) tip.OnPointerEnter(null);
+            }
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-locked-option-landscape.png", RedrawMenu);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-locked-option-portrait.png", RedrawMenu);
+
+            var over = Scenarios.Find(Scenarios.OverTheHandLimit);
+            var blocked = HotSeatSession.Start(new Scenario("Blocked", "Over the Hand limit with plays left.", over.PlayerCount, over.Deck,
+                over.Script.Take(2).ToArray()).CreateGame(), openHands: true);
+            void RedrawEndTurn()
+            {
+                renderer.Render(blocked.Screen, false);
+                renderer.GetComponentInChildren<ThrusterKey>(true).OnPointerEnter(null);
+            }
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-locked-endturn-landscape.png", RedrawEndTurn);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-locked-endturn-portrait.png", RedrawEndTurn);
+        }
+
+        /// <summary>
+        /// Saves the Table laid out under the Payment Ledger of a Bounty as <c>Logs/screenshot-payment-table-landscape.png</c> and
+        /// <c>Logs/screenshot-payment-table-portrait.png</c>: the viewer has picked a Draco Planet and the Ledger shows where it goes.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesAPaymentTable_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.PaymentDue));
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return null;
+            yield return null;
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PaymentDue), new[] { "Nyra", "TUNA-D" }, openHands: true);
+            session.ClickCard(session.Screen.View.Tables[session.Screen.Viewer].SelectMany(g => g.Cards).First(c => c.Definition.Id == "planet.draco").InstanceId);
+            void Redraw() => renderer.Render(session.Screen, false);
+            bool Ready() => renderer.Ledger?.ViewerRow != null && !renderer.PaymentMotionPlaying;
+
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-payment-table-landscape.png", Redraw, ready: Ready);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-payment-table-portrait.png", Redraw, ready: Ready);
+        }
+
+        /// <summary>
+        /// #570: a viewer paying a Bounty with two Raise Shields in hand, the hand lowered and raised, as
+        /// <c>Logs/screenshot-570-{lowered,raised}-{landscape,portrait}.png</c>: the HAND button glows, the raised hand dims the tray and the Ledger.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesThePaymentWithTheHandLoweredAndRaised_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ShieldChainReady));
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return null;
+            yield return null;
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.ShieldChainReady).CreateGame(), openHands: true);
+            session.SelectCard(session.Screen.Hand.First(c => c.Definition.ActionType == ActionType.Bounty).InstanceId);
+            session.ChoosePlay(0);
+            if (session.Screen.SelectablePlayers.Count > 0) session.SelectPlayer(new PlayerId(1));
+            session.Confirm();
+            session.PlaybackFinished();
+            void Lowered()
+            {
+                renderer.Render(session.Screen, false);
+                renderer.LowerRaisedHand();
+            }
+            void Raised()
+            {
+                renderer.Render(session.Screen, false);
+                renderer.ToggleHand();
+            }
+
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-570-lowered-landscape.png", Lowered);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-570-raised-landscape.png", Raised);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-570-lowered-portrait.png", Lowered);
+
+            // No Raise Shields in hand: the HAND button keeps a plain border and no glow.
+            var plain = HotSeatSession.Start(Scenarios.Find(Scenarios.PaymentDue).CreateGame(), openHands: true);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-570-lowered-plain-landscape.png", () =>
+            {
+                renderer.Render(plain.Screen, false);
+                renderer.LowerRaisedHand();
+            });
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-570-raised-portrait.png", Raised);
+        }
+
+        /// <summary>
+        /// Saves the payment Table with the pointer on the first card of the Draco column, 0.04 s into the Accordion (a little over halfway of its way: the curve starts fast), as
+        /// <c>Logs/screenshot-accordion-landscape.png</c> and <c>-portrait.png</c>.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesTheAccordionMidReveal_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = false;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.PaymentDue));
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return null;
+            yield return null;
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PaymentDue).CreateGame(), openHands: true);
+
+            foreach (var (platform, dp, width, height, name) in new[]
+            {
+                (DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-accordion-landscape.png"),
+                (DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-accordion-portrait.png"),
+            })
+            {
+                yield return Prepare(layout, platform, dp, width, height);
+                renderer.Render(session.Screen, false);
+                yield return new WaitUntil(() => !renderer.PaymentMotionPlaying);
+                yield return new WaitForSecondsRealtime(0.3f);
+                var column = renderer.FloorColumns.First(c => c.name == "Column Draco");
+                var first = column.GetComponentsInChildren<CardView>()[0];
+                UnityEngine.EventSystems.ExecuteEvents.Execute(first.gameObject, new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current),
+                    UnityEngine.EventSystems.ExecuteEvents.pointerEnterHandler);
+                yield return new WaitForSecondsRealtime(0.04f);
+                Canvas.ForceUpdateCanvases();
+                Snap(layout, width, height, name);
+                UnityEngine.EventSystems.ExecuteEvents.Execute(first.gameObject, new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current),
+                    UnityEngine.EventSystems.ExecuteEvents.pointerExitHandler);
+            }
+        }
+
+        /// <summary>
+        /// Saves the Table switching to its layout under the Payment Ledger as frames,
+        /// <c>Logs/screenshot-payment-motion-landscape-1.png</c> to <c>-5.png</c> (and <c>-portrait-</c>): the same Bounty payment
+        /// drawn from the quiet screen and sampled 0.15, 0.45, 0.8, 1.15 and 1.8 s later (motion on). <c>-close-</c> frames show the way back.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesThePaymentTableMotion_AsFrames()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = false;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.PaymentDue));
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return null;
+            yield return null;
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            renderer.ReduceMotion = false;
+
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PaymentDue).CreateGame(), openHands: true,
+                seats: new[] { SeatKind.AIPlayer, SeatKind.HumanPlayer });
+            var paying = session.Screen;
+            foreach (var id in session.Screen.SelectableCards.ToArray())
+            {
+                session.ClickCard(id);
+                if (session.Screen.CanConfirm) break;
+            }
+            session.Confirm();
+            session.PlaybackFinished();
+            var paid = session.Screen;
+            var times = new[] { 0.15f, 0.45f, 0.8f, 1.15f, 1.8f };
+            foreach (var (platform, dp, width, height, name) in new[]
+                { (DevicePlatform.Desktop, 800f, 1920, 1080, "landscape"), (DevicePlatform.Mobile, 360f, 1080, 2340, "portrait") })
+            {
+                yield return Prepare(layout, platform, dp, width, height);
+                renderer.Render(paid, false);
+                yield return null;
+                for (var phase = 0; phase < 2; phase++)
+                {
+                    var opening = phase == 0;
+                    renderer.Render(opening ? paying : paid, false);
+                    var started = Time.unscaledTime;
+                    for (var frame = 0; frame < times.Length; frame++)
+                    {
+                        while (Time.unscaledTime - started < times[frame]) yield return null;
+                        Canvas.ForceUpdateCanvases();
+                        Snap(layout, width, height, $"screenshot-payment-motion-{(opening ? "" : "close-")}{name}-{frame + 1}.png");
+                    }
+                    for (var waited = 0f; renderer.PaymentMotionPlaying && waited < 4f; waited += Time.unscaledDeltaTime) yield return null;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Saves the staged game screen while a Planet is held, as <c>Logs/screenshot-landing-ghost-landscape.png</c> and
+        /// <c>Logs/screenshot-landing-ghost-portrait.png</c>: the Draco / Andromeda Dual Planet is picked up.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesTheLandingGhosts_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ScreenShowcase));
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return null;
+            yield return null;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            renderer.ReduceMotion = true;
+
+            void Hold()
+            {
+                // The Draco / Andromeda Dual Planet fits the Andromeda group and would start a Draco group.
+                var drag = renderer.HandOf(renderer.Viewer).GetComponentsInChildren<CardDrag>().First(d => d.name.StartsWith("dual.draco-andromeda#"));
+                drag.OnBeginDrag(new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current) { pointerId = 42, dragging = true });
+                Assert.AreEqual(2, renderer.HoloFloor.GetComponentsInChildren<RectTransform>(true).Count(r => r.name == "Landing ghost"));
+            }
+
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-landing-ghost-landscape.png", Hold);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-landing-ghost-portrait.png", Hold);
+        }
+
+        /// <summary>
+        /// Saves an AI Player's Bounty payment (a Draco Planet and 3 Cr) reaching the viewer, as <c>Logs/screenshot-received-held-landscape.png</c>
+        /// and <c>-portrait.png</c> while the Payment Ledger holds the cards (the Holo Floor and the Vault show nothing of them), and
+        /// <c>screenshot-received-landed-*.png</c> once the Ledger has closed and the cards have landed.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesAReceivedPayment_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            yield return ReceivedPaymentFrames(DevicePlatform.Desktop, 800f, 1920, 1080, "landscape");
+            yield return ReceivedPaymentFrames(DevicePlatform.Mobile, 360f, 1080, 2340, "portrait");
+        }
+
+        private static IEnumerator ReceivedPaymentFrames(DevicePlatform platform, float shorterSideDp, int width, int height, string suffix)
+        {
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.PaymentDue), openHands: true,
+                seats: new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer });
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return null;
+            yield return null;
+            var game = Object.FindFirstObjectByType<GameScreen>();
+            // The AI Player waits while the window is set up.
+            game.enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+            yield return Prepare(layout, platform, shorterSideDp, width, height);
+            game.enabled = true;
+
+            var held = false;
+            for (var waited = 0f; waited < 90f && !held; waited += Time.unscaledDeltaTime)
+            {
+                var ledger = playback.Ledger;
+                held = ledger != null && ledger.HoldsCards && ledger.LandedCards(0).Count == ledger.Ledger.Rows[0].Given.Count;
+                if (!held) yield return null;
+            }
+            Assert.IsTrue(held, $"The Ledger held the AI Player cards (ledger {playback.Ledger != null}, holds {playback.Ledger?.HoldsCards}, note [{(playback.Ledger != null ? playback.Ledger.NoteText(0) : "")}], playing {playback.IsPlaying}, game {game.enabled}).");
+            Assert.IsFalse(renderer.FloorColumns.Any(c => c != null && c.name == "Column Draco"), "The Floor shows no Draco column yet.");
+            for (var i = 0; i < 10; i++) yield return null;
+            Snap(layout, width, height, $"screenshot-received-held-{suffix}.png");
+
+            for (var waited = 0f; waited < 90f && (playback.Ledger != null || playback.IsPlaying); waited += Time.unscaledDeltaTime) yield return null;
+            for (var i = 0; i < 90; i++) yield return null;
+            Assert.IsTrue(renderer.FloorColumns.Any(c => c != null && c.name == "Column Draco"), "The Draco column came with the Planet.");
+            Snap(layout, width, height, $"screenshot-received-landed-{suffix}.png");
+        }
+
+        /// <summary>
+        /// Saves the staged game screen with the Vault drawer opened by a click as <c>Logs/screenshot-vault-open-landscape.png</c>
+        /// and <c>Logs/screenshot-vault-open-portrait.png</c>: it lies under the Vault icon and stays on screen.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesTheOpenVault_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ScreenShowcase));
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return null;
+            yield return null;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            void Open() => renderer.VaultOf(renderer.Viewer).GetComponent<VaultBubble>().SetOpen(true);
+
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-vault-open-landscape.png", Open);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-vault-open-portrait.png", Open);
+        }
+
+        /// <summary>
+        /// Saves the staged game screen with ships in the sky as <c>Logs/screenshot-sky-landscape.png</c>, <c>-sky-portrait.png</c>,
+        /// <c>-sky2-landscape.png</c> and <c>-sky2-portrait.png</c>. Ships come and go at random in the game, so the tool puts
+        /// them in by hand (a flight of two Fighters and a Cruiser; a Carrier and a Corvette) and freezes them for the picture.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesTheSkyTraffic_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ScreenShowcase));
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return null;
+            yield return null;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var traffic = Object.FindFirstObjectByType<SkyTraffic>();
+
+            SkyPass Pass(int id, SkyLane lane, int direction, float height, params PlannedShip[] ships) =>
+                new SkyPass(id, ships, direction, lane, height, 0.05f);
+            void Show(bool second)
+            {
+                renderer.ReduceMotion = false;
+                traffic.Clear();
+                if (!second)
+                {
+                    traffic.Show(Pass(1, SkyLane.Upper, 1, 0.55f, new PlannedShip(ShipKind.Fighter, 0f, 0f), new PlannedShip(ShipKind.Fighter, 0.03f, 0.05f)), 12f);
+                    traffic.Show(Pass(2, SkyLane.Upper, -1, 0.25f, new PlannedShip(ShipKind.Cruiser, 0f, 0f)), 12f);
+                }
+                else
+                {
+                    traffic.Show(Pass(3, SkyLane.Upper, 1, 0.3f, new PlannedShip(ShipKind.Carrier, 0f, 0f)), 12f);
+                    traffic.Show(Pass(4, SkyLane.Upper, -1, 0.8f, new PlannedShip(ShipKind.Corvette, 0f, 0f)), 12f);
+                }
+                traffic.enabled = false;
+            }
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-sky-landscape.png", () => Show(false));
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-sky-portrait.png", () => Show(false));
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-sky2-landscape.png", () => Show(true));
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-sky2-portrait.png", () => Show(true));
+        }
+
+        /// <summary>
+        /// Saves the HUD band with a ship passing behind it, the System Invasion confirm bar with the opponent's Table window open
+        /// and the Galactic Gala confirm bar, as <c>Logs/screenshot-hud-band-*.png</c>, <c>screenshot-invasion-confirm-*.png</c> and
+        /// <c>screenshot-gala-confirm-*.png</c>.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesTheHudBandAndTheConfirmBars_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.TablesInPlay), openHands: true,
+                seats: Enumerable.Repeat(SeatKind.HumanPlayer, 3).ToArray());
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var traffic = Object.FindFirstObjectByType<SkyTraffic>();
+            var showcase = HotSeatSession.Start(Scenarios.Find(Scenarios.ActionsToPlay).CreateGame(), openHands: true);
+            showcase.SelectCard(showcase.Screen.View.Hand.First(c => c.Definition.ActionType == ActionType.GalacticGala).InstanceId);
+            showcase.ChoosePlay(showcase.Screen.PlayOptions.ToList().FindIndex(o => o.Label.StartsWith("Charge every opponent")));
+            Assert.IsNotNull(showcase.Screen.Confirmation);
+            var tables = HotSeatSession.Start(Scenarios.Find(Scenarios.TablesInPlay).CreateGame(), openHands: true,
+                seats: Enumerable.Repeat(SeatKind.HumanPlayer, 3).ToArray());
+
+            void Band()
+            {
+                renderer.ReduceMotion = false;
+                traffic.Clear();
+                traffic.Show(new SkyPass(1, new[] { new PlannedShip(ShipKind.Cruiser, 0f, 0f) }, 1, SkyLane.Upper, 0.2f, 0.05f), 12f);
+                traffic.enabled = false;
+                renderer.Render(tables.Screen, false);
+            }
+            void Invasion()
+            {
+                renderer.ReduceMotion = true;
+                renderer.OneCommPodAtATime = layout.Layout == ScreenLayout.Portrait;
+                renderer.Render(CommPodScreenTests.ChoosingCompleteSystems(confirming: true), false);
+            }
+            void Gala()
+            {
+                renderer.ReduceMotion = true;
+                renderer.Render(showcase.Screen, false);
+            }
+            foreach (var (name, redraw) in new (string, System.Action)[] { ("hud-band", Band), ("invasion-confirm", Invasion), ("gala-confirm", Gala) })
+            {
+                yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, $"screenshot-{name}-landscape.png", redraw);
+                yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, $"screenshot-{name}-portrait.png", redraw);
+            }
+        }
+
+        /// <summary>
+        /// Saves a frame of each dogfight style with bolts flying and another after the burst, and a Carrier launching two
+        /// Fighters, as <c>Logs/screenshot-fight-*.png</c> (landscape) and <c>Logs/screenshot-fight-chase-portrait.png</c>. The tool
+        /// plans the fights by hand and freezes them at a chosen second.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesTheDogfightsAndTheCarrierLaunch()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ScreenShowcase));
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return null;
+            yield return null;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var traffic = Object.FindFirstObjectByType<SkyTraffic>();
+            var spins = new[] { 3.5f, -2.5f, 4f };
+
+            SkyDogfight Fight(DogfightStyle style, ShipKind cartel, ShipKind[] pirates, ShipGroup loser) =>
+                new SkyDogfight(1, style, cartel, pirates, loser, direction: 1, cartelLeads: false, baseY: 330f, rightSide: false, centerY: 560f,
+                    chaseHit: 3.0f, spins);
+            System.Action Frame(SkyDogfight fight, float at) => () =>
+            {
+                renderer.ReduceMotion = false;
+                traffic.Clear();
+                traffic.Show(fight, at);
+                traffic.enabled = false;
+            };
+            var chase = Fight(DogfightStyle.Chase, ShipKind.Bomber, new[] { ShipKind.Drone, ShipKind.Drone }, ShipGroup.Pirate);
+            var duel = Fight(DogfightStyle.Duel, ShipKind.Corvette, new[] { ShipKind.Gunship }, ShipGroup.Cartel);
+            var joust = Fight(DogfightStyle.Joust, ShipKind.Fighter, new[] { ShipKind.Raider }, ShipGroup.Pirate);
+            var carrier = new SkyPass(5, new[] { new PlannedShip(ShipKind.Carrier, 0f, 0f) }, 1, SkyLane.Upper, 0.4f, 30f / 1920f,
+                SkyPassRole.Carrier, 25f);
+            var launch = new SkyPass(6, new[] { new PlannedShip(ShipKind.Fighter, 0f, 0f), new PlannedShip(ShipKind.Fighter, 0f, 0f, 0.35f) }, 1,
+                SkyLane.Upper, 0.4f, 255f / 1920f, SkyPassRole.Launch, startAlong: carrier.AlongAt(25f, carrier.Ships[0]));
+            void Launching(float at)
+            {
+                renderer.ReduceMotion = false;
+                traffic.Clear();
+                traffic.Show(carrier, 25f);
+                traffic.Show(launch, at);
+                traffic.enabled = false;
+            }
+
+            Debug.Log($"[Star Cartel] Dogfight lengths: chase {chase.Duration:F1}s, duel {duel.Duration:F1}s, joust {joust.Duration:F1}s");
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-fight-chase-bolts-landscape.png", Frame(chase, 1.9f));
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-fight-chase-burst-landscape.png", Frame(chase, 3.35f));
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-fight-duel-bolts-landscape.png", Frame(duel, 2.5f));
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-fight-duel-burst-landscape.png", Frame(duel, 3.85f));
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-fight-joust-bolts-landscape.png", Frame(joust, 2.1f));
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-fight-joust-burst-landscape.png", Frame(joust, 2.55f));
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-fight-chase-portrait.png", Frame(chase, 1.9f));
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-fight-joust-portrait.png", Frame(joust, 2.55f));
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-carrier-launch-landscape.png", () => Launching(0.9f));
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-carrier-launch2-landscape.png", () => Launching(2.2f));
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-carrier-launch-portrait.png", () => Launching(0.9f));
+        }
+
+        /// <summary>Staged burst frames for a PR frame strip: flash, ship fade, expanding ring, fading sparks, then empty sky.</summary>
+        [UnityTest]
+        public IEnumerator SavesTheInPlaceShipBurstFrames()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ScreenShowcase));
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return null;
+            yield return null;
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var traffic = Object.FindFirstObjectByType<SkyTraffic>();
+            var fight = new SkyDogfight(1, DogfightStyle.Joust, ShipKind.Fighter, new[] { ShipKind.Raider }, ShipGroup.Pirate,
+                1, true, 330f, false, 560f, 3f, new[] { 3f, -3f });
+            var hit = fight.Bursts[0].Time;
+            var times = new[] { 0.02f, 0.12f, 0.31f, 0.55f, 0.81f };
+            // Isolate the real sky renderer so panels cannot hide the flash or sparks in the frame strip.
+            var canvas = layout.transform;
+            traffic.transform.SetParent(canvas, false);
+            foreach (Transform child in canvas)
+                if (child != traffic.transform) child.gameObject.SetActive(false);
+            Ui.Stretch((RectTransform)traffic.transform);
+            foreach (var portrait in new[] { false, true })
+            {
+                yield return Prepare(layout, portrait ? DevicePlatform.Mobile : DevicePlatform.Desktop,
+                    portrait ? 360f : 800f, portrait ? 1080 : 1920, portrait ? 2340 : 1080);
+                for (var frame = 0; frame < times.Length; frame++)
+                {
+                    renderer.ReduceMotion = false;
+                    traffic.Clear();
+                    traffic.Show(fight, hit + times[frame]);
+                    traffic.enabled = false;
+                    Canvas.ForceUpdateCanvases();
+                    Snap(layout, portrait ? 1080 : 1920, portrait ? 2340 : 1080,
+                        $"screenshot-ship-burst-{(portrait ? "portrait" : "landscape")}-{frame + 1}.png");
+                }
+            }
+        }
+
+        /// <summary>All ten ship kinds enlarged to 300 px, using their actual engine rendering, in both flight directions.</summary>
+        [UnityTest]
+        public IEnumerator SavesEveryShipEngine_InBothDirections()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ScreenShowcase));
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return null;
+            yield return null;
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var traffic = Object.FindFirstObjectByType<SkyTraffic>();
+            var canvas = layout.transform;
+            var font = canvas.GetComponentInChildren<TMPro.TMP_Text>().font;
+            // Lift only the real sky renderer onto the canvas and hide the game UI for a labelled art contact sheet.
+            traffic.transform.SetParent(canvas, false);
+            foreach (Transform child in canvas)
+                if (child != traffic.transform) child.gameObject.SetActive(false);
+            Ui.Stretch((RectTransform)traffic.transform);
+            var labels = Ui.Stretch(Ui.Rect("Engine gallery labels", canvas));
+            foreach (ShipKind kind in System.Enum.GetValues(typeof(ShipKind)))
+            {
+                var index = (int)kind;
+                var label = Ui.Text(kind + " label", labels, font, 24f, Color.white, TMPro.TextAlignmentOptions.TopLeft,
+                    kind + " / " + ShipSpecs.GroupOf(kind));
+                Ui.Place(label.rectTransform, 60f + index / 5 * 960f, 40f + index % 5 * 200f, 840f, 34f);
+            }
+            void Show(int direction)
+            {
+                renderer.ReduceMotion = false;
+                traffic.Clear();
+                foreach (ShipKind kind in System.Enum.GetValues(typeof(ShipKind)))
+                    traffic.Show(new SkyPass((int)kind + 1, new[] { new PlannedShip(kind, 0f, 0f) },
+                        direction, SkyLane.Upper, 0.5f, 0.12f), 4f);
+                var bodies = traffic.Bodies.ToArray();
+                for (var i = 0; i < bodies.Length; i++)
+                {
+                    var body = bodies[i];
+                    body.anchoredPosition = new Vector2(580f + i / 5 * 960f, 930f - i % 5 * 200f);
+                    var scale = 300f / body.rect.width;
+                    body.localScale = new Vector3(direction * scale, scale, 1f);
+                    body.localRotation = Quaternion.identity;
+                }
+                traffic.enabled = false;
+            }
+            void CheckAttachment(Texture2D image, Camera camera)
+            {
+                foreach (var body in traffic.Bodies)
+                {
+                    var kind = (ShipKind)System.Enum.Parse(typeof(ShipKind), body.name.Replace(" flying", ""));
+                    var nozzles = ShipSpecs.NozzlesOf(kind);
+                    for (var i = 0; i < nozzles.Count; i++)
+                    {
+                        var core = (RectTransform)body.Find("Engine core " + i);
+                        // Probe just aft of the physical aperture, beyond the hull: the plume must connect here.
+                        var world = core.TransformPoint(new Vector3(-nozzles[i].Diameter * body.rect.width * 0.65f, 0f));
+                        var pixel = camera.WorldToScreenPoint(world);
+                        var colour = image.GetPixel(Mathf.RoundToInt(pixel.x), Mathf.RoundToInt(pixel.y));
+                        Assert.Greater(Mathf.Max(colour.r, colour.g, colour.b), 0.18f, kind + " engine " + i + " plume attaches to its nozzle.");
+                    }
+                }
+            }
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-engines-right.png", () => Show(1), CheckAttachment);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-engines-left.png", () => Show(-1), CheckAttachment);
+        }
+
+        /// <summary>Saves Double Tax before a levy is chosen and while it is offered, in both layouts.</summary>
+        [UnityTest]
+        public IEnumerator SavesDoubleTaxOffer_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            var scenario = Scenarios.Find(Scenarios.TaxesToLevy);
+            GameLaunch.Setup = new GameSetup(scenario, openHands: true);
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return null;
+            yield return null;
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var session = HotSeatSession.Start(scenario.CreateGame(), openHands: true);
+            void Redraw() => renderer.Render(session.Screen, false);
+
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-double-tax-before-landscape.png", Redraw);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-double-tax-before-portrait.png", Redraw);
+            var levy = session.Screen.Hand.First(c => c.Definition.Id == "tax.regional.draco-andromeda");
+            session.DropCard(levy.InstanceId, DropZone.PlayedPile);
+            session.SelectSystem(GameCore.StarSystemId.Draco);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-double-tax-offered-landscape.png", Redraw);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-double-tax-offered-portrait.png", Redraw);
+        }
+
+        /// <summary>Saves the Star System choice bar of a Regional and of a Universal Tax Levy as <c>Logs/screenshot-tax-choice-regional-landscape.png</c>, <c>-universal-</c> and <c>-portrait.png</c>.</summary>
+        [UnityTest]
+        public IEnumerator SavesTheTaxLevyStarSystemChoice_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            var scenario = Scenarios.Find(Scenarios.TaxesToLevy);
+            GameLaunch.Setup = new GameSetup(scenario, openHands: true);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            foreach (var levy in new[] { ("regional", "tax.regional.draco-andromeda"), ("universal", "tax.universal") })
+            {
+                var session = HotSeatSession.Start(scenario.CreateGame(), openHands: true);
+                session.SelectCard(session.Screen.Hand.First(c => c.Definition.Id == levy.Item2).InstanceId);
+                session.ChoosePlay(0);
+                void Redraw() => renderer.Render(session.Screen, false);
+                yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, $"screenshot-tax-choice-{levy.Item1}-landscape.png", Redraw);
+                yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, $"screenshot-tax-choice-{levy.Item1}-portrait.png", Redraw);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator SavesTheWinnerAndTie_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(5, seed: 7UL);
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return new WaitUntil(() => Object.FindFirstObjectByType<ScreenRenderer>() != null);
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+            yield return new WaitUntil(() => !playback.IsPlaying);
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            foreach (var tie in new[] { false, true })
+            {
+                var screen = WinnerCelebrationScreenTests.FinishedGame(5, 6, tie);
+                void Redraw() => renderer.Render(screen, false);
+                var name = tie ? "tie" : "winner";
+                yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, $"screenshot-{name}-landscape.png", Redraw);
+                yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, $"screenshot-{name}-portrait.png", Redraw);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator SavesOutcomeConfirmations_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.PlanetsToPlace), openHands: true);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            foreach (var dual in new[] { false, true })
+            {
+                var session = OutcomeConfirmScreenTests.CreateSession(dual);
+                void Redraw() => renderer.Render(session.Screen, false);
+                var name = dual ? "dual-move" : "bounty-empty";
+                yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080,
+                    $"screenshot-{name}-landscape.png", Redraw, (_, __) => OutcomeConfirmScreenTests.AssertDialog(dual));
+                yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340,
+                    $"screenshot-{name}-portrait.png", Redraw, (_, __) => OutcomeConfirmScreenTests.AssertDialog(dual));
+            }
+        }
+
+        /// <summary>Saves the Planet Swap confirm, with only the picked Planet's owner's drawer open, as <c>Logs/screenshot-planet-swap-confirm-landscape.png</c> and <c>-portrait.png</c>.</summary>
+        [UnityTest]
+        public IEnumerator SavesThePlanetSwapConfirm_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.PlanetsToTake), openHands: true);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PlanetsToTake).CreateGame(), openHands: true);
+            session.PlaybackFinished();
+            var viewer = session.Screen.Viewer;
+            session.SelectCard(session.Screen.Hand.First(c => c.Definition.Id == "action.planet-swap").InstanceId);
+            session.ChoosePlay(session.Screen.PlayOptions.ToList().FindIndex(o => o.Label == "Swap Planets"));
+            session.ClickCard(session.Screen.View.Tables[new PlayerId(1)].SelectMany(g => g.Cards).First().InstanceId);
+            session.ClickCard(session.Screen.View.Tables[viewer].SelectMany(g => g.Cards).First().InstanceId);
+            Assert.AreEqual(CardChoiceSide.Neither, session.Screen.ChoiceSide);
+            void Redraw() => renderer.Render(session.Screen, false);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-planet-swap-confirm-landscape.png", Redraw);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-planet-swap-confirm-portrait.png", Redraw);
+        }
+
+        /// <summary>
+        /// Saves the Shields Window, matching clarity mockup tab 19, as <c>Logs/screenshot-shields-window-without-landscape.png</c>
+        /// (Player 2 holds no Raise Shields) and <c>-with-</c>, each also in portrait.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesTheShieldsWindow_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.PlanetsToTake));
+            yield return PlayModeWait.LoadGameScene();
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+            yield return PlayModeWait.Until(() => !playback.IsPlaying, "the game screen to settle");
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+
+            var game = Scenarios.Find(Scenarios.PlanetsToTake).CreateGame();
+            var player = new PlayerId(0);
+            var spy = game.ViewFor(player).Hand.First(c => c.Definition.ActionType == ActionType.SpySatellite);
+            var target = game.ViewFor(player).Tables[new PlayerId(1)].SelectMany(g => g.Cards).First(c => c.Definition.Id == "planet.andromeda");
+            game.Execute(new PlaySpySatellite(player, spy.InstanceId, target.InstanceId));
+            var without = HotSeatSession.Start(game, openHands: true);
+            without.TimePassed(3f);
+            void RedrawWithout() => renderer.Render(without.Screen, false);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-shields-window-without-landscape.png", RedrawWithout);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-shields-window-without-portrait.png", RedrawWithout);
+
+            // Player 2 raises shields against Player 1's Bounty; Player 1 holds a Raise Shields too and is asked to restore it.
+            var chain = Scenarios.Find(Scenarios.ShieldChainReady).CreateGame();
+            var p1 = new PlayerId(1);
+            var bounty = chain.ViewFor(player).Hand.First(c => c.Definition.ActionType == ActionType.Bounty);
+            chain.Execute(new PlayAction(player, bounty.InstanceId, p1));
+            chain.Execute(new PlayRaiseShields(p1, chain.ViewFor(p1).Hand.First(c => c.Definition.ActionType == ActionType.RaiseShields).InstanceId));
+            var with = HotSeatSession.Start(chain, openHands: true);
+            with.TimePassed(3f);
+            void RedrawWith() => renderer.Render(with.Screen, false);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-shields-window-with-landscape.png", RedrawWith);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-shields-window-with-portrait.png", RedrawWith);
+        }
+
+        /// <summary>Saves the disabled Raise Shields reasons in a Shield Chain and a Payment Ledger.</summary>
+        [UnityTest]
+        public IEnumerator SavesRaiseShieldsDisabledReasons_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            var scenario = Scenarios.Find(Scenarios.ShieldChainReady);
+            GameLaunch.Setup = new GameSetup(scenario);
+            yield return PlayModeWait.LoadGameScene();
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+            yield return PlayModeWait.Until(() => !playback.IsPlaying, "the game screen to settle");
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+
+            var chain = scenario.CreateGame();
+            var actor = new PlayerId(0);
+            var target = new PlayerId(1);
+            foreach (var money in chain.ViewFor(actor).Hand.Where(c => c.Definition.Kind == CardKind.Money).Take(2))
+                Assert.IsTrue(chain.Execute(new PlayToVault(actor, money.InstanceId)).Accepted);
+            var bounty = chain.ViewFor(actor).Hand.First(c => c.Definition.ActionType == ActionType.Bounty);
+            Assert.IsTrue(chain.Execute(new PlayAction(actor, bounty.InstanceId, target)).Accepted);
+            var shields = chain.ViewFor(target).Hand.First(c => c.Definition.ActionType == ActionType.RaiseShields);
+            Assert.IsTrue(chain.Execute(new PlayRaiseShields(target, shields.InstanceId)).Accepted);
+            var restoring = HotSeatSession.Start(chain, openHands: true);
+            restoring.TimePassed(3f);
+
+            var payment = Scenarios.Find(Scenarios.PaymentDue);
+            var pending = new Scenario(payment.Name, payment.Description, payment.PlayerCount, payment.Deck,
+                payment.Script.Take(payment.Script.Count - 1).ToArray());
+            var paying = HotSeatSession.Start(pending, new[] { "Nyra", "TUNA-D" }, openHands: true);
+            paying.ClickCard(paying.Screen.View.Tables[paying.Screen.Viewer].SelectMany(g => g.Cards)
+                .First(c => c.Definition.Id == "planet.draco").InstanceId);
+            bool LedgerReady() => renderer.Ledger?.ViewerRow != null && !renderer.PaymentMotionPlaying;
+
+            foreach (var (platform, dp, width, height, suffix) in new[]
+            {
+                (DevicePlatform.Desktop, 800f, 1920, 1080, "landscape"),
+                (DevicePlatform.Mobile, 360f, 1080, 2340, "portrait"),
+            })
+            {
+                yield return Capture(layout, platform, dp, width, height, $"screenshot-567-no-plays-left-{suffix}.png",
+                    () => renderer.Render(restoring.Screen, false));
+                yield return Capture(layout, platform, dp, width, height, $"screenshot-567-not-in-hand-{suffix}.png",
+                    () => renderer.Render(paying.Screen, false), ready: LedgerReady);
+            }
+        }
+
+        /// <summary>Saves the SHIELDED Ledger stamp beside a payer still deciding, matching clarity mockup tab 6.</summary>
+        [UnityTest]
+        public IEnumerator SavesAShieldedPayer_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ActionsToPlay));
+            yield return PlayModeWait.LoadGameScene();
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+            yield return PlayModeWait.Until(() => !playback.IsPlaying, "the game screen to settle");
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var viewer = renderer.Viewer;
+            var payer = new PlayerId((viewer.Index + 1) % 3);
+            var next = new PlayerId((viewer.Index + 2) % 3);
+            var deck = DeckFactory.CreateDeck();
+            var gala = new Card(9501, deck.First(d => d.ActionType == ActionType.GalacticGala));
+            var shield = new Card(9502, deck.First(d => d.ActionType == ActionType.RaiseShields));
+            var action = TargetedAction.Demand(viewer, payer, gala, 2);
+            var breakdown = new PaymentBreakdown();
+            breakdown.Record(new GameEvent[]
+            {
+                new ActionPlayed(viewer, gala),
+                new ShieldsRaised(payer, shield, action),
+                new ActionCancelled(action, new[] { shield }),
+            }, new PaymentDecision(next, viewer, 2));
+            void Redraw()
+            {
+                renderer.CloseLedger();
+                renderer.LedgerFor(breakdown.Open(viewer, null));
+            }
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-shielded-landscape.png", Redraw);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-shielded-portrait.png", Redraw);
+        }
+
+#if UNITY_EDITOR
+        /// <summary>All five Regional Tax Levies with the two-tone field from clarity mockup tab 4 A.</summary>
+        [UnityTest]
+        public IEnumerator SavesRegionalTaxLevies_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ScreenShowcase));
+            yield return PlayModeWait.OpenGameScene();
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+            yield return PlayModeWait.Until(() => !playback.IsPlaying, "the staged game to finish playback");
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var canvas = (RectTransform)layout.transform;
+            var font = canvas.GetComponentInChildren<TMPro.TMP_Text>().font;
+            var gallery = Ui.Stretch(Ui.Rect("Regional Tax Levy gallery", canvas));
+            var title = Ui.Text("Gallery title", gallery, font, 24f, Tokens.Colors.Text,
+                TMPro.TextAlignmentOptions.Center, "REGIONAL TAX LEVIES\nTWO-TONE FIELD");
+            var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<CardView>("Assets/_Project/Prefabs/Cards/Card.prefab");
+            var library = UnityEditor.AssetDatabase.LoadAssetAtPath<CardVisualLibrary>("Assets/_Project/Data/CardVisuals/CardVisualLibrary.asset");
+            var definitions = CardVisualDefaults.DistinctDefinitions()
+                .Where(d => d.Kind == CardKind.RegionalTaxLevy || d.Id == "planet.lyra").ToArray();
+            var cards = definitions.Select(definition =>
+            {
+                var card = Object.Instantiate(prefab, gallery);
+                card.Show(definition, library.Find(definition.Id));
+                return card;
+            }).ToArray();
+            void Redraw()
+            {
+                foreach (Transform child in canvas) child.gameObject.SetActive(child == gallery);
+                var columns = canvas.rect.width < canvas.rect.height ? 2 : 3;
+                var width = columns * 220f - 20f;
+                var left = (canvas.rect.width - width) / 2f;
+                Ui.Place(title.rectTransform, left, 40f, width, 72f);
+                for (var i = 0; i < cards.Length; i++)
+                    Ui.Place((RectTransform)cards[i].transform, left + i % columns * 220f, 140f + i / columns * 300f, 200f, 280f);
+            }
+            void VerifyFieldColours(Texture2D image, Camera camera)
+            {
+                foreach (var card in cards.Where(c => c.Definition.Kind == CardKind.RegionalTaxLevy))
+                {
+                    var field = (RectTransform)card.transform.Find("Face/TaxField");
+                    for (var side = 0; side < 2; side++)
+                    {
+                        // Probe beside the emblem, below the pill, where each circular side light is about 48% opaque.
+                        var point = new Vector2(Mathf.Lerp(field.rect.xMin, field.rect.xMax, side == 0 ? 0.08f : 0.92f), field.rect.center.y);
+                        var pixel = camera.WorldToScreenPoint(field.TransformPoint(point));
+                        var actual = image.GetPixel(Mathf.RoundToInt(pixel.x), Mathf.RoundToInt(pixel.y));
+                        var expected = Color.Lerp(new Color(10f / 255f, 15f / 255f, 34f / 255f),
+                            CardPalette.SystemColour(card.Definition.Systems[side]), 0.48f);
+                        Assert.AreEqual(expected.r, actual.r, 0.08f, card.Definition.Id + " red, side " + side);
+                        Assert.AreEqual(expected.g, actual.g, 0.08f, card.Definition.Id + " green, side " + side);
+                        Assert.AreEqual(expected.b, actual.b, 0.08f, card.Definition.Id + " blue, side " + side);
+                    }
+                }
+            }
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-regional-tax-landscape.png", Redraw, VerifyFieldColours);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-regional-tax-portrait.png", Redraw, VerifyFieldColours);
+        }
+
+        /// <summary>The approved Dual Planet title examples, plus the tallest body and rewritten Tax Levies.</summary>
+        [UnityTest]
+        public IEnumerator SavesFixedCardLayout_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ScreenShowcase));
+            yield return PlayModeWait.OpenGameScene();
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+            yield return PlayModeWait.Until(() => !playback.IsPlaying, "the staged game to finish playback");
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var canvas = (RectTransform)layout.transform;
+            var font = canvas.GetComponentInChildren<TMPro.TMP_Text>().font;
+            var gallery = Ui.Stretch(Ui.Rect("Fixed card layout gallery", canvas));
+            var title = Ui.Text("Gallery title", gallery, font, 24f, Tokens.Colors.Text,
+                TMPro.TextAlignmentOptions.Center, "FIXED CARD LAYOUT · 95.68 PX ART");
+            var prefab = UnityEditor.AssetDatabase.LoadAssetAtPath<CardView>("Assets/_Project/Prefabs/Cards/Card.prefab");
+            var library = UnityEditor.AssetDatabase.LoadAssetAtPath<CardVisualLibrary>("Assets/_Project/Data/CardVisuals/CardVisualLibrary.asset");
+            var ids = new[] { "dual.cassiopeia-centaurus", "dual.draco-andromeda", "planet.pegasus",
+                "planet.orion", "tax.regional.cassiopeia-centaurus", "tax.universal" };
+            var deck = GameCore.DeckFactory.CreateDeck();
+            var cards = ids.Select(id =>
+            {
+                var card = Object.Instantiate(prefab, gallery);
+                card.Show(deck.First(d => d.Id == id), library.Find(id));
+                return card;
+            }).ToArray();
+            void Redraw()
+            {
+                foreach (Transform child in canvas) child.gameObject.SetActive(child == gallery);
+                var left = (canvas.rect.width - 640f) / 2f;
+                Ui.Place(title.rectTransform, left, 40f, 640f, 72f);
+                for (var i = 0; i < cards.Length; i++)
+                    Ui.Place((RectTransform)cards[i].transform, left + i % 3 * 220f, 140f + i / 3 * 320f, 200f, 280f);
+            }
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-card-layout-landscape.png", Redraw);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-card-layout-portrait.png", Redraw);
+        }
+
+        /// <summary>
+        /// Saves the hand hover enlarge (spec #451, ticket #457), the middle card of the hand under a resting mouse at 1.7×, as
+        /// <c>Logs/screenshot-hand-hover-landscape.png</c> and <c>-portrait.png</c>.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesTheHandHoverEnlarge_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ScreenShowcase));
+            yield return PlayModeWait.OpenGameScene();
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+            yield return PlayModeWait.Until(() => !playback.IsPlaying, "the staged game to finish playback");
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            renderer.HandSways = false;
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.ScreenShowcase).CreateGame(), openHands: true);
+            session.PlaybackFinished();
+
+            foreach (var (platform, dp, width, height, name) in new[]
+            {
+                (DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-hand-hover-landscape.png"),
+                (DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-hand-hover-portrait.png"),
+            })
+            {
+                yield return Prepare(layout, platform, dp, width, height);
+                renderer.Render(session.Screen, false);
+                for (var i = 0; i < 10; i++) yield return null;
+                var cards = renderer.HandOf(renderer.Viewer).GetComponentsInChildren<CardJuice>();
+                var card = cards[cards.Length / 2];
+                var pointer = new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current);
+                card.OnPointerEnter(pointer);
+                yield return new WaitForSecondsRealtime(0.8f);
+                Snap(layout, width, height, name);
+                card.OnPointerExit(pointer);
+            }
+        }
+#endif
+
+        private static IEnumerator Capture(DeviceLayout layout, DevicePlatform platform, float shorterSideDp, int width, int height, string fileName,
+            System.Action redraw = null, System.Action<Texture2D, Camera> verify = null, System.Func<bool> ready = null)
+        {
+            yield return Prepare(layout, platform, shorterSideDp, width, height);
+            if (redraw != null)
+            {
+                redraw();
+                if (ready != null) yield return PlayModeWait.Until(ready, "the screenshot panel's animation to finish");
+                else for (var i = 0; i < 10; i++) yield return null;
+            }
+            Snap(layout, width, height, fileName, verify);
+        }
+
+        /// <summary>Makes the canvas a world-space canvas for a window of this size and lets the layout settle.</summary>
+        private static IEnumerator Prepare(DeviceLayout layout, DevicePlatform platform, float shorterSideDp, int width, int height)
+        {
+            // The canvas becomes a world-space canvas of the size the canvas scaler would give a window of this size.
+            var canvas = layout.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            layout.Simulate(platform, shorterSideDp, new Vector2Int(width, height), new Rect(0f, 0f, width, height));
+            var scaler = layout.GetComponent<CanvasScaler>();
+            var reference = scaler.referenceResolution;
+            var scale = Mathf.Exp(Mathf.Lerp(Mathf.Log(width / reference.x), Mathf.Log(height / reference.y), scaler.matchWidthOrHeight));
+            var rect = (RectTransform)canvas.transform;
+            rect.sizeDelta = new Vector2(width, height) / scale;
+            rect.localScale = Vector3.one;
+            rect.position = Vector3.zero;
+            yield return null;
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+            for (var waited = 0f; playback != null && playback.IsPlaying && waited < 30f; waited += Time.unscaledDeltaTime) yield return null;
+            // Let the layout and the rail settle.
+            for (var i = 0; i < 90; i++) yield return null;
+            Canvas.ForceUpdateCanvases();
+        }
+
+        /// <summary>Renders the canvas as it stands now and saves it as <paramref name="fileName"/> under Logs.</summary>
+        private static void Snap(DeviceLayout layout, int width, int height, string fileName, System.Action<Texture2D, Camera> verify = null)
+        {
+            SnapCanvas(layout.GetComponent<Canvas>(), width, height, fileName, verify);
+        }
+
+        private static void SnapCanvas(Canvas canvas, int width, int height, string fileName, System.Action<Texture2D, Camera> verify = null)
+        {
+            var rect = (RectTransform)canvas.transform;
+            var texture = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            var cameraObject = new GameObject("Screenshot camera", typeof(Camera));
+            var camera = cameraObject.GetComponent<Camera>();
+            var image = new Texture2D(width, height, TextureFormat.RGB24, false);
+            var previous = RenderTexture.active;
+            var path = Path.Combine(Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Logs")), fileName);
+            try
+            {
+                camera.orthographic = true;
+                camera.orthographicSize = rect.sizeDelta.y / 2f;
+                camera.transform.position = new Vector3(0f, 0f, -10f);
+                camera.clearFlags = CameraClearFlags.SolidColor;
+                camera.backgroundColor = Tokens.Colors.Background;
+                camera.targetTexture = texture;
+                camera.Render();
+
+                RenderTexture.active = texture;
+                image.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+                image.Apply();
+                verify?.Invoke(image, camera);
+
+                Directory.CreateDirectory(Path.GetDirectoryName(path));
+                File.WriteAllBytes(path, image.EncodeToPNG());
+                if (fileName.StartsWith("screenshot-online-") || fileName.StartsWith("screenshot-locked-"))
+                {
+                    var glyph = canvas.GetComponentsInChildren<Image>().First(i => i.name == "Online lock" || i.name == "Lock");
+                    var corners = new Vector3[4];
+                    glyph.rectTransform.GetWorldCorners(corners);
+                    var low = camera.WorldToScreenPoint(corners[0]);
+                    var high = camera.WorldToScreenPoint(corners[2]);
+                    var x = Mathf.Clamp(Mathf.FloorToInt(low.x) - 8, 0, width - 1);
+                    var y = Mathf.Clamp(Mathf.FloorToInt(low.y) - 8, 0, height - 1);
+                    var w = Mathf.Clamp(Mathf.CeilToInt(high.x) + 8 - x, 1, width - x);
+                    var h = Mathf.Clamp(Mathf.CeilToInt(high.y) + 8 - y, 1, height - y);
+                    var crop = new Texture2D(w * 8, h * 8, TextureFormat.RGB24, false);
+                    for (var cy = 0; cy < h * 8; cy++)
+                    for (var cx = 0; cx < w * 8; cx++) crop.SetPixel(cx, cy, image.GetPixel(x + cx / 8, y + cy / 8));
+                    crop.Apply();
+                    File.WriteAllBytes(path.Replace(".png", "-crop.png"), crop.EncodeToPNG());
+                    Object.Destroy(crop);
+                }
+                Debug.Log($"[Star Cartel] Saved screenshot {path}");
+            }
+            finally
+            {
+                RenderTexture.active = previous;
+                camera.targetTexture = null;
+                Object.Destroy(cameraObject);
+                texture.Release();
+                Object.Destroy(texture);
+                Object.Destroy(image);
+            }
+            Assert.IsTrue(File.Exists(path));
+        }
+    }
+}
