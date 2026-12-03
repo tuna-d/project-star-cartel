@@ -1,5 +1,6 @@
 using NUnit.Framework;
 using StarCartel.AI;
+using StarCartel.GameCore;
 using StarCartel.Interaction;
 
 namespace StarCartel.Tests
@@ -195,7 +196,12 @@ namespace StarCartel.Tests
                     Assert.IsTrue(session.Screen.AIStepInstant, "step " + step);
                     session.StepAI();
                     steps++;
-                    if (session.Screen.EventsToPlay.Count > 0) Assert.AreEqual(PlaybackSpeed.Fast, session.Screen.Playback, "step " + step);
+                    if (session.Screen.EventsToPlay.Count > 0)
+                    {
+                        // The move that wins the game plays at normal speed, whatever the key does.
+                        var winning = session.Screen.View.Outcome?.Ending == GameEnding.ThreeCompleteSystems;
+                        Assert.AreEqual(winning ? PlaybackSpeed.Normal : PlaybackSpeed.Fast, session.Screen.Playback, "step " + step);
+                    }
                 }
                 else session.PlaybackFinished();
             }
