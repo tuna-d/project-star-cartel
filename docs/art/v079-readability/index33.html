@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>v0.7.9 Readability Mockups</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;800;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0A0E1A;--s1:#121A30;--s2:#1A2440;--ac:#2FE6C4;--tx:#EEF1FB;--mu:#8C97B8;--gold:#F2C14E;--red:#FF4D6D;--warn:#F5A623}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:Rajdhani,sans-serif}
+header{padding:18px 20px 4px}
+h1{font-family:Orbitron;font-size:20px;margin:0 0 4px;letter-spacing:1px}
+header p{margin:0;color:var(--mu);font-size:16px;max-width:1100px;line-height:1.3}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 0}
+nav a{font-family:Orbitron;font-size:11px;letter-spacing:1px;color:var(--ac);text-decoration:none;border:1px solid var(--s2);padding:5px 10px;border-radius:4px}
+section{padding:10px 20px 26px}
+section>h2{font-family:Orbitron;font-size:16px;letter-spacing:1px;margin:16px 0 4px}
+p.note{margin:0;color:var(--mu);font-size:16px;max-width:1100px;line-height:1.3}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(1000px,1fr));gap:14px;margin-top:12px;max-width:1900px}
+.grid.p{grid-template-columns:repeat(auto-fill,minmax(400px,1fr));max-width:1300px}
+@media (max-width:1040px){.grid{grid-template-columns:1fr}}
+@media (max-width:600px){header,section{padding-left:16px;padding-right:16px}.grid.p{grid-template-columns:1fr}}
+.cell{background:linear-gradient(180deg,#101832,#0C1226);border:1px solid var(--s2);border-radius:12px;padding:16px;min-width:0;position:relative;overflow:hidden}
+.cell.cur{border-style:dashed}
+.cell.opt{border-color:var(--gold)}
+.cell h3{font-family:Orbitron;font-size:14px;letter-spacing:1px;margin:0 0 2px;color:var(--gold)}
+.cell.cur h3{color:var(--mu)}
+.cell h3 .rec{font-size:9px;color:#0A0E1A;background:var(--ac);padding:1px 5px;border-radius:2px;margin-left:6px;vertical-align:2px}
+.cell p{margin:0 0 12px;color:var(--mu);font-size:15px;line-height:1.25}
+.cell ul{margin:-6px 0 12px 18px;padding:0;color:var(--mu);font-size:15px;line-height:1.25}
+.wrap{overflow-x:auto}
+.scr{position:relative;background:radial-gradient(ellipse at 50% 125%,#5A3AA0 0,#2A2470 22%,#0F1A44 48%,#080C1C 80%);border:1px solid #26304E;border-radius:6px;overflow:hidden;margin:0 auto;flex:none}
+.scr.l{width:960px;height:540px}
+.scr.pt{width:360px;height:640px}
+.abs{position:absolute}
+.orb{font-family:Orbitron}
+.gem{display:inline-block;width:.75em;height:.62em;background:#BFF6EC;clip-path:polygon(18% 0,82% 0,100% 32%,50% 100%,0 32%);margin:0 1px;vertical-align:-.02em}
+.gem.dk{background:#0A0E1A}.gem.gd{background:var(--gold)}
+.caption{position:absolute;font-family:Orbitron;font-size:9px;letter-spacing:.5px;color:var(--warn);background:rgba(10,14,26,.9);padding:2px 6px;border-radius:3px;border:1px solid var(--warn);white-space:nowrap;z-index:50}
+.caption.ok{color:var(--ac);border-color:var(--ac)}
+/* card */
+.cd{position:absolute;border-radius:6%/4.3%;background:linear-gradient(180deg,#18203F,#10162E);overflow:hidden;transform-origin:50% 100%}
+.cd .bd{position:absolute;inset:0;border:2px solid var(--c);border-radius:inherit;z-index:3;pointer-events:none}
+.cd .art{position:absolute;left:5%;right:5%;top:15%;height:32%;border-radius:3px;background:radial-gradient(circle at 50% 55%,var(--c) 0,transparent 34%),linear-gradient(180deg,#0B1030,#1A1F4A)}
+.cd .pl{position:absolute;left:0;right:0;top:49%;height:11%;background:var(--c);color:#0A0E1A;font-family:Orbitron;font-weight:800;text-align:center;white-space:nowrap;overflow:hidden;display:flex;align-items:center;justify-content:center;letter-spacing:.02em}
+.cd .ln{position:absolute;left:10%;right:10%;height:3%;background:#2C375E;border-radius:2px}
+.cd .ft{position:absolute;left:0;right:0;bottom:4%;text-align:center;font-family:Orbitron;font-weight:700;color:#7F8AB0;letter-spacing:.05em}
+.cd .bg{position:absolute;left:5%;top:3.5%;height:10%;padding:0 6%;border-radius:999px;background:#0A0E1A;border:1.5px solid var(--v);color:#EEF1FB;font-family:Orbitron;font-weight:800;display:flex;align-items:center;gap:2%;z-index:4;white-space:nowrap}
+.cd .ring{position:absolute;left:18%;right:18%;top:20%;aspect-ratio:1;border-radius:50%;border:7% solid var(--c);box-shadow:0 0 0 3px #0A0E1A inset,0 0 10px var(--c);display:flex;align-items:center;justify-content:center;font-family:Orbitron;font-weight:900;color:#EEF1FB}
+.cd.sel{box-shadow:0 0 0 2px var(--ac),0 0 14px var(--ac)}
+.cd.dim{filter:brightness(.45) saturate(.6)}
+/* ui bits */
+.pod{position:absolute;background:rgba(18,26,48,.95);border:1px solid #5E52B8;border-radius:4px}
+.ledger{position:absolute;background:linear-gradient(180deg,rgba(58,74,120,.97),rgba(40,54,96,.97));border:1px solid #7C8FD0;border-radius:7px}
+.btn{position:absolute;display:flex;align-items:center;justify-content:center;font-family:Orbitron;font-weight:800;letter-spacing:.5px;border-radius:3px;white-space:nowrap}
+.tray{position:absolute;background:rgba(14,22,46,.62);border-radius:6px}
+.lbl{position:absolute;font-family:Orbitron;font-weight:800;white-space:nowrap;letter-spacing:.3px}
+.chipv{position:absolute;border-radius:8px;background:linear-gradient(180deg,#1A2446,#121A33);border:2px solid var(--v);display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:Orbitron}
+.dimbg{position:absolute;inset:0;background:rgba(6,9,20,.72)}
+section>h2 .pick{font-size:11px;color:#0A0E1A;background:var(--gold);padding:2px 7px;border-radius:3px;margin-left:8px;vertical-align:2px}
+.scr.b{width:960px;height:210px}
+.bar{position:absolute;background:rgba(18,26,48,.96);border:1px solid #2E3B63;border-radius:6px}
+.pbtn{position:absolute;border:1px solid #3A4870;border-radius:4px;background:#141C38;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+.panel{position:absolute;background:rgba(18,26,48,.97);border:1px solid #3A4A7A;border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.5)}
+.av{position:absolute;width:16px;height:16px;border-radius:50%;border:1.5px solid var(--c);color:#EEF1FB;font-family:Orbitron;font-size:7px;font-weight:800;display:flex;align-items:center;justify-content:center}
+.tag{position:absolute;height:13px;padding:0 6px;border-radius:3px;background:#0E1530;border:1px solid #5E6FA8;font-family:Orbitron;font-weight:800;font-size:6.5px;letter-spacing:.4px;color:#C9D3F2;display:flex;align-items:center;white-space:nowrap;z-index:5}
+.ba{color:#2FE6C4;font-family:Orbitron;font-weight:700}
+</style>
+</head>
+<body>
+<header>
+<h1>v0.7.9 READABILITY · MOCKUPS</h1>
+<p>Spec #575, bucket B of the v0.7.8.4 playtest. Each option shows the same moment. Screens are drawn at half size (1920 × 1080 → 960 × 540, portrait 720 × 1280 → 360 × 640) and stay schematic: card art, fonts and exact spacing are placeholders. Dashed frame = the game today (v0.7.8.7); gold frame = option or decision. Sections 1–3 were options; the owner picked (A) in each. Sections 4–7 draw decisions already taken in the grilling.</p>
+<nav><a href="#vault">1 · PAYING FROM A CROWDED VAULT</a><a href="#handl">2 · CROWDED HAND, LANDSCAPE</a><a href="#handp">3 · CROWDED HAND, PORTRAIT</a><a href="#target">4 · TARGET CHOICE</a><a href="#recap">5 · TURN RECAP</a><a href="#last">6 · BEFORE / AFTER AND LAST MOVE TAG</a><a href="#winner">7 · WINNER LINE</a></nav>
+</header>
+
+<section id="vault">
+<h2>1 · PAYING FROM A CROWDED VAULT (B-20) <span class="pick">PICKED: (A)</span></h2>
+<p class="note">tuna-d owes Vex 6◆ (Regional Tax Levy). Vault: 15 cards worth 36◆ (1◆ ×5, 2◆ ×4, 3◆ ×3, 4◆ ×1, 5◆ ×2), Table: six Planet Groups. Today the Vault is the tray's first column and its 15-card cascade sets the scale of every column, so the whole tray drops to about 0.3 and the Cash Values cannot be read. Every option adds <b>AUTO-PICK</b> to the Payment Ledger: it selects the payment that covers the debt with the least overpay, Vault first and Planets only when the Vault is short (GameCore's <code>PaymentChoice.Cheapest</code>, used today when the Turn Timer runs out). The player can still change the selection before PAY. Each option is shown with AUTO-PICK already pressed: 5◆ + 1◆ = 6◆.</p>
+<div class="grid">
+ <div class="cell cur"><h3>TODAY · v0.7.8.7</h3><p>One row of columns; the Vault's tall cascade shrinks everything.</p><div class="wrap"><div class="scr l" id="v0"></div></div></div>
+ <div class="cell opt"><h3>(A) VALUE STACKS <span class="rec">CLAUDE'S PICK</span></h3><p>The Vault gets its own row on top of the tray: one small stack per Cash Value with "2◆ ×4" over it. A click on a stack takes its top card; a click on a picked card puts it back. There are at most six Cash Values (1, 2, 3, 4, 5, 10), so the row never grows past six stacks, however crowded the Vault. Planet Groups get the row below at a readable size.</p><div class="wrap"><div class="scr l" id="vA"></div></div></div>
+ <div class="cell opt"><h3>(B) ONE SORTED ROW</h3><p>Every Vault card in one row, highest first, overlapping like the hand, so the top-left Cash Value badge of each shows. Same rows as (A), but with 15+ cards the overlap tightens to about 40 px and the names are lost; the badges stay.</p><div class="wrap"><div class="scr l" id="vB"></div></div></div>
+ <div class="cell opt"><h3>(C) VALUE CHIPS</h3><p>No cards for the Vault while paying: one chip per Cash Value with − / + steppers and "picked / held". The most compact and the best for touch, but the Vault no longer looks like the cards the player put there.</p><div class="wrap"><div class="scr l" id="vC"></div></div></div>
+</div>
+</section>
+
+<section id="handl">
+<h2>2 · CROWDED HAND, LANDSCAPE (7.7) <span class="pick">PICKED: (A)</span></h2>
+<p class="note">tuna-d's turn, 10 cards in hand (draws can take the hand past 7 mid-turn). Today the fan's step is min(160, 1120 / (n − 1)) px, 124 px at 10 cards, and a hand card's name plate sits under the art, so each covered card shows only its left 124 of 200 px: the badge reads, the name is cut. Goal for every option: every card's Cash Value and name read without hovering.</p>
+<div class="grid">
+ <div class="cell cur"><h3>TODAY · v0.7.8.7</h3><p>One arc; names cut on every covered card.</p><div class="wrap"><div class="scr l" id="h0"></div></div></div>
+ <div class="cell opt"><h3>(A) TWO ROWS ABOVE 7 CARDS <span class="rec">CLAUDE'S PICK</span></h3><p>Up to 7 cards: the arc as today. From 8 cards: a back row and a front row, split as evenly as possible, the odd card going to the front row (drawn with 9: 4 back + 5 front; 10 → 5 + 5), no overlap inside a row. The back row sits higher, so its badges and name plates show above the front row. Hover still lifts a card. Nothing to learn and no extra click; it also works for touch.</p><div class="wrap"><div class="scr l" id="hA"></div></div></div>
+ <div class="cell opt"><h3>(B) SPREAD BUTTON</h3><p>The arc stays as today. A "SPREAD 10" button beside the HAND strip (like v0.7.8.7's HAND button while paying) opens the whole hand at full size in two rows over a dimmed table. A card is played from there; a click outside, Esc or a play closes it. Costs one click whenever the hand is crowded.</p><div class="wrap"><div class="scr l" id="hB"></div></div></div>
+</div>
+</section>
+
+<section id="handp">
+<h2>3 · CROWDED HAND, PORTRAIT (7.7, Codex finding 4) <span class="pick">PICKED: (A)</span></h2>
+<p class="note">Same 10-card hand at 720 × 1280. Today the hand area is 316 px (about a quarter of the screen) and the fan's step is 36 px, while the middle of the screen is mostly empty space between the Holo Floor and the piles. Both options move the Holo Floor and the piles up so the hand gets roughly the bottom 40%.</p>
+<div class="grid p">
+ <div class="cell cur"><h3>TODAY · v0.7.8.7</h3><p>36 px strips; one card readable.</p><div class="scr pt" id="p0"></div></div>
+ <div class="cell opt"><h3>(A) TWO ROWS, TALLER HAND <span class="rec">CLAUDE'S PICK</span></h3><p>The same rule as landscape (A), from 6 cards in portrait. Every card shows its badge and name; nothing scrolls.</p><div class="scr pt" id="pA"></div></div>
+ <div class="cell opt"><h3>(C) SCROLLING STRIP</h3><p>One row of large cards that scrolls sideways with a swipe or the wheel; dots show the position. The most familiar on phones, but some cards are always out of sight.</p><div class="scr pt" id="pC"></div></div>
+</div>
+</section>
+
+<section id="target">
+<h2>4 · TARGET CHOICE (7.3) <span class="pick">DECIDED</span></h2>
+<p class="note">Bounty (5◆) on one player, then a Universal Tax Levy's Star System step. Each player button says what that player can pay from their Table (Vault plus Planets, Double Taxes included in the amount; Raise Shields in hand is hidden and not counted): "pays 5◆", "can pay only 3◆", or a dimmed "nothing to pay" that can still be chosen. Star Systems are sorted by amount, highest first; ties keep today's order.</p>
+<div class="grid">
+ <div class="cell cur"><h3>TODAY · v0.7.8.7</h3><p>Names only, seat order; systems in the fixed Star System order.</p><div class="wrap"><div class="scr b" id="t0"></div></div></div>
+ <div class="cell opt"><h3>v0.7.9</h3><p>What each player can pay; systems by amount.</p><div class="wrap"><div class="scr b" id="t1"></div></div></div>
+</div>
+</section>
+
+<section id="recap">
+<h2>5 · TURN RECAP: "SINCE YOUR TURN" (A-03) <span class="pick">DECIDED</span></h2>
+<p class="note">When tuna-d's turn starts and opponents moved since tuna-d's last turn, a panel opens where the Action Summary sits, under the LOG pill, after any Action Summary cards have played. Up to five lines, oldest first, every opponent move including those against tuna-d; more than five ends with "+N more · VIEW IN LOG". A click on it, its ×, or tuna-d's first play closes it. Off with the Action Summary setting and in the Spectator View; in a hot-seat game each Human Player sees their own after the Handoff Screen. Also: while Space speeds playback up, the winning move plays at 1×.</p>
+<div class="grid">
+ <div class="cell opt"><h3>v0.7.9</h3><p>Seven moves since tuna-d's last turn: five lines and "+2 more".</p><div class="wrap"><div class="scr l" id="rc"></div></div></div>
+</div>
+</section>
+
+<section id="last">
+<h2>6 · BEFORE / AFTER LINE AND LAST MOVE TAG (Codex QA) <span class="pick">DECIDED</span></h2>
+<p class="note">The Action Summary (only for moves against the viewer, as today) gains one line with the visible result before and after: "Your Vault 7◆ → 2◆", "Your Andromeda 3/3 → 2/3 · Vex's 1/3 → 2/3", both groups of a swap on one line, "Your Systems 2 → 1". Each Comm Pod gets a Last Move Tag on its bottom edge with the card and target of that player's latest move ("BOUNTY → YOU"); it stays until that player's next turn starts, so the acting player's tag is empty until it plays. Shown in portrait too.</p>
+<div class="grid">
+ <div class="cell opt"><h3>v0.7.9</h3><p>Zael is acting. Vex, Nyra and Korr show what they did last; Vex's Bounty on tuna-d has its Action Summary with the new line.</p><div class="wrap"><div class="scr l" id="ls"></div></div></div>
+</div>
+</section>
+
+<section id="winner">
+<h2>7 · LAST MOVE ON THE WINNER SCREEN (7.8) <span class="pick">DECIDED</span></h2>
+<p class="note">One line under the result, built from the winning event: placing a Planet "You completed Andromeda"; a steal, swap or invasion "Zael won with System Invasion on Vex's Cygnus"; a Planet received as payment "Korr completed Draco with Nyra's payment". No line when the cards ran out: today's note already says it.</p>
+<div class="grid">
+ <div class="cell opt"><h3>v0.7.9</h3><p>Zael wins with a System Invasion.</p><div class="wrap"><div class="scr l" id="wn"></div></div></div>
+</div>
+</section>
+
+<script>
+const V={1:'#9FE8FF',2:'#2FE6C4',3:'#5FD36A',4:'#8C7BFF',5:'#E257C8',10:'#F2C14E'};
+const S={andromeda:'#2ECC71',draco:'#4361EE',centaurus:'#FFD43B',pegasus:'#FF8C2B',aquila:'#FF7EB6',orion:'#F1F4FA',lyra:'#A0683A',cygnus:'#4CC9F0'};
+const ACT='#FF4D6D', TAX='#F5A623', SH='#2FE6C4';
+const gem='<span class="gem"></span>', gemd='<span class="gem dk"></span>', gemg='<span class="gem gd"></span>';
+function el(p,html,cls,st){const d=document.createElement('div');if(cls)d.className=cls;if(html!=null)d.innerHTML=html;if(st)Object.assign(d.style,st);p.appendChild(d);return d}
+function px(n){return n+'px'}
+/* c = {t:'money'|'planet'|'action'|'tax'|'shield', v, n, col} */
+function card(p,c,x,y,w,o={}){
+ const h=w*1.4, col=c.col||(c.t==='money'?V[c.v]:c.t==='tax'?TAX:c.t==='shield'?SH:ACT);
+ const d=el(p,'', 'cd'+(o.sel?' sel':'')+(o.dim?' dim':''),{left:px(x),top:px(y),width:px(w),height:px(h),zIndex:o.z||1,transform:`rotate(${o.r||0}deg)${o.lift?` translateY(${-o.lift}px)`:''}`});
+ d.style.setProperty('--c',col); d.style.setProperty('--v',V[c.v]||'#9FE8FF');
+ const fs=Math.max(w*.085,2);
+ if(c.t==='money'){el(d,`${c.v}`,'ring',{fontSize:px(w*.26),borderWidth:px(Math.max(w*.06,1.5))});el(d,'MONEY','ft',{fontSize:px(w*.06)});}
+ else{el(d,'','art');el(d,(c.n||'').toUpperCase(),'pl',{fontSize:px(fs)});
+  [0.66,0.72,0.78].forEach(t=>el(d,'','ln',{top:(t*100)+'%'}));
+  el(d,c.t==='planet'?(c.dual?'DUAL PLANET':'PLANET'):c.t==='tax'?'TAX LEVY':'ACTION','ft',{fontSize:px(w*.055)});}
+ el(d,`${c.v}${gem}`,'bg',{fontSize:px(Math.max(w*.1,2.2))});
+ el(d,'','bd',{borderWidth:px(Math.max(w*.018,1))});
+ return d;
+}
+function cap(p,t,x,y,ok){return el(p,t,'caption'+(ok?' ok':''),{left:px(x),top:px(y)})}
+function lbl(p,t,x,y,fs,col,o={}){return el(p,t,'lbl',Object.assign({left:px(x),top:px(y),fontSize:px(fs),color:col||'#EEF1FB'},o))}
+function btn(p,t,x,y,w,h,st){return el(p,t,'btn',Object.assign({left:px(x),top:px(y),width:px(w),height:px(h)},st))}
+
+/* ---------- section 1 ---------- */
+const vault=[5,5,4,3,3,3,2,2,2,2,1,1,1,1,1];
+const groups=[
+ {n:'Andromeda',k:'andromeda',have:2,size:3},{n:'Draco',k:'draco',have:1,size:2},{n:'Centaurus',k:'centaurus',have:2,size:3},
+ {n:'Pegasus',k:'pegasus',have:1,size:3},{n:'Aquila',k:'aquila',have:2,size:3},{n:'Cygnus',k:'cygnus',have:1,size:3}];
+function payScreen(id,picked){
+ const s=document.getElementById(id);
+ // pod
+ const pod=el(s,'','pod',{left:'313px',top:'6px',width:'102px',height:'36px'});
+ lbl(pod,'VEX',30,4,11);lbl(pod,`Vault 0${gem}`,30,20,7,'#8C97B8',{fontFamily:'Rajdhani',fontWeight:600});lbl(pod,'4 cards',72,20,7,'#EEF1FB',{fontFamily:'Rajdhani'});
+ el(pod,'V','',{position:'absolute',left:'5px',top:'7px',width:'20px',height:'20px',borderRadius:'50%',border:'2px solid #7C6BFF',fontFamily:'Orbitron',fontSize:'10px',display:'flex',alignItems:'center',justifyContent:'center'});
+ // ledger
+ const L=el(s,'','ledger',{left:'152px',top:'62px',width:'656px',height:'90px'});
+ lbl(L,`TAX LEVY&nbsp; Andromeda&nbsp; 2${gem}`,12,8,13);lbl(L,'PAYABLE TO',300,12,7,'#9FB0DD');lbl(L,'VEX',600,9,11,'#8C7BFF');
+ const row=el(L,'','',{position:'absolute',left:'6px',top:'30px',width:'644px',height:'54px',background:'rgba(14,20,40,.45)',border:'1px solid #56679A',borderRadius:'4px'});
+ lbl(row,'TUNA-D',8,7,9);
+ const sel=picked?6:0;
+ lbl(row,`Selected ${sel} / owes 6${gemg}`,90,3,15,'#F2C14E');
+ el(row,'','',{position:'absolute',left:'90px',top:'24px',width:'540px',height:'2px',background:'#2A3560'});
+ if(picked)el(row,'','',{position:'absolute',left:'90px',top:'24px',width:'540px',height:'2px',background:'#F2C14E'});
+ btn(row,'UNDO',186,31,60,18,{fontSize:'8px',color:picked?'#EEF1FB':'#4D5A85'});
+ btn(row,'AUTO-PICK',252,31,92,18,{fontSize:'8px',color:'#2FE6C4',border:'1px solid #2FE6C4',background:'rgba(47,230,196,.12)'});
+ btn(row,'RAISE SHIELDS',350,31,108,18,{fontSize:'8px',color:'#4D8C84',border:'1px solid #3B5E66'});
+ btn(row,'PAY',464,31,170,18,{fontSize:'9px',color:'#0A0E1A',background:picked?'#F2C14E':'#7A6A3A'});
+ cap(s,'NEW: AUTO-PICK',400,52,true);
+ // tray
+ const T=el(s,'','tray',{left:'125px',top:'170px',width:'710px',height:'340px'});
+ lbl(T,'YOUR TABLE · TAP TO PAY',8,6,8,'#2FE6C4');
+ // piles + vault dial + end turn (context)
+ el(s,'','',{position:'absolute',left:'16px',top:'190px',width:'46px',height:'66px',border:'1.5px solid #2FE6C4',borderRadius:'4px',background:'#1A2050'});
+ lbl(s,'DECK',22,262,7,'#8C97B8');
+ btn(s,'END TURN ›',860,470,86,24,{fontSize:'8px',color:'#8C97B8',border:'1px solid #3A4870',transform:'skewX(-12deg)'});
+ return T;
+}
+function groupCol(T,g,x,y,w,step){
+ lbl(T,`${g.n.toUpperCase()} <small style="color:#EEF1FB">${g.have}/${g.size}</small>`,x+w/2,y,Math.max(w*.16,5),S[g.k],{transform:'translateX(-50%)'});
+ for(let i=0;i<g.have;i++)card(T,{t:'planet',v:g.k==='draco'?4:g.k==='cygnus'?1:3,n:g.n,col:S[g.k]},x,y+12+i*step,w,{z:i+1});
+}
+// today
+(function(){const T=payScreen('v0',true);
+ const w=30, step=12; let x=40;
+ lbl(T,`VAULT 36${gem}`,x+w/2,22,6,'#EEF1FB',{transform:'translateX(-50%)'});
+ vault.forEach((v,i)=>card(T,{t:'money',v},x,34+i*step,w,{z:i+1,sel:(i===0||i===14)}));
+ x+=80; groups.forEach(g=>{groupCol(T,g,x,22,w,step);x+=80;});
+ cap(T,'15 cards → whole tray at ~0.3 scale',380,250);
+ cap(T,'which card is 1◆? badges ~3 px',30,300);
+})();
+// A
+(function(){const T=payScreen('vA',true);
+ lbl(T,`VAULT 36${gem}`,10,24,10);
+ const stacks=[[5,2,1],[4,1,0],[3,3,0],[2,4,0],[1,5,1]];
+ const w=56; let x=120;
+ stacks.forEach(([v,n,p])=>{
+  lbl(T,`${v}${gem} <span style="color:#8C97B8">×${n}</span>`,x+w/2,22,11,V[v],{transform:'translateX(-50%)'});
+  for(let i=0;i<n;i++){const top=i===n-1;card(T,{t:'money',v},x+i*5,40+i*5,w,{z:i+1,sel:top&&p>0,lift:top&&p>0?10:0});}
+  if(p>0)lbl(T,`${p} PICKED`,x+w/2+8,40+(n-1)*5+w*1.4+4,8,'#2FE6C4',{transform:'translateX(-50%)'});
+  x+=112;});
+ el(T,'','',{position:'absolute',left:'10px',right:'10px',top:'168px',height:'1px',background:'#2A3560'});
+ let gx=30; groups.forEach(g=>{groupCol(T,g,gx,178,58,22);gx+=112;});
+ cap(T,'≤ 6 stacks, whatever the Vault holds',500,8,true);
+ cap(T,'Planets at ~0.58 instead of ~0.3',500,312,true);
+})();
+// B
+(function(){const T=payScreen('vB',true);
+ lbl(T,`VAULT 36${gem}`,10,24,10);
+ const w=56, step=(690-120-w)/14;
+ vault.forEach((v,i)=>card(T,{t:'money',v},120+i*step,40,w,{z:i+1,sel:(i===0||i===14),lift:(i===0||i===14)?10:0}));
+ el(T,'','',{position:'absolute',left:'10px',right:'10px',top:'168px',height:'1px',background:'#2A3560'});
+ let gx=30; groups.forEach(g=>{groupCol(T,g,gx,178,58,22);gx+=112;});
+ cap(T,`step ${Math.round(step*2)} px: badges show, a 25-card Vault gets tighter`,330,8);
+})();
+// C
+(function(){const T=payScreen('vC',true);
+ lbl(T,`VAULT 36${gem}`,10,24,10);
+ const chips=[[5,2,1],[4,1,0],[3,3,0],[2,4,0],[1,5,1]];
+ let x=120; chips.forEach(([v,n,p])=>{
+  const c=el(T,'','chipv',{left:px(x),top:'40px',width:'96px',height:'100px'});c.style.setProperty('--v',V[v]);
+  if(p)c.style.boxShadow='0 0 0 2px #2FE6C4,0 0 14px #2FE6C4';
+  lbl(c,`${v}${gem}`,48,8,22,V[v],{transform:'translateX(-50%)'});
+  lbl(c,`${p} / ${n}`,48,44,12,p?'#2FE6C4':'#8C97B8',{transform:'translateX(-50%)'});
+  btn(c,'−',10,70,30,20,{fontSize:'14px',color:'#EEF1FB',border:'1px solid #3A4870'});btn(c,'+',56,70,30,20,{fontSize:'14px',color:'#EEF1FB',border:'1px solid #3A4870'});
+  x+=112;});
+ el(T,'','',{position:'absolute',left:'10px',right:'10px',top:'168px',height:'1px',background:'#2A3560'});
+ let gx=30; groups.forEach(g=>{groupCol(T,g,gx,178,58,22);gx+=112;});
+ cap(T,'picked / held per Cash Value',500,8,true);
+})();
+
+/* ---------- hand screens ---------- */
+const hand=[
+ {t:'action',v:3,n:'Planet Swap'},{t:'tax',v:1,n:'Regional Tax Levy'},{t:'money',v:1},{t:'tax',v:1,n:'Universal Tax Levy'},
+ {t:'action',v:3,n:'Space Station'},{t:'action',v:3,n:'Spy Satellite'},{t:'planet',v:1,n:'Lyra',col:S.lyra},
+ {t:'action',v:2,n:'Bounty'},{t:'shield',v:4,n:'Raise Shields'},{t:'planet',v:3,n:'Centaurus',col:S.centaurus}];
+function playScreen(id,portrait,o={}){
+ const s=document.getElementById(id);
+ const W=portrait?360:960, sc=portrait?0.85:1;
+ // pods
+ const pods=portrait?[['VEX',10],['NYRA',130],['KORR',250]]:[['VEX',90],['NYRA',300],['KORR',510],['ZAEL',720]];
+ pods.forEach(([n,x])=>{const p=el(s,'','pod',{left:px(x),top:px(portrait?8:6),width:px(portrait?100:150),height:px(portrait?28:34)});lbl(p,n,portrait?8:34,portrait?4:4,portrait?8:11);lbl(p,`Vault 3${gem} · 5 cards`,portrait?8:34,portrait?15:19,portrait?6:7,'#8C97B8',{fontFamily:'Rajdhani',fontWeight:600});});
+ // header
+ const fy=o.floorY!=null?o.floorY:(portrait?206:120);
+ lbl(s,"TUNA-D'S TURN",W/2,fy-(portrait?40:28),portrait?11:16,'#2FE6C4',{transform:'translateX(-50%)'});
+ lbl(s,'SYSTEMS 0 / 3',W/2,fy-(portrait?26:10),portrait?7:9,'#8C97B8',{transform:'translateX(-50%)'});
+ // floor columns
+ const cols=[['Andromeda','andromeda',2],['Draco','draco',1],['Aquila','aquila',1]];
+ const cw=portrait?40:56; let cx=W/2-(cols.length*(cw+24)-24)/2;
+ cols.forEach(([n,k,c])=>{lbl(s,`${n.toUpperCase()} <small style="color:#EEF1FB">${c}/${k==='draco'?2:3}</small>`,cx+cw/2,fy+(portrait?4:8),portrait?6:8,S[k],{transform:'translateX(-50%)'});
+  for(let i=0;i<c;i++)card(s,{t:'planet',v:3,n,col:S[k]},cx,fy+(portrait?14:20)+i*(portrait?14:20),cw,{z:i+1});cx+=cw+24;});
+ // piles + vault
+ const py=o.pileY!=null?o.pileY:(portrait?359:250);
+ el(s,'','',{position:'absolute',left:px(portrait?10:16),top:px(py),width:px(portrait?36:46),height:px(portrait?50:66),border:'1.5px solid #2FE6C4',borderRadius:'4px',background:'#1A2050'});
+ lbl(s,'DECK',portrait?14:22,py+(portrait?54:72),7,'#8C97B8');
+ if(!o.noVault)el(s,'','',{position:'absolute',left:px(portrait?300:880),top:px(portrait?py+4:200),width:px(portrait?44:60),height:px(portrait?44:60),borderRadius:'50%',border:'3px solid #2FE6C4',boxShadow:'0 0 10px #2FE6C4'});
+ if(!o.noVault)lbl(s,'VAULT',portrait?306:888,portrait?py+52:266,portrait?7:10,'#8C97B8');
+ btn(s,'END TURN ›',W-(portrait?82:100),(portrait?610:500),portrait?72:86,portrait?20:24,{fontSize:portrait?'7px':'8px',color:'#2FE6C4',border:'1px solid #2FE6C4',transform:'skewX(-12deg)'});
+ return s;
+}
+function hudStrip(s,x,y,n,extra){
+ const b=el(s,'','',{position:'absolute',left:px(x),top:px(y),height:'14px',padding:'0 8px',display:'flex',alignItems:'center',gap:'6px',background:'rgba(18,26,48,.9)',border:'1px solid #2A3560',borderRadius:'3px',fontFamily:'Orbitron',fontSize:'7px',color:'#8C97B8',zIndex:30,transform:'translateX(-50%)'});
+ b.innerHTML=`HAND <span style="color:#2FE6C4;letter-spacing:-1px">${'▮'.repeat(Math.min(n,7))}</span><span style="color:#F5A623;letter-spacing:-1px">${'▮'.repeat(Math.max(n-7,0))}</span> ${n}/7`+(extra||'');
+ return b;
+}
+function fan(s,cards,cx,y,w,maxW,maxStep,maxRot){
+ const n=cards.length, step=Math.min(maxStep,(maxW-w)/(n-1)); const total=step*(n-1)+w; let x0=cx-total/2;
+ cards.forEach((c,i)=>{const t=(i-(n-1)/2)/((n-1)/2||1);card(s,c,x0+i*step,y+Math.abs(t)*6,w,{z:10+i,r:t*maxRot});});
+ return step;
+}
+// landscape today
+(function(){const s=playScreen('h0',false);hudStrip(s,480,362,10);
+ const st=fan(s,hand,480,385,100,660,80,8);
+ cap(s,`step ${Math.round(st*2)} px of 200: names cut`,600,350);})();
+// landscape A
+(function(){const s=playScreen('hA',false);hudStrip(s,480,300,9);
+ const w=100, gap=12, row=(n)=>480-(n*w+(n-1)*gap)/2;
+ hand.slice(0,4).forEach((c,i)=>card(s,c,row(4)+i*(w+gap),318,w,{z:10+i}));
+ hand.slice(4,9).forEach((c,i)=>card(s,c,row(5)+i*(w+gap),412,w,{z:20+i}));
+ cap(s,'odd card → front row (4 + 5)',40,300,true);
+ cap(s,'back row: badge + name over the front row',690,326,true);
+ cap(s,'8+ cards → 2 rows, no overlap in a row',690,420,true);})();
+// landscape B
+(function(){const s=playScreen('hB',false);hudStrip(s,480,362,10,' <span style="color:#2FE6C4;border:1px solid #2FE6C4;padding:0 4px;margin-left:4px">SPREAD</span>');
+ fan(s,hand,480,385,100,660,80,8);
+ el(s,'','dimbg',{zIndex:40});
+ const w=118, gap=14, rowW=5*w+4*gap, x0=480-rowW/2;
+ hand.forEach((c,i)=>card(s,c,x0+(i%5)*(w+gap),70+Math.floor(i/5)*(w*1.4+18),w,{z:50+i}));
+ cap(s,'SPREAD opened · click outside / Esc closes',330,40,true);})();
+// portrait today
+(function(){const s=playScreen('p0',true);hudStrip(s,180,455,10);
+ const st=fan(s,hand,180,480,85,250,80,7);
+ cap(s,`step ${Math.round(st*2)} px`,230,440);
+ cap(s,'empty band',140,300);})();
+// portrait A
+(function(){const s=playScreen('pA',true,{floorY:150,pileY:262});hudStrip(s,180,345,10);
+ const w=64, gap=4, rowW=5*w+4*gap, x0=180-rowW/2;
+ hand.slice(0,5).forEach((c,i)=>card(s,c,x0+i*(w+gap),362,w,{z:10+i}));
+ hand.slice(5).forEach((c,i)=>card(s,c,x0+i*(w+gap),438,w,{z:20+i}));
+ cap(s,'Holo Floor + piles move up',200,60,true);
+ cap(s,'6+ cards → 2 rows',8,540,true);})();
+// portrait C
+(function(){const s=playScreen('pC',true,{floorY:150,pileY:262});hudStrip(s,180,370,10);
+ const w=100, step=82; let x=-30;
+ hand.forEach((c,i)=>{if(x<360)card(s,c,x,392,w,{z:10+i});x+=step;});
+ const d=el(s,'','',{position:'absolute',left:'0',right:'0',top:'540px',display:'flex',justifyContent:'center',gap:'5px',zIndex:30});
+ for(let i=0;i<10;i++)el(d,'','',{width:'5px',height:'5px',borderRadius:'50%',background:(i>=0&&i<=4)?'#2FE6C4':'#3A4870'});
+ el(s,'','',{position:'absolute',left:0,top:'392px',width:'24px',height:'140px',background:'linear-gradient(90deg,#080C1C,transparent)',zIndex:30});
+ el(s,'','',{position:'absolute',right:0,top:'392px',width:'24px',height:'140px',background:'linear-gradient(270deg,#080C1C,transparent)',zIndex:30});
+ cap(s,'swipe ← →  · 5 of 10 in sight',100,560,true);})();
+
+/* ---------- section 4: target choice ---------- */
+const players=[['VEX','#7C6BFF','pays 5'],['NYRA','#E257C8','can pay only 3'],['KORR','#FF8C2B',null],['ZAEL','#B5E61D','pays 5']];
+const sysToday=[['Andromeda','andromeda',4],['Centaurus','centaurus',6],['Aquila','aquila',2],['Draco','draco',3]];
+function targetBars(id,isNew){
+ const s=document.getElementById(id);
+ const b1=el(s,'','bar',{left:'120px',top:'14px',width:'720px',height:'82px'});
+ lbl(b1,'BOUNTY · CHOOSE A PLAYER',12,7,9,'#2FE6C4');
+ players.forEach(([n,c,t],i)=>{const p=el(b1,'','pbtn',{left:px(12+i*176),top:'26px',width:'164px',height:'46px',borderColor:c,opacity:(isNew&&!t)?.5:1});
+  el(p,n,'',{fontFamily:'Orbitron',fontWeight:800,fontSize:'12px',color:'#EEF1FB'});
+  if(isNew)el(p,t?`${t}${gemg}`:'nothing to pay','',{fontFamily:'Rajdhani',fontWeight:700,fontSize:'12px',color:t?(t.startsWith('can')?'#F5A623':'#F2C14E'):'#8C97B8'});});
+ const b2=el(s,'','bar',{left:'120px',top:'108px',width:'720px',height:'88px'});
+ lbl(b2,'UNIVERSAL TAX LEVY · CHOOSE A STAR SYSTEM',12,7,9,'#2FE6C4');
+ const list=isNew?[...sysToday].sort((a,b)=>b[2]-a[2]):sysToday;
+ list.forEach(([n,k,a],i)=>{const p=el(b2,'','pbtn',{left:px(12+i*176),top:'26px',width:'164px',height:'52px'});
+  el(p,'','',{position:'absolute',left:0,top:0,bottom:0,width:'5px',background:S[k],borderRadius:'4px 0 0 4px'});
+  el(p,n.toUpperCase(),'',{fontFamily:'Orbitron',fontWeight:800,fontSize:'11px',color:S[k]});
+  el(p,`${a}${gemg} from one opponent`,'',{fontFamily:'Rajdhani',fontWeight:700,fontSize:'12px',color:'#F2C14E'});});
+ if(isNew){cap(s,'Korr: empty Table → dimmed, still clickable',560,2,true);cap(s,'sorted 6 → 4 → 3 → 2',700,96,true);}
+ else cap(s,'Korr has nothing on the Table, looks the same',560,2);
+}
+targetBars('t0',false);targetBars('t1',true);
+
+/* ---------- section 5: turn recap ---------- */
+const who={V:['#7C6BFF','Vex'],N:['#E257C8','Nyra'],K:['#FF8C2B','Korr'],Z:['#B5E61D','Zael']};
+function logPill(s){btn(s,'☰ LOG',890,128,56,18,{fontSize:'8px',color:'#2FE6C4',border:'1px solid #2A3560',background:'rgba(18,26,48,.9)'});}
+(function(){const s=playScreen('rc',false,{noVault:true});hudStrip(s,480,362,6);
+ fan(s,hand.slice(0,6),480,385,100,660,80,8);logPill(s);
+ const P=el(s,'','panel',{left:'666px',top:'152px',width:'280px',height:'170px',zIndex:40});
+ lbl(P,'SINCE YOUR TURN',12,9,10,'#2FE6C4');lbl(P,'×',258,5,13,'#8C97B8');
+ const lines=[['V',`Bounty → <b>you</b> · you paid 3${gem}`],['V','placed Orion'],['N','Spy Satellite → Korr · took Lyra'],['K',`Regional Tax Levy · Draco 3${gem} each`],['Z','System Invasion → Vex · took Cygnus']];
+ lines.forEach(([a,t],i)=>{const y=30+i*24;const av=el(P,a,'av',{left:'12px',top:px(y)});av.style.setProperty('--c',who[a][0]);
+  el(P,`<b style="color:#EEF1FB">${who[a][1]}</b> · ${t}`,'',{position:'absolute',left:'34px',top:px(y+1),fontFamily:'Rajdhani',fontWeight:600,fontSize:'12px',color:'#C9D3F2',whiteSpace:'nowrap'});});
+ lbl(P,'+2 more · VIEW IN LOG',12,152,8,'#8C97B8');
+ cap(s,'where the Action Summary sits',700,326,true);
+ cap(s,'closes on click, × or the first play',666,132,true);})();
+
+/* ---------- section 6: before/after + last move tag ---------- */
+(function(){const s=playScreen('ls',false,{noVault:true});hudStrip(s,480,362,6);
+ fan(s,hand.slice(0,6),480,385,100,660,80,8);logPill(s);
+ const tags=[[90,'BOUNTY → YOU'],[300,'SPY SATELLITE → KORR'],[510,'TAX LEVY · DRACO'],[720,null]];
+ tags.forEach(([x,t])=>{if(t)el(s,t,'tag',{left:px(x+8),top:'34px'});});
+ el(s,'','',{position:'absolute',left:'719px',top:'5px',width:'152px',height:'36px',border:'2px solid #B5E61D',borderRadius:'5px',zIndex:6});
+ cap(s,'Last Move Tag: until that player\'s next turn',150,52,true);
+ cap(s,'acting: empty until Zael plays',740,52,true);
+ const P=el(s,'','panel',{left:'666px',top:'152px',width:'280px',height:'124px',zIndex:40});
+ const av=el(P,'V','av',{left:'12px',top:'10px',width:'22px',height:'22px',fontSize:'9px'});av.style.setProperty('--c',who.V[0]);
+ el(P,`Vex charged you 5${gem} (Bounty) · you paid 3${gem} and 2${gem}.`,'',{position:'absolute',left:'42px',top:'8px',width:'226px',fontFamily:'Rajdhani',fontWeight:600,fontSize:'12px',color:'#EEF1FB',lineHeight:'1.15'});
+ el(P,`Your Vault 7${gem} → 2${gem}`,'ba',{position:'absolute',left:'42px',top:'40px',fontSize:'10px'});
+ card(P,{t:'money',v:3},42,60,30);card(P,{t:'money',v:2},78,60,30);
+ lbl(P,'VIEW IN LOG',190,104,8,'#2FE6C4');
+ cap(s,'NEW: before → after',760,282,true);})();
+
+/* ---------- section 7: winner line ---------- */
+(function(){const s=document.getElementById('wn');
+ el(s,'','dimbg');
+ const P=el(s,'','panel',{left:'200px',top:'40px',width:'560px',height:'460px'});
+ lbl(P,'GAME OVER',280,18,10,'#8C97B8',{transform:'translateX(-50%)'});
+ lbl(P,'ZAEL WINS',280,36,26,'#B5E61D',{transform:'translateX(-50%)',fontWeight:900});
+ lbl(P,'with 3 Complete Systems',280,72,13,'#C9D3F2',{transform:'translateX(-50%)',fontFamily:'Rajdhani',fontWeight:600});
+ const ln=lbl(P,"Zael won with System Invasion on Vex's Cygnus",280,94,13,'#2FE6C4',{transform:'translateX(-50%)',fontFamily:'Rajdhani',fontWeight:700});
+ [['Cygnus','cygnus'],['Pegasus','pegasus'],['Lyra','lyra']].forEach(([n,k],i)=>{const x=120+i*120;
+  lbl(P,n.toUpperCase(),x+30,122,8,S[k],{transform:'translateX(-50%)'});
+  for(let j=0;j<(k==='lyra'?2:3);j++)card(P,{t:'planet',v:2,n,col:S[k]},x+j*8,136+j*6,46,{z:j+1});});
+ const tb=el(P,'','',{position:'absolute',left:'40px',top:'230px',width:'480px',height:'150px',border:'1px solid #2A3560',borderRadius:'4px'});
+ lbl(tb,'PLAYER · TURNS · CRYSTALS · PLANETS TAKEN · BLOCKED',10,8,7,'#8C97B8');
+ for(let i=0;i<5;i++)el(tb,'','',{position:'absolute',left:'10px',right:'10px',top:px(28+i*24),height:'14px',background:'#1A2440',borderRadius:'2px'});
+ btn(P,'PLAY AGAIN',120,400,140,30,{fontSize:'10px',color:'#0A0E1A',background:'#2FE6C4'});
+ btn(P,'MAIN MENU',300,400,140,30,{fontSize:'10px',color:'#EEF1FB',border:'1px solid #3A4870'});
+ cap(s,'NEW: last-move line',650,140,true);})();
+</script>
+</body>
+</html>
