@@ -22,6 +22,11 @@ namespace StarCartel.Presentation
         /// <summary>The player chose to play a real match from the Tutorial complete panel.</summary>
         public event Action RealMatchChosen;
 
+        /// <summary>The player chose "Every card: How to Play → Reference" on the Tutorial complete panel.</summary>
+        public event Action ReferenceChosen;
+
+        private const float ReferenceLinkHeight = 44f;
+
         /// <summary>Whether the coach note is drawn.</summary>
         public bool ShowsCoach => overlayArea != null && overlayArea.Find(CoachName) != null;
 
@@ -43,6 +48,7 @@ namespace StarCartel.Presentation
             var controls = ControlsOpen(screen);
             NotePlace place;
             Func<float, float> topFor = null;
+            var room = float.PositiveInfinity;
             if (!portrait) place = screen.ViewerPays || controls ? NotePlace.TopLeft : NotePlace.Low;
             else if (screen.ViewerPays)
             {
@@ -58,13 +64,24 @@ namespace StarCartel.Presentation
             else
             {
                 place = NotePlace.Low;
-                topFor = height => Mathf.Min(overlayArea.rect.height * TipTopShare, TopLeft(vaultArea).y - CoachGap - height);
+                // A long step (the Spy Satellite's) is taller than the room between the Pause row and the Vault: the note trims its
+                // padding to fit and keeps only a hair of air at both ends. It never starts above the row's foot, where it would lie over
+                // Pause and the Move Log pill, which are buttons.
+                room = VaultTop() - GameAreas.PortraitPauseRowBottom - 2f * CoachGap;
+                var roomWhenFitted = room;
+                topFor = height =>
+                {
+                    var gap = height > roomWhenFitted ? TightCoachGap : CoachGap;
+                    return Mathf.Max(GameAreas.PortraitPauseRowBottom + gap, Mathf.Min(overlayArea.rect.height * TipTopShare, VaultTop() - gap - height));
+                };
             }
-            var note = ShowNote(CoachName, $"TUTORIAL GAME · STEP {coach.Number} OF {coach.Count}", coach.Message, place, topFor);
+            float VaultTop() => TopLeft(vaultArea).y;
+            var note = ShowNote(CoachName, $"TUTORIAL GAME · STEP {coach.Number} OF {coach.Count}", coach.Message, place, topFor, roomFor: room);
             foreach (var graphic in note.GetComponentsInChildren<Graphic>(true)) graphic.raycastTarget = false;
         }
 
         private const float CoachGap = 8f;
+        private const float TightCoachGap = 2f;
 
         /// <summary>How far down from the overlay's top edge <paramref name="area"/>'s bottom edge is.</summary>
         private float BottomBelowOverlayTop(RectTransform area) => overlayArea.rect.yMax - Ui.BoundsIn(overlayArea, area).yMin;
@@ -99,7 +116,7 @@ namespace StarCartel.Presentation
             title.textWrappingMode = TextWrappingModes.Normal;
             top = PlaceLine(title, top) + 12f;
             var note = _style.Body("Note", panel,
-                "You placed a Planet, banked money, charged a Tax, paid one, raised shields and completed a Star System. A real match is won with three.",
+                "You placed Planets, banked money, charged a Tax, paid one, raised shields, placed a Dual Planet, stole a Planet and completed a Star System. A real match is won with three.",
                 alignment: TextAlignmentOptions.Center);
             note.textWrappingMode = TextWrappingModes.Normal;
             top = PlaceLine(note, top) + 24f;
@@ -119,7 +136,12 @@ namespace StarCartel.Presentation
                 top += BigButtonHeight + Gap;
                 Ui.Place((RectTransform)menu.transform, left, top, menuWidth, BigButtonHeight);
             }
-            var height = top + BigButtonHeight + TutorialCompletePad;
+            // The way to the cards the lesson did not show: How to Play's Reference tab.
+            top += BigButtonHeight + Gap;
+            var reference = _style.QuietButton(panel, "Every card: How to Play → Reference", () => ReferenceChosen?.Invoke(), size: Tokens.Type.Label);
+            reference.name = "ReferenceLink";
+            Ui.Place((RectTransform)reference.transform, TutorialCompletePad, top, inner, ReferenceLinkHeight);
+            var height = top + ReferenceLinkHeight + TutorialCompletePad;
             Ui.Place(panel, (area.width - width) / 2f, (area.height - height) / 2f, width, height);
             // The glass goes behind the words and buttons, cut to the panel's final size.
             var content = panel.childCount;

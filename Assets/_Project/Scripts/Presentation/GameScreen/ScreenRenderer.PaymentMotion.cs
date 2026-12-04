@@ -197,7 +197,7 @@ namespace StarCartel.Presentation
                 Glide(root, end + new Vector2(0f, above), end, 0f, OpenLedger, Ease.OutCubic);
                 if (group != null) Fade(group, 0f, 1f, 0f, OpenLedger * 0.6f, restore: 1f);
             }
-            Glide(handArea, handArea.anchoredPosition + new Vector2(0f, GameAreas.HandTravel), handArea.anchoredPosition, 0f, OpenHand, Ease.InOutCubic);
+            Glide(handArea, handArea.anchoredPosition + new Vector2(0f, HandTravel), handArea.anchoredPosition, 0f, OpenHand, Ease.InOutCubic);
             Fade(GroupOf(plan.OldFloor), 1f, 0f, 0f, OpenFloorFade);
             var trayRect = _floor.Find("Table tray");
             if (trayRect != null && trayRect.TryGetComponent<Image>(out var tray))
@@ -240,7 +240,7 @@ namespace StarCartel.Presentation
                 .Where(r => r.name.StartsWith("Cant pay ")).ToList())
                 Scale(badge, badge.localScale, Vector3.zero, 0f, CloseBadges);
             Fade(GroupOf(plan.OldFloor), 1f, 0f, CloseGhostFadeStart, CloseGhostFade);
-            Glide(handArea, handArea.anchoredPosition - new Vector2(0f, GameAreas.HandTravel), handArea.anchoredPosition, CloseHandStart, OpenHand, Ease.InOutCubic);
+            Glide(handArea, handArea.anchoredPosition - new Vector2(0f, HandTravel), handArea.anchoredPosition, CloseHandStart, OpenHand, Ease.InOutCubic);
             foreach (var header in Headers()) Fade(header, 0f, 1f, CloseFloorLabelsStart, HeaderFade, restore: -1f);
             Pulse(CloseVaultPulseStart);
 

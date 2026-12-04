@@ -104,6 +104,17 @@ namespace StarCartel.Presentation
             Do(_menu.OpenHowToPlayFromCard);
         }
 
+        /// <summary>The tab of How to Play that is open (or was last open).</summary>
+        public HowToPlayTab HowToPlayTab => _howToPlay.Model.Tab;
+
+        /// <summary>Opens How to Play on its Reference tab directly over the game; Back resumes it.</summary>
+        public void OpenHowToPlayReference()
+        {
+            if (_menu.Page != PausePage.Closed) return;
+            _howToPlay.Model.GoTo(HowToPlayTab.Reference);
+            Do(_menu.OpenHowToPlayFromCard);
+        }
+
         private void Update()
         {
             if (_menu.Page == PausePage.HowToPlay)

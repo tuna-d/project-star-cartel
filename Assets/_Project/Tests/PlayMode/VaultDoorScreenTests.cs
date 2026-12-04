@@ -51,6 +51,18 @@ namespace StarCartel.Tests
             var size = portrait ? new Vector2Int(1080, 2340) : new Vector2Int(1920, 1080);
             layout.Simulate(portrait ? DevicePlatform.Mobile : DevicePlatform.Desktop, portrait ? 360f : 800f,
                 size, new Rect(0, 0, size.x, size.y));
+            // The canvas takes the simulated screen's size: a portrait hand area's height follows the screen's (75 % less 572 px).
+            var canvas = layout.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            var scaler = layout.GetComponent<CanvasScaler>();
+            var reference = scaler.referenceResolution;
+            var canvasScale = Mathf.Exp(Mathf.Lerp(Mathf.Log(size.x / reference.x), Mathf.Log(size.y / reference.y), scaler.matchWidthOrHeight));
+            var canvasRect = (RectTransform)canvas.transform;
+            canvasRect.sizeDelta = (Vector2)size / canvasScale;
+            canvasRect.localScale = Vector3.one;
+            canvasRect.position = Vector3.zero;
+            layout.Refresh();
+            Canvas.ForceUpdateCanvases();
             var session = paying ? HotSeatSession.Start(Scenarios.Find(Scenarios.PaymentDue).CreateGame(), openHands: true)
                 : HotSeatSession.Start(2, 7UL, openHands: true);
             renderer.Render(session.Screen, false);

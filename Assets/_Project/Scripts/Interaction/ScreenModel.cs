@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using StarCartel.AI;
@@ -54,6 +55,36 @@ namespace StarCartel.Interaction
             Tax = tax;
             Payers = payers;
             DoubleTaxes = doubleTaxes;
+        }
+    }
+
+    /// <summary>How far a player's Table covers what a play would charge them.</summary>
+    public enum PaymentCoverage { Nothing, Partial, Full }
+
+    /// <summary>What choosing a player would charge and how much their Table can cover.</summary>
+    public sealed class PlayerPaymentOffer
+    {
+        public PlayerId Player { get; }
+        public int Owed { get; }
+        public int Payable { get; }
+
+        /// <summary>Whether the player can pay nothing, only part of <see cref="Owed"/>, or all of it.</summary>
+        public PaymentCoverage Coverage => Payable == 0 ? PaymentCoverage.Nothing
+            : Payable == Owed ? PaymentCoverage.Full : PaymentCoverage.Partial;
+
+        /// <summary>The hint on the player's button: "pays 3◆", "can pay only 2◆" or "nothing to pay".</summary>
+        public string Text => Coverage switch
+        {
+            PaymentCoverage.Nothing => "nothing to pay",
+            PaymentCoverage.Full => $"pays {Crystals.Format(Payable)}",
+            _ => $"can pay only {Crystals.Format(Payable)}",
+        };
+
+        public PlayerPaymentOffer(PlayerId player, int owed, int payable)
+        {
+            Player = player;
+            Owed = owed;
+            Payable = payable;
         }
     }
 
@@ -118,6 +149,15 @@ namespace StarCartel.Interaction
         /// the order they went in; empty while the Handoff Screen hides the game.
         /// </summary>
         public IReadOnlyList<Card> Vault { get; }
+
+        /// <summary>
+        /// The <see cref="Vault"/> grouped into Value Stacks, one per Cash Value from the highest, each with how many of its
+        /// cards are in <see cref="ChosenCards"/>. At most as many stacks as there are Cash Values, whatever the Vault holds;
+        /// empty while the Vault is. The screen draws these while the viewer pays.
+        /// </summary>
+        public IReadOnlyList<VaultStack> VaultStacks => _vaultStacks ??= VaultStack.Of(Vault, ChosenCards);
+
+        private IReadOnlyList<VaultStack> _vaultStacks;
 
         /// <summary>
         /// The <see cref="Viewer"/>'s hand in the order they arranged it, new cards on the right; empty while the Handoff
@@ -198,6 +238,14 @@ namespace StarCartel.Interaction
         public IReadOnlyList<ActionSummary> SummariesToPlay { get; }
 
         /// <summary>
+        /// The Turn Recap the screen opens under the LOG pill once the Action Summary cards have played: what the opponents did
+        /// since the viewer's previous turn. Present from the start of a Human Player's turn when at least one opponent moved,
+        /// until the viewer closes it or plays; null otherwise, with the Action Summary setting off, while the Handoff Screen
+        /// hides the game, in the Spectator View and in a Tutorial Game.
+        /// </summary>
+        public TurnRecap TurnRecap { get; }
+
+        /// <summary>
         /// The opponents that arrived at Match Point (two Complete Systems) among <see cref="EventsToPlay"/>, each once per
         /// stretch at Match Point: the screen warns of them once the events have played. Empty when none did, while the Handoff
         /// Screen hides the game, and once the events have played. Never holds the viewer; the Spectator View hears of everyone.
@@ -236,6 +284,9 @@ namespace StarCartel.Interaction
         /// <summary>Whether it is the viewer's turn to pay: the Payment Ledger is open and their row of the ledger is the one paying.</summary>
         public bool ViewerPays => Panel == DecisionPanel.Payment && Ledger?.RowOf(Viewer)?.State == PayerState.Paying;
 
+        /// <summary>Whether the viewer has cards they can choose for Auto-Pick in their Payment Ledger row.</summary>
+        public bool CanAutoPickPayment => ViewerPays && SelectableCards.Count > 0;
+
         /// <summary>
         /// While the viewer pays and has chosen cards, the line saying where they go and what is overpaid (see
         /// <see cref="Notifications.PaymentOutcome"/>); null otherwise.
@@ -262,6 +313,9 @@ namespace StarCartel.Interaction
         /// what choosing it charges each payer; empty for any other choice.
         /// </summary>
         public IReadOnlyList<SystemTaxOffer> SystemTaxOffers { get; }
+
+        /// <summary>Payment hints while choosing the target of a Bounty or Universal Tax Levy.</summary>
+        public IReadOnlyList<PlayerPaymentOffer> PlayerPaymentOffers { get; }
 
         /// <summary>
         /// Whether unassigned, outside every Star System, can be chosen for the Rogue Planet being moved, besides
@@ -533,6 +587,56 @@ namespace StarCartel.Interaction
         /// </summary>
         public bool IsSpectatorView => Hands != null;
 
+        /// <summary>
+        /// This model as it is, except for the Table given: another <paramref name="hand"/>, or another
+        /// <paramref name="view"/> with the viewer's <paramref name="vault"/> and Planet Group <paramref name="floor"/>
+        /// and the cards <paramref name="selectableCards"/> and <paramref name="chosenCards"/>. A Table that is given
+        /// is also the Table the viewer's cards arrive at (see <see cref="FloorOnArrival"/>). Every argument of the
+        /// constructor is carried over: when the constructor gains one, it is added here.
+        /// </summary>
+        public ScreenModel With(IReadOnlyList<Card> hand = null, PlayerView view = null, IReadOnlyList<Card> vault = null,
+            IReadOnlyList<FloorColumn> floor = null, IReadOnlyCollection<int> selectableCards = null, IReadOnlyList<int> chosenCards = null)
+        {
+            return new ScreenModel(Viewer, view ?? View, PlayerNames, Difficulties, Opponents, vault ?? Vault, hand ?? Hand,
+                AutoSort, selectableCards ?? SelectableCards, SelectedCard, PlayOptions, SelectableSystems, CanSelectUnassigned,
+                SelectablePlayers, Confirmation, chosenCards ?? ChosenCards, HighlightedCards, TargetedCards, TargetText,
+                PlayedPile, MoveLog, CanEndTurn, CanConfirm, CanAcceptAction, CanRaiseShields, ShieldPrompt, CanCancel, Prompt,
+                Panel, PanelText, ShieldsWindowTimeLeft, TurnTimeLeft, EventsToPlay, Playback, ShowsHandoffScreen, InputLocked,
+                Rejection, WinnerScreen, WaitingOnAI, AIStepDue, AIThinking, Hands,
+                dropZones: DropZones,
+                floor: floor ?? Floor,
+                ledgersToPlay: LedgersToPlay,
+                ledger: Ledger,
+                playedPileTopOwner: PlayedPileTopOwner,
+                turnTimeLimit: TurnTimeLimit,
+                winningHint: WinningHint,
+                choiceSide: ChoiceSide,
+                usableSpecialCards: UsableSpecialCards,
+                playsLeft: PlaysLeft,
+                endTurnBlocked: EndTurnBlocked,
+                cardsToPlayFirst: CardsToPlayFirst,
+                notice: Notice,
+                endTurnRefusals: EndTurnRefusals,
+                receivedCards: ReceivedCards,
+                floorOnArrival: floor ?? FloorOnArrival,
+                vaultOnArrival: vault ?? VaultOnArrival,
+                confirmationOutcome: ConfirmationOutcome,
+                confirmLabel: ConfirmLabel,
+                confirmationGroups: ConfirmationGroups,
+                turnTimerExpirations: TurnTimerExpirations,
+                summariesToPlay: SummariesToPlay,
+                matchPointAlerts: MatchPointAlerts,
+                aiStepInstant: AIStepInstant,
+                tip: Tip,
+                coach: Coach,
+                tutorialComplete: TutorialComplete,
+                systemTaxOffers: SystemTaxOffers,
+                confirmationHint: ConfirmationHint,
+                raiseShieldsDisabledReason: RaiseShieldsDisabledReason,
+                playerPaymentOffers: PlayerPaymentOffers,
+                turnRecap: TurnRecap);
+        }
+
         public ScreenModel(
             PlayerId viewer,
             PlayerView view,
@@ -605,10 +709,14 @@ namespace StarCartel.Interaction
             bool tutorialComplete = false,
             IReadOnlyList<SystemTaxOffer> systemTaxOffers = null,
             string confirmationHint = null,
-            string raiseShieldsDisabledReason = null)
+            string raiseShieldsDisabledReason = null,
+            IReadOnlyList<PlayerPaymentOffer> playerPaymentOffers = null,
+            TurnRecap turnRecap = null)
         {
+            TurnRecap = turnRecap;
             ConfirmationHint = confirmationHint;
             SystemTaxOffers = systemTaxOffers ?? new SystemTaxOffer[0];
+            PlayerPaymentOffers = playerPaymentOffers ?? Array.Empty<PlayerPaymentOffer>();
             ConfirmationOutcome = confirmationOutcome;
             ConfirmLabel = confirmLabel;
             ConfirmationGroups = confirmationGroups ?? new ConfirmationGroup[0];
@@ -724,9 +832,16 @@ namespace StarCartel.Interaction
         /// <summary>Whether it is their turn, so their Comm Pod pulses.</summary>
         public bool IsActive => PlaysLeft != null;
 
+        /// <summary>
+        /// The Last Move Tag of their latest move that has played on the screen ("BOUNTY → YOU", see <see cref="MovePhrasing"/>),
+        /// for the tag on their Comm Pod; null until they move, and again once their next turn starts.
+        /// </summary>
+        public string LastMoveTag { get; }
+
         public OpponentTable(PlayerId player, IReadOnlyList<FloorColumn> floor, int handSize, int vaultTotal,
-            IReadOnlyList<Card> vaultCards, int completeSystems, int? playsLeft, bool isNext)
+            IReadOnlyList<Card> vaultCards, int completeSystems, int? playsLeft, bool isNext, string lastMoveTag = null)
         {
+            LastMoveTag = lastMoveTag;
             Player = player;
             Floor = floor;
             HandSize = handSize;
@@ -886,8 +1001,12 @@ namespace StarCartel.Interaction
         /// </summary>
         public IReadOnlyDictionary<PlayerId, IReadOnlyList<PlanetGroup>> CompleteSystems { get; }
 
+        /// <summary>How the winning move completed the game, if known.</summary>
+        public string WinningMove { get; }
+
         public WinnerScreen(IReadOnlyList<PlayerId> winners, GameEnding ending, string title, string note,
-            IReadOnlyDictionary<PlayerId, IReadOnlyList<PlanetGroup>> completeSystems, IReadOnlyList<WinnerSummaryRow> summary)
+            IReadOnlyDictionary<PlayerId, IReadOnlyList<PlanetGroup>> completeSystems, IReadOnlyList<WinnerSummaryRow> summary,
+            string winningMove = null)
         {
             Winners = winners;
             Ending = ending;
@@ -895,6 +1014,7 @@ namespace StarCartel.Interaction
             Note = note;
             CompleteSystems = completeSystems;
             Summary = summary;
+            WinningMove = winningMove;
         }
     }
 }

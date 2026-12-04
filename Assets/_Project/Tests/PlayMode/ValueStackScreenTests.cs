@@ -1,0 +1,246 @@
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using NUnit.Framework;
+using StarCartel.GameCore;
+using StarCartel.Interaction;
+using StarCartel.Presentation;
+using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.TestTools;
+using UnityEngine.UI;
+using Object = UnityEngine.Object;
+
+namespace StarCartel.Tests
+{
+    /// <summary>
+    /// While the viewer pays from a crowded Vault the Table lies in two rows: the Vault as Value Stacks on top (at most one per
+    /// Cash Value, highest first, labelled "N◆ ×count", with "N picked" under a stack that has any) and the Planet Groups under
+    /// them at a scale of their own. A click on a stack picks its top unpicked card, a click on a picked card puts it back, and
+    /// hovering a stack lifts a card with "+N◆". Portrait keeps the stacks in one row.
+    /// </summary>
+    public class ValueStackScreenTests : PlayModeInputFixture
+    {
+        private ScreenRenderer _renderer;
+        private DeviceLayout _layout;
+        private readonly List<int> _clicked = new List<int>();
+        private bool _reduceMotion;
+
+        [SetUp]
+        public void RememberSettings() => _reduceMotion = GameLaunch.Settings.ReduceMotion;
+
+        [TearDown]
+        public void Cleanup()
+        {
+            GameLaunch.Setup = null;
+            GameLaunch.Settings.ReduceMotion = _reduceMotion;
+            if (_layout != null) _layout.StopSimulating();
+        }
+
+        private IEnumerator Open(bool portrait)
+        {
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(2, seed: 7UL);
+            yield return PlayModeWait.OpenGameScene();
+            _layout = Object.FindFirstObjectByType<DeviceLayout>();
+            _renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var canvas = _layout.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            var width = portrait ? 720 : 1920;
+            // A phone as tall as today's are (1080 x 2340, as the screenshot tool draws it): two rows of Planet Groups under the stacks need the room.
+            var height = portrait ? 1560 : 1080;
+            var layoutVersion = _layout.Version;
+            var draws = _renderer.DrawCount;
+            _layout.Simulate(portrait ? DevicePlatform.Mobile : DevicePlatform.Desktop, portrait ? 360f : 800f,
+                new Vector2Int(width, height), new Rect(0f, 0f, width, height));
+            var scaler = _layout.GetComponent<CanvasScaler>();
+            var reference = scaler.referenceResolution;
+            var scale = Mathf.Exp(Mathf.Lerp(Mathf.Log(width / reference.x), Mathf.Log(height / reference.y), scaler.matchWidthOrHeight));
+            var rect = (RectTransform)canvas.transform;
+            rect.sizeDelta = new Vector2(width, height) / scale;
+            rect.localScale = Vector3.one;
+            rect.position = Vector3.zero;
+            yield return PlayModeWait.ForRedrawAfterSimulating(layoutVersion, draws);
+            // From here on the test draws the screens; the game screen would draw its own over them.
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            Canvas.ForceUpdateCanvases();
+            // The disabled game screen's own session would answer a click too; these screens are not its.
+            typeof(ScreenRenderer).GetField(nameof(ScreenRenderer.CardClicked), BindingFlags.Instance | BindingFlags.NonPublic).SetValue(_renderer, null);
+            _clicked.Clear();
+            _renderer.CardClicked += _clicked.Add;
+        }
+
+        private RectTransform CanvasRect => (RectTransform)_layout.transform;
+
+        private Rect Bounds(RectTransform rect) => GameAreas.LocalRect(CanvasRect, rect);
+
+        private IEnumerator Draw(ScreenModel screen)
+        {
+            var drawsBefore = _renderer.DrawCount;
+            _renderer.Render(screen, false);
+            yield return PlayModeWait.Until(() => _renderer.DrawCount > drawsBefore, "the screen to be drawn");
+            Canvas.ForceUpdateCanvases();
+        }
+
+        /// <summary>The Payment due scenario with the viewer's Table swapped for a crowded one.</summary>
+        internal static ScreenModel Crowded(IReadOnlyCollection<int> chosen = null)
+        {
+            var paying = HotSeatSession.Start(Scenarios.Find(Scenarios.PaymentDue).CreateGame(), openHands: true).Screen;
+            var definitions = DeckFactory.CreateDeck();
+            CardDefinition Definition(string id) => definitions.First(d => d.Id == id);
+            var id = 5000;
+            var vault = new List<Card>();
+            // 15 cards: 1 x5, 2 x4, 3 x3, 4 x1, 5 x2, highest first like the Vault.
+            foreach (var (value, copies) in new[] { (5, 2), (4, 1), (3, 3), (2, 4), (1, 5) })
+                for (var i = 0; i < copies; i++) vault.Add(new Card(id++, Definition($"money.{value}")));
+            var groups = new List<PlanetGroup>();
+            foreach (var planet in new[] { "planet.draco", "planet.lyra", "planet.orion", "planet.cygnus", "planet.phoenix", "planet.aquila" })
+            {
+                var definition = Definition(planet);
+                groups.Add(new PlanetGroup(definition.Systems[0], new[] { new Card(id++, definition), new Card(id++, definition) }));
+            }
+            var view = paying.View;
+            var tables = view.Tables.ToDictionary(t => t.Key, t => t.Value);
+            tables[paying.Viewer] = groups;
+            var vaults = view.Vaults.ToDictionary(t => t.Key, t => t.Value);
+            vaults[paying.Viewer] = vault;
+            var unassigned = view.UnassignedRoguePlanets.ToDictionary(t => t.Key, t => t.Value);
+            unassigned[paying.Viewer] = new Card[0];
+            var crowded = new PlayerView(view.Viewer, view.Hand, view.OpponentHandSizes, tables, unassigned, vaults, view.DrawPileSize,
+                view.PlayedPile, view.ActivePlayer, view.PlaysThisTurn, view.PendingDecision, view.ActionsToResolve, view.ReceivedPlanets, view.Outcome);
+            var floor = FloorColumn.Of(crowded, paying.Viewer);
+            var selectable = vault.Concat(groups.SelectMany(g => g.Cards)).Select(c => c.InstanceId).ToArray();
+            return ScreenModels.WithTable(paying, crowded, vault, floor, selectable, chosen?.ToArray() ?? new int[0]);
+        }
+
+        private static string LabelOf(RectTransform stack) => stack.Find("Label").GetComponent<TMP_Text>().text;
+
+        private static IEnumerable<CardView> AllCards(ScreenRenderer renderer) =>
+            renderer.PaymentVaultColumn.GetComponentsInChildren<CardView>()
+                .Concat(renderer.FloorColumns.SelectMany(c => c.GetComponentsInChildren<CardView>()));
+
+        [UnityTest]
+        public IEnumerator PayingFromACrowdedVault_ShowsOneStackPerCashValue_HighestFirst_InOneRowOverThePlanets([Values(false, true)] bool portrait)
+        {
+            yield return Open(portrait);
+            var screen = Crowded();
+            yield return Draw(screen);
+
+            var stacks = _renderer.PaymentVaultStacks;
+            CollectionAssert.AreEqual(new[] { "Stack 5", "Stack 4", "Stack 3", "Stack 2", "Stack 1" }, stacks.Select(s => s.name));
+            CollectionAssert.AreEqual(new[] { 2, 1, 3, 4, 5 }, screen.VaultStacks.Select(s => s.Count));
+            Assert.LessOrEqual(stacks.Count, 6, "At most one stack per Cash Value, so never more than six.");
+            var bounds = stacks.Select(Bounds).ToArray();
+            for (var i = 1; i < bounds.Length; i++) Assert.Less(bounds[i - 1].xMax, bounds[i].xMin + 1f, "The stacks lie side by side, highest value first.");
+            Assert.AreEqual(bounds[0].yMax, bounds.Max(b => b.yMax), 1f);
+            Assert.IsTrue(bounds.All(b => Mathf.Abs(b.yMax - bounds[0].yMax) < 1f), "The stacks share one row.");
+            foreach (var column in _renderer.FloorColumns)
+                Assert.GreaterOrEqual(bounds.Min(b => b.yMin), Bounds(column).yMax - 1f, $"The stacks lie over {column.name}.");
+        }
+
+        [UnityTest]
+        public IEnumerator EachStackLabelAndTopCard_AreOnScreenAndUncovered([Values(false, true)] bool portrait)
+        {
+            yield return Open(portrait);
+            var screen = Crowded();
+            yield return Draw(screen);
+
+            var canvas = CanvasRect.rect;
+            for (var i = 0; i < screen.VaultStacks.Count; i++)
+            {
+                var data = screen.VaultStacks[i];
+                var stack = _renderer.PaymentVaultStacks[i];
+                Assert.AreEqual($"{Crystals.Format(data.CashValue)} \u00D7{data.Count}", LabelOf(stack));
+                var label = Bounds((RectTransform)stack.Find("Label"));
+                var top = _renderer.FindCard(data.TopUnpicked.InstanceId);
+                var topBounds = Bounds((RectTransform)top.transform);
+                Assert.IsTrue(canvas.Contains(topBounds.min) && canvas.Contains(topBounds.max), $"The top card of {stack.name} is on screen.");
+                Assert.IsTrue(canvas.Contains(label.min) && canvas.Contains(label.max), $"The label of {stack.name} is on screen.");
+                Assert.AreEqual(stack.GetComponentsInChildren<CardView>().Last(), top, "The top card is the last drawn, so nothing covers it in its stack.");
+                foreach (var other in _renderer.PaymentVaultStacks.Where(s => s != stack))
+                {
+                    Assert.IsFalse(Bounds(other).Overlaps(topBounds), $"{other.name} does not cover the top card of {stack.name}.");
+                    Assert.IsFalse(Bounds(other).Overlaps(label), $"{other.name} does not cover the label of {stack.name}.");
+                }
+                foreach (var planet in _renderer.FloorColumns.SelectMany(c => c.GetComponentsInChildren<CardView>()))
+                {
+                    Assert.IsFalse(Bounds((RectTransform)planet.transform).Overlaps(topBounds), $"{planet.name} does not cover the top card of {stack.name}.");
+                    Assert.IsFalse(Bounds((RectTransform)planet.transform).Overlaps(label), $"{planet.name} does not cover the label of {stack.name}.");
+                }
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator ThePlanetRow_IsScaledByItsOwnRow_NeverByTheVault_AndNoPlanetOverlapsAStack([Values(false, true)] bool portrait)
+        {
+            yield return Open(portrait);
+            yield return Draw(Crowded());
+
+            var planet = _renderer.FloorColumns.SelectMany(c => c.GetComponentsInChildren<CardView>()).First();
+            var planetScale = Bounds((RectTransform)planet.transform).width / 200f;
+            // The old tray, with the 15 Vault cards cascading in a column of their own: that column set the scale of every column.
+            var tray = Bounds((RectTransform)_renderer.FloorColumns[0].parent.Find("Table tray"));
+            var today = ScreenRenderer.VaultColumnTrayScale(portrait ? ScreenLayout.Portrait : ScreenLayout.Landscape, 6, 15, tray.width, tray.height);
+            Assert.Greater(planetScale, today * 1.25f, "The Planet Groups are clearly larger than the crowded Vault would leave them.");
+            // The tray is only 454 px tall in landscape (1080 p), so these are close to what its height allows; they were 0.33 and 0.25 before the caption shared the stacks' label line.
+            Assert.GreaterOrEqual(planetScale, portrait ? 0.33f : 0.37f, "The Planet Groups are drawn at a readable size.");
+            var stackScale = Bounds((RectTransform)_renderer.PaymentVaultStacks[0].GetComponentInChildren<CardView>().transform).width / 200f;
+            Assert.GreaterOrEqual(stackScale, portrait ? 0.27f : 0.29f, "The Value Stacks are drawn at a readable size.");
+            foreach (var card in _renderer.FloorColumns.SelectMany(c => c.GetComponentsInChildren<CardView>()))
+            foreach (var stack in _renderer.PaymentVaultStacks)
+                Assert.IsFalse(Bounds((RectTransform)card.transform).Overlaps(Bounds(stack)), $"{card.name} does not overlap {stack.name}.");
+        }
+
+        [UnityTest]
+        public IEnumerator AClickOnAStack_PicksItsTopUnpickedCard_AndAClickOnAPickedCardPutsItBack()
+        {
+            yield return Open(false);
+            var screen = Crowded();
+            yield return Draw(screen);
+            var ones = screen.VaultStacks.Single(s => s.CashValue == 1);
+
+            // Any unpicked card of the stack picks the stack's top one.
+            Tap(_renderer.FindCard(ones.Cards.First().InstanceId));
+            CollectionAssert.AreEqual(new[] { ones.TopUnpicked.InstanceId }, _clicked);
+
+            var picked = ones.Cards.Take(2).Select(c => c.InstanceId).ToArray();
+            yield return Draw(Crowded(picked));
+            var stack = _renderer.PaymentVaultStacks.Single(s => s.name == "Stack 1");
+            Assert.AreEqual("2 picked", stack.Find("Picked").GetComponent<TMP_Text>().text, "The picked count shows under the stack.");
+            Assert.IsNull(_renderer.PaymentVaultStacks.Single(s => s.name == "Stack 5").Find("Picked"), "A stack with nothing picked shows no count.");
+            _clicked.Clear();
+            Tap(_renderer.FindCard(picked[0]));
+            CollectionAssert.AreEqual(new[] { picked[0] }, _clicked, "A picked card puts itself back.");
+        }
+
+        [UnityTest]
+        public IEnumerator HoveringAStack_LiftsACardAndShowsItsValue()
+        {
+            yield return Open(false);
+            var screen = Crowded();
+            yield return Draw(screen);
+            var five = screen.VaultStacks.Single(s => s.CashValue == 5);
+            var top = _renderer.FindCard(five.TopUnpicked.InstanceId);
+            var rect = (RectTransform)top.transform;
+            var rest = rect.anchoredPosition.y;
+
+            ExecuteEvents.Execute(top.gameObject, new PointerEventData(EventSystem.current), ExecuteEvents.pointerEnterHandler);
+            yield return PlayModeWait.Until(() => rect.anchoredPosition.y > rest + 0.5f
+                && top.GetComponentsInChildren<TMP_Text>().Any(t => t.name == "Hover value"), "the stack's top card to lift and show its value");
+            Assert.AreEqual("+" + Crystals.Format(5), top.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Hover value").text);
+        }
+
+        [Test]
+        public void TheCardStepClamp_HasAMinimumNoLargerThanItsMaximum([Values(false, true)] bool revealingPlates)
+        {
+            var (min, max) = ScreenRenderer.CardStepRange(revealingPlates);
+            Assert.LessOrEqual(min, max);
+            Assert.Greater(min, 0f);
+        }
+
+        private static void Tap(CardView card) =>
+            card.GetComponent<CardPointer>().OnPointerClick(new PointerEventData(EventSystem.current));
+    }
+}

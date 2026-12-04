@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using StarCartel.AI;
 using StarCartel.GameCore;
 
@@ -116,6 +117,10 @@ namespace StarCartel.Interaction
 
         /// <summary>The queue of events the screen is still to play, as the viewer may see them; input is locked until it is empty.</summary>
         private IReadOnlyList<GameEvent> _eventsToPlay;
+        // An event can wait for a different viewer's Handoff Screen. Keep its line with the event until it is released.
+        private readonly ConditionalWeakTable<GameEvent, string> _beforeAfterLines = new ConditionalWeakTable<GameEvent, string>();
+        private readonly List<GameEvent> _planetReceipts = new();
+        private string _winningMove;
 
         /// <summary>Who has been told of which opponent's stretch at Match Point, and the opponents that arrived there among <see cref="_eventsToPlay"/>.</summary>
         private readonly MatchPointWatch _matchPointWatch = new MatchPointWatch();
@@ -156,6 +161,18 @@ namespace StarCartel.Interaction
 
         /// <summary>Each player's Move Log: the line of every event since the session started, as that player may see it.</summary>
         private readonly List<string>[] _moveLogs;
+
+        /// <summary>Every event since the session started as each player may see it, from which their Comm Pods' Last Move Tags are phrased.</summary>
+        private readonly List<GameEvent>[] _seenEvents;
+
+        /// <summary>The Last Move Tags of each player's played events, and how many events they were phrased from, so Refresh phrases again only when more have played.</summary>
+        private readonly (int Played, IReadOnlyDictionary<PlayerId, string> Tags)[] _lastMoveTags;
+
+        /// <summary>Whether each player closed the Turn Recap of their current turn, by a click, its × or their first play; reset when their next turn starts.</summary>
+        private readonly bool[] _recapClosed;
+
+        /// <summary>Each player's Turn Recap and how many events it was phrased from, so Refresh phrases again only when more have played.</summary>
+        private readonly (int Played, TurnRecap Recap)[] _turnRecaps;
         private readonly PlayedPileOwners _playedPileOwners = new PlayedPileOwners();
 
         /// <summary>The cards chosen in the discard prompt or the Payment Ledger, or the Double Taxes added to a Tax Levy, in the order chosen.</summary>
@@ -345,6 +362,10 @@ namespace StarCartel.Interaction
             _handOrders = Enumerable.Range(0, game.PlayerCount).Select(_ => new List<int>()).ToArray();
             _autoSorts = new bool[game.PlayerCount];
             _moveLogs = Enumerable.Range(0, game.PlayerCount).Select(_ => new List<string>()).ToArray();
+            _seenEvents = Enumerable.Range(0, game.PlayerCount).Select(_ => new List<GameEvent>()).ToArray();
+            _lastMoveTags = new (int, IReadOnlyDictionary<PlayerId, string>)[game.PlayerCount];
+            _recapClosed = new bool[game.PlayerCount];
+            _turnRecaps = new (int, TurnRecap)[game.PlayerCount];
             _eventsToPlay = NoEvents;
             // A game started at a payment (a scenario) did not show the demand being played, but who owes what is known.
             _payments.Resume(game.PendingDecision, ActionsToResolve);
@@ -675,6 +696,17 @@ namespace StarCartel.Interaction
             Refresh();
         }
 
+        /// <summary>Replaces the viewer's payment selection with Auto-Pick. The viewer can edit it before paying.</summary>
+        public void AutoPickPayment()
+        {
+            if (!Screen.CanAutoPickPayment) return;
+            _chosen.Clear();
+            _chosen.AddRange(AutoPickedCards(PaymentToMake));
+            Refresh();
+        }
+
+        private int[] AutoPickedCards(PaymentChoice payment) => Ids(payment.AutoPick(Screen.View.Vaults[Screen.Viewer]));
+
         /// <summary>
         /// The player moves a card of <see cref="ScreenModel.Hand"/> to <paramref name="index"/> in it, or to the nearer end
         /// when that is past either; the order lasts until they move a card again. Moving a card, even back where it was,
@@ -844,7 +876,7 @@ namespace StarCartel.Interaction
 
         /// <summary>
         /// The Turn Timer ran out for the Human Player a decision waits on: what they are asked is answered for them. A
-        /// discard drops the rightmost cards of their hand order, a payment is the cheapest that covers the debt (letting
+        /// discard drops the rightmost cards of their hand order, a payment uses Auto-Pick (letting
         /// the demand through first, when it is still to be answered), a question to restore their own action is
         /// declined, a received Planet is placed as usual, and otherwise their turn ends. A turn whose time has run out goes on being answered so, once each
         /// answer has played, until it ends.
@@ -854,9 +886,9 @@ namespace StarCartel.Interaction
             var player = Screen.Viewer;
             if (_moves.Discard is DiscardChoice discard)
                 Submit(new DiscardCards(player, Ids(Screen.Hand.Skip(Screen.Hand.Count - discard.Count))));
-            else if (_moves.Payment is PaymentChoice payment) Submit(new PayDebt(player, Ids(payment.Cheapest())));
+            else if (_moves.Payment is PaymentChoice payment) Submit(new PayDebt(player, AutoPickedCards(payment)));
             else if (_moves.PaymentOnDecline is PaymentChoice onDecline)
-                Submit(new DeclineShields(player), new PayDebt(player, Ids(onDecline.Cheapest())));
+                Submit(new DeclineShields(player), new PayDebt(player, AutoPickedCards(onDecline)));
             else if (_game.PendingDecision is ShieldDecision) Submit(new DeclineShields(player));
             else if (_game.PendingDecision is RoguePlanetDecision) Submit(new PlaceReceivedPlanet(player, false));
             else Submit(new EndTurn(player, forced: true));
@@ -892,8 +924,8 @@ namespace StarCartel.Interaction
 
         /// <summary>
         /// The screen reports, every frame, whether the speed-up key is held. While it is, a due AI step needs no pause
-        /// (<see cref="ScreenModel.AIStepInstant"/>) and the events playing play at <see cref="PlaybackSpeed.Fast"/>, as does
-        /// every queue that starts; letting go brings back <see cref="PlaybackSpeed.Normal"/> and the pause at once. It
+        /// (<see cref="ScreenModel.AIStepInstant"/>) and playback runs at <see cref="PlaybackSpeed.Fast"/>
+        /// except for the winning move; letting go brings back <see cref="PlaybackSpeed.Normal"/> and the pause at once. It
         /// answers nothing: a question that waits for the viewer (a payment, the Shields Window, the Handoff Screen) stays
         /// as it is. Reporting the state it already has changes nothing.
         /// </summary>
@@ -937,6 +969,7 @@ namespace StarCartel.Interaction
             var accepted = true;
             foreach (var command in commands)
             {
+                var before = Spectating ? null : TableFigures.Of(_game.ViewFor(command.Player));
                 var result = _game.Execute(command);
                 _rejection = result.RejectionReason;
                 if (!result.Accepted)
@@ -944,6 +977,8 @@ namespace StarCartel.Interaction
                     accepted = false;
                     break;
                 }
+                if (before != null) RecordBeforeAfter(result.Events, before, command.Player);
+                _recapClosed[command.Player.Index] = true;
                 events.AddRange(result.Events);
             }
             if (events.Count > 0)
@@ -958,6 +993,27 @@ namespace StarCartel.Interaction
             return accepted;
         }
 
+        private void RecordBeforeAfter(IReadOnlyList<GameEvent> events, TableFigures before, PlayerId commandPlayer)
+        {
+            TableFigures after = null;
+            foreach (var gameEvent in events)
+            {
+                PlayerId? target = gameEvent switch
+                {
+                    PaymentMade payment => payment.Payer,
+                    PlanetStolen stolen => stolen.Victim,
+                    PlanetsSwapped swapped => swapped.Opponent,
+                    SystemInvaded invaded => invaded.Victim,
+                    _ => (PlayerId?)null
+                };
+                if (target == null) continue;
+
+                after ??= TableFigures.Of(_game.ViewFor(commandPlayer));
+                var line = new MovePhrasing(target, _names).BeforeAfter(gameEvent.SeenBy(target.Value), before, after);
+                if (line != null) _beforeAfterLines.Add(gameEvent, line);
+            }
+        }
+
         /// <summary>
         /// Hands <paramref name="events"/> to the screen to play as the viewer may see them, and keeps them for every
         /// player not looking at the screen (everyone while the Handoff Screen hides the game) until they take it. What
@@ -965,10 +1021,16 @@ namespace StarCartel.Interaction
         /// </summary>
         private void Show(IReadOnlyList<GameEvent> events)
         {
+            RecordWinningMove(events);
+            foreach (var started in events.OfType<TurnStarted>()) _recapClosed[started.Player.Index] = false;
             _payments.Record(events, _game.PendingDecision, ActionsToResolve);
             _playedPileOwners.Record(events);
             for (var i = 0; i < _moveLogs.Length; i++)
-                _moveLogs[i].AddRange(SeenBy(new PlayerId(i), events).Select(e => Notifications.Describe(e, _names)).Where(line => line != null));
+            {
+                var seen = SeenBy(new PlayerId(i), events);
+                _moveLogs[i].AddRange(seen.Select(e => Notifications.Describe(e, _names)).Where(line => line != null));
+                _seenEvents[i].AddRange(seen);
+            }
 
             if (events.OfType<TurnEnded>().Any(e => !IsAI(e.Player)))
                 foreach (var unseen in _unseenEvents) unseen.Clear();
@@ -997,6 +1059,56 @@ namespace StarCartel.Interaction
             return log.Take(log.Count - LinesToPlay).ToArray();
         }
 
+        /// <summary>
+        /// The Last Move Tag of each player as <paramref name="viewer"/> sees it, from the events that have played on their
+        /// screen: the events still to play, the last ones of what they may see, join once they have played (as the Move Log does).
+        /// </summary>
+        private IReadOnlyDictionary<PlayerId, string> LastMoveTagsFor(PlayerId viewer)
+        {
+            var seen = _seenEvents[viewer.Index];
+            var played = Math.Max(0, seen.Count - _eventsToPlay.Count);
+            var cached = _lastMoveTags[viewer.Index];
+            if (cached.Tags != null && cached.Played == played) return cached.Tags;
+
+            var tags = new MovePhrasing(Spectating ? (PlayerId?)null : viewer, _names).LastMoveTags(seen.Take(played));
+            _lastMoveTags[viewer.Index] = (played, tags);
+            return tags;
+        }
+
+        /// <summary>
+        /// The Turn Recap of <paramref name="viewer"/>: the opponents' moves among the events that have played since the viewer's
+        /// previous turn ended (or since the game started), once the viewer's turn has started and until they close it or
+        /// play. Null when none moved, with the Action Summary setting off, in the Spectator View and in a Tutorial Game.
+        /// </summary>
+        private TurnRecap TurnRecapFor(PlayerId viewer)
+        {
+            if (!_actionSummaryOn || Spectating || _isTutorialGame || IsAI(viewer) || _game.Outcome != null
+                || _recapClosed[viewer.Index] || _game.ActivePlayer != viewer)
+                return null;
+
+            var seen = _seenEvents[viewer.Index];
+            var played = Math.Max(0, seen.Count - _eventsToPlay.Count);
+            var cached = _turnRecaps[viewer.Index];
+            if (cached.Played == played && played > 0) return cached.Recap;
+
+            var since = 0;
+            for (var i = played - 1; i >= 0 && since == 0; i--)
+                if (seen[i] is TurnEnded ended && ended.Player == viewer) since = i + 1;
+            var slice = seen.Skip(since).Take(played - since).ToArray();
+            var turnStarted = slice.OfType<TurnStarted>().Any(e => e.Player == viewer);
+            var recap = turnStarted ? TurnRecap.Of(new MovePhrasing(viewer, _names).MovesOf(slice), viewer) : null;
+            _turnRecaps[viewer.Index] = (played, recap);
+            return recap;
+        }
+
+        /// <summary>The viewer closes the Turn Recap, by a click on it or its ×; it stays closed until their next turn starts.</summary>
+        public void DismissTurnRecap()
+        {
+            if (Screen.TurnRecap == null) return;
+            _recapClosed[Screen.Viewer.Index] = true;
+            Refresh();
+        }
+
         /// <summary>How many of the last lines of every Move Log belong to the events still to play.</summary>
         private int LinesToPlay => _eventsToPlay.Count(e => Notifications.Describe(e, _names) != null);
 
@@ -1008,7 +1120,8 @@ namespace StarCartel.Interaction
         private IReadOnlyList<ActionSummary> SummariesToPlay(PlayerId viewer)
         {
             if (!_actionSummaryOn || Spectating || _eventsToPlay.Count == 0) return NoSummaries;
-            return ActionSummaries.Of(_eventsToPlay, viewer, _names, _payments, _moveLogs[viewer.Index].Count - LinesToPlay);
+            return ActionSummaries.Of(_eventsToPlay, viewer, _names, _payments, _moveLogs[viewer.Index].Count - LinesToPlay,
+                gameEvent => _beforeAfterLines.TryGetValue(gameEvent, out var line) ? line : null);
         }
 
         /// <summary>
@@ -1315,6 +1428,27 @@ namespace StarCartel.Interaction
                 else continue;
                 offers.Add(new SystemTaxOffer(target.System.Value, view.TaxLevyAmount(viewer, target.System.Value, _chosen.Count), payers, _chosen.Count));
             }
+            return offers.OrderByDescending(offer => offer.Tax).ToArray();
+        }
+
+        private IReadOnlyList<PlayerPaymentOffer> PlayerPaymentOffers(PlayerView view)
+        {
+            var offers = new List<PlayerPaymentOffer>();
+            var isBounty = view.Hand.Any(c => c.InstanceId == _selectedCard && c.Definition.ActionType == ActionType.Bounty);
+            foreach (var target in _targets)
+            {
+                if (!(target.Player is PlayerId player)) continue;
+                int owed;
+                if (target.Command is PlayTaxLevy levy)
+                    owed = view.TaxLevyAmount(levy.Player, levy.System, _chosen.Count);
+                else if (isBounty && target.Command is PlayAction)
+                    owed = CoreInfo.BountyAmount;
+                else
+                    continue;
+
+                var tableValue = _game.PayableCards(player).Sum(c => c.Definition.CashValue);
+                offers.Add(new PlayerPaymentOffer(player, owed, Math.Min(owed, tableValue)));
+            }
             return offers;
         }
 
@@ -1564,7 +1698,7 @@ namespace StarCartel.Interaction
             var vault = hidden ? NoVaultCards : view.Vaults[viewer].OrderByDescending(c => c.Definition.CashValue).ToArray();
 
             Screen = new ScreenModel(viewer, view, _names, _difficulties,
-                hidden ? NoOpponents : OpponentTables(view),
+                hidden ? NoOpponents : OpponentTables(view, LastMoveTagsFor(viewer)),
                 received.Count == 0 ? vault : vault.Where(c => !received.Contains(c.InstanceId)).ToArray(),
                 hidden ? NoHandCards : UpdateHandOrder(view),
                 _autoSorts[viewer.Index],
@@ -1594,7 +1728,8 @@ namespace StarCartel.Interaction
                 decision == null ? null : PanelText(view),
                 shieldsWindow && _tutorial == null ? ShieldsWindowSeconds - _shieldsWindowTime : (float?)null,
                 _timed is { } timed ? SecondsLeft(timed) : (int?)null,
-                _eventsToPlay, playing && _speedUpHeld ? PlaybackSpeed.Fast : PlaybackSpeed.Normal, hidden, inputLocked, _rejection,
+                _eventsToPlay, playing && _speedUpHeld && _game.Outcome?.Ending != GameEnding.ThreeCompleteSystems
+                    ? PlaybackSpeed.Fast : PlaybackSpeed.Normal, hidden, inputLocked, _rejection,
                 playing ? null : WinnerScreenFor(view),
                 waitingOnAI,
                 aiStepDue,
@@ -1631,7 +1766,9 @@ namespace StarCartel.Interaction
                 tutorialComplete: tutorialComplete && !playing,
                 systemTaxOffers: choosing && !hidden ? SystemTaxOffers(view, viewer) : null,
                 confirmationHint: ConfirmationHintFor(view),
-                raiseShieldsDisabledReason: RaiseShieldsDisabledReason(view, shield, canRaiseShields));
+                raiseShieldsDisabledReason: RaiseShieldsDisabledReason(view, shield, canRaiseShields),
+                playerPaymentOffers: choosing && !hidden ? PlayerPaymentOffers(view) : null,
+                turnRecap: hidden ? null : TurnRecapFor(viewer));
 
             EndTurnIfNothingElseLeft();
         }
@@ -1718,7 +1855,7 @@ namespace StarCartel.Interaction
         /// <summary>
         /// Every opponent's Table in <paramref name="view"/>, in turn order from the player after its viewer.
         /// </summary>
-        private static IReadOnlyList<OpponentTable> OpponentTables(PlayerView view)
+        private static IReadOnlyList<OpponentTable> OpponentTables(PlayerView view, IReadOnlyDictionary<PlayerId, string> lastMoveTags)
         {
             var count = view.Tables.Count;
             return Enumerable.Range(1, count - 1)
@@ -1730,8 +1867,29 @@ namespace StarCartel.Interaction
                     view.Vaults[player].OrderByDescending(c => c.Definition.CashValue).ToArray(),
                     view.CountedCompleteSystems(player).Count,
                     player == view.ActivePlayer ? view.PlaysLeft : (int?)null,
-                    player == view.NextPlayer))
+                    player == view.NextPlayer,
+                    lastMoveTags.TryGetValue(player, out var lastMoveTag) ? lastMoveTag : null))
                 .ToArray();
+        }
+
+        /// <summary>
+        /// Remembers the line that tells how the game was won when this batch of events ends it, and keeps the public transfer
+        /// events (steals, swaps, payments) while the receiver decides where to place a received Planet, so that line can name them.
+        /// </summary>
+        private void RecordWinningMove(IReadOnlyList<GameEvent> events)
+        {
+            if (events.LastOrDefault() is GameEnded ended && ended.Outcome.Ending == GameEnding.ThreeCompleteSystems)
+            {
+                var winner = ended.Outcome.Winners[0];
+                // The result model shows the winner's Table, but the line speaks to the person who was at the screen.
+                PlayerId? viewer = Spectating ? null : _atScreen ?? Screen.Viewer;
+                _winningMove = new MovePhrasing(viewer, _names).WinningMove(winner, events, _planetReceipts,
+                    _game.ViewFor(winner).CountedCompleteSystems(winner));
+            }
+            if (_game.PendingDecision is RoguePlanetDecision && _game.Outcome == null)
+                _planetReceipts.AddRange(events.Where(e => e is PlanetStolen || e is PlanetsSwapped || e is PaymentMade));
+            else
+                _planetReceipts.Clear();
         }
 
         /// <summary>The winner screen once the game is over, with each winner's Complete Systems; null before.</summary>
@@ -1743,7 +1901,7 @@ namespace StarCartel.Interaction
             var completeSystems = outcome.Winners.ToDictionary(p => p, view.CountedCompleteSystems);
             return new WinnerScreen(outcome.Winners, outcome.Ending, Prompts.Result(outcome, _names),
                 WinnerNote(view, outcome, completeSystems), completeSystems,
-                _game.Summary.Select(row => new WinnerSummaryRow(row, outcome.Winners.Contains(row.Player))).ToArray());
+                _game.Summary.Select(row => new WinnerSummaryRow(row, outcome.Winners.Contains(row.Player))).ToArray(), _winningMove);
         }
 
         /// <summary>The line under the winner screen's heading (see <see cref="WinnerScreen.Note"/>).</summary>

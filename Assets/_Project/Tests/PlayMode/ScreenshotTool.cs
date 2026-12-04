@@ -826,6 +826,72 @@ namespace StarCartel.Tests
         }
 
         /// <summary>
+        /// Saves paying from a crowded Vault (15 cards, six Planet Groups) as Value Stacks over the Planet row, with two 1-Crystal
+        /// cards picked: <c>Logs/screenshot-578-crowded-vault-landscape.png</c> and <c>Logs/screenshot-578-crowded-vault-portrait.png</c>.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesPayingFromACrowdedVault_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(2, seed: 7UL);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var cards = ValueStackScreenTests.Crowded().Vault.Where(c => c.Definition.CashValue == 1).Take(2).Select(c => c.InstanceId).ToArray();
+            var screen = ValueStackScreenTests.Crowded(cards);
+            IEnumerator CaptureTable(DevicePlatform platform, float dp, int width, int height, string fileName)
+            {
+                yield return Prepare(layout, platform, dp, width, height);
+                renderer.Render(screen, false);
+                yield return new WaitUntil(() => !renderer.PaymentMotionPlaying);
+                Canvas.ForceUpdateCanvases();
+                Snap(layout, width, height, fileName);
+            }
+            yield return CaptureTable(DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-578-crowded-vault-landscape.png");
+            yield return CaptureTable(DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-578-crowded-vault-portrait.png");
+        }
+
+        /// <summary>A hand of <paramref name="count"/> cards spread over the deck: Planets, Add-ons, actions, taxes and money, so every kind of badge and name plate shows.</summary>
+        private static Card[] MixedHand(int count)
+        {
+            var deck = DeckFactory.CreateDeck();
+            return Enumerable.Range(0, count).Select(i => new Card(1000 + i, deck[i * deck.Count / count])).ToArray();
+        }
+
+        /// <summary>
+        /// Saves the crowded hand in two rows and a small portrait hand's larger arc: a 9-card hand in landscape as
+        /// <c>Logs/screenshot-579-hand-9-landscape.png</c>, a 10-card and a 4-card hand in portrait as
+        /// <c>Logs/screenshot-579-hand-10-portrait.png</c> and <c>Logs/screenshot-579-hand-4-portrait.png</c>.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesTheTwoRowHand_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(2, seed: 7UL);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var showcase = HotSeatSession.Start(CommPodScreenTests.AdjacentCompleteMiniaturesGame(), openHands: true).Screen;
+            // Every card playable, as on the viewer's own turn: cards outside the selectable set are drawn dimmed.
+            ScreenModel WithCards(int count)
+            {
+                var hand = MixedHand(count);
+                return showcase.With(hand: hand, selectableCards: hand.Select(c => c.InstanceId).ToArray());
+            }
+            bool BannerGone() => GameObject.Find("Turn banner") == null;
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-579-hand-9-landscape.png",
+                () => renderer.Render(WithCards(9), false), ready: BannerGone);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-579-hand-10-portrait.png",
+                () => renderer.Render(WithCards(10), false), ready: BannerGone);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-579-hand-4-portrait.png",
+                () => renderer.Render(WithCards(4), false), ready: BannerGone);
+        }
+
+        /// <summary>
         /// Saves a Tip (the Dual Planet one) over the staged game screen as <c>Logs/screenshot-tip-landscape.png</c> and
         /// <c>Logs/screenshot-tip-portrait.png</c>.
         /// </summary>
@@ -885,13 +951,18 @@ namespace StarCartel.Tests
             // Step 2 with the play menu of its Money card open: the coach stands clear of the menu.
             var menu = TutorialWalkthrough.PlayToTheEnd(1);
             menu.SelectCard(menu.Screen.View.Hand.First(c => c.Definition.Id == "money.2").InstanceId);
+            // Steps 10 and 11 with the play menu of their card open: the Dual Planet's Star System choice, the Spy Satellite's play.
+            var dual = TutorialWalkthrough.PlayToTheEnd(9);
+            dual.SelectCard(dual.Screen.View.Hand.First(c => c.Definition.Id == "dual.andromeda-orion").InstanceId);
+            var spy = TutorialWalkthrough.PlayToTheEnd(10);
+            spy.SelectCard(spy.Screen.View.Hand.First(c => c.Definition.Id == "action.spy-satellite").InstanceId);
             void Show(HotSeatSession session)
             {
                 renderer.ReduceMotion = true;
                 renderer.OneCommPodAtATime = layout.Layout == ScreenLayout.Portrait;
                 renderer.Render(session.Screen, false);
             }
-            foreach (var (name, session) in new[] { ("first-step", first), ("menu", menu), ("paying", paying), ("complete", done) })
+            foreach (var (name, session) in new[] { ("first-step", first), ("menu", menu), ("paying", paying), ("step10", dual), ("step11", spy), ("complete", done) })
             {
                 yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, $"screenshot-tutorial-{name}-landscape.png", () => Show(session));
                 yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, $"screenshot-tutorial-{name}-portrait.png", () => Show(session));
@@ -951,24 +1022,30 @@ namespace StarCartel.Tests
 
         /// <summary>
         /// Saves the What just happened side card under the LOG pill as <c>Logs/screenshot-summary-card-landscape.png</c> and
-        /// <c>Logs/screenshot-summary-card-portrait.png</c>: Vex charged Player 1 with a Bounty and took two Planets.
+        /// <c>Logs/screenshot-summary-card-portrait.png</c>: paying Vex's Bounty changes the viewer's Vault and Draco.
         /// </summary>
         [UnityTest]
         public IEnumerator SavesTheSummaryCard_InLandscapeAndPortrait()
         {
             _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
             GameLaunch.Settings.ReduceMotion = true;
-            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ScreenShowcase));
-            SceneManager.LoadScene(GameLaunch.GameScene);
-            yield return null;
-            yield return null;
+            var names = new[] { "Vex", "Player 1" };
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.PaymentDue), names,
+                seats: new[] { SeatKind.AIPlayer, SeatKind.HumanPlayer });
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
             var layout = Object.FindFirstObjectByType<DeviceLayout>();
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
-            var deck = GameCore.DeckFactory.CreateDeck();
-            var planets = new[] { "planet.cygnus", "planet.lyra" }
-                .Select((id, i) => new GameCore.Card(900 + i, deck.First(d => d.Id == id))).ToArray();
-            var summary = new ActionSummary(new GameCore.TurnStarted(new GameCore.PlayerId(1)), new GameCore.PlayerId(1),
-                $"Vex charged you {Crystals.Format(5)} (Bounty) · Vault empty, you gave Cygnus and Lyra.", planets, 0);
+            var session = GameLaunch.Setup.Start(7UL);
+            foreach (var id in session.Screen.SelectableCards.ToArray())
+            {
+                session.ClickCard(id);
+                if (session.Screen.CanConfirm) break;
+            }
+            session.Confirm();
+            var summary = session.Screen.SummariesToPlay.Single();
+            Assert.IsNotEmpty(summary.BeforeAfter);
+            session.PlaybackFinished();
 
             foreach (var (platform, dp, width, height, file) in new[]
             {
@@ -977,13 +1054,90 @@ namespace StarCartel.Tests
             })
             {
                 yield return Prepare(layout, platform, dp, width, height);
-                renderer.SummaryCard.SetNames(new[] { "Player 1", "Vex", "Nyra", "Korr" });
+                renderer.Render(session.Screen, false);
                 renderer.SummaryCard.Clear();
                 renderer.SummaryCard.Offer(new[] { summary });
-                yield return new WaitForSecondsRealtime(0.6f);
+                var group = renderer.SummaryCard.GetComponent<CanvasGroup>();
+                yield return PlayModeWait.Until(() => renderer.SummaryCard.Shown == summary && group.alpha == 1f,
+                    "the Action Summary to appear");
                 Canvas.ForceUpdateCanvases();
                 Snap(layout, width, height, file);
             }
+        }
+
+        /// <summary>
+        /// #582: the Turn Recap under the LOG pill with seven opponent moves since the viewer's last turn, so five lines and
+        /// "+2 more · VIEW IN LOG", as <c>Logs/screenshot-582-turn-recap-landscape.png</c> and <c>-portrait.png</c>.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesTheTurnRecap_WithTheFurtherCount_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            var names = new[] { "Tuna", "Vex", "Nyra", "Korr", "Zael" };
+            var seats = Enumerable.Range(0, 5).Select(i => i == 0 ? SeatKind.HumanPlayer : SeatKind.AIPlayer).ToArray();
+            GameLaunch.Setup = new GameSetup(5, names, seed: 7UL, seats: seats);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var session = GameLaunch.Setup.Start(7UL);
+            session.PlaybackFinished();
+            var lines = new (int Seat, string Line)[]
+            {
+                (1, $"Vex · Bounty → you · you paid {Crystals.Format(3)}"),
+                (1, "Vex · placed Orion"),
+                (2, "Nyra · Spy Satellite → Korr · took Lyra"),
+                (3, $"Korr · Regional Tax Levy · Draco {Crystals.Format(3)} each"),
+                (4, "Zael · System Invasion → Vex · took Cygnus"),
+                (4, $"Zael · put {Crystals.Format(3)} in the Vault"),
+                (4, "Zael · drew 2 cards"),
+            };
+            var recap = TurnRecap.Of(lines.Select(l => new PhrasedMove(new PlayerId(l.Seat), new GameEvent[0], "TAG", l.Line)), new PlayerId(0));
+            Assert.AreEqual(2, recap.MoreCount);
+
+            foreach (var (platform, dp, width, height, file) in new[]
+            {
+                (DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-582-turn-recap-landscape.png"),
+                (DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-582-turn-recap-portrait.png"),
+            })
+            {
+                yield return Prepare(layout, platform, dp, width, height);
+                renderer.Render(session.Screen, false);
+                renderer.TurnRecapPanel.Set(recap, names);
+                yield return PlayModeWait.Until(() => renderer.TurnRecapPanel.IsOpen, "the Turn Recap to open");
+                Canvas.ForceUpdateCanvases();
+                Snap(layout, width, height, file);
+            }
+        }
+
+        /// <summary>#581: four Comm Pods with Last Move Tags, one of them acting (its turn has just started, so it has no tag yet).</summary>
+        [UnityTest]
+        public IEnumerator SavesTheLastMoveTags_OnFourCommPods_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            var names = new[] { "Tuna", "Vex", "Nyra", "Korr", "Zael" };
+            var difficulties = new[] { Difficulty.Normal, Difficulty.Easy, Difficulty.Normal, Difficulty.Hard, Difficulty.Normal };
+            GameLaunch.Setup = new GameSetup(5, names, seed: 7UL, difficulties: difficulties);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var seats = Enumerable.Range(0, 5).Select(i => i == 0 ? SeatKind.HumanPlayer : SeatKind.AIPlayer).ToArray();
+            var tags = new[] { "BOUNTY → YOU", "SPY SATELLITE → KORR", "TAX LEVY · DRACO", "SYSTEM INVASION → NYRA" };
+
+            void Redraw()
+            {
+                renderer.OneCommPodAtATime = layout.Layout == ScreenLayout.Portrait;
+                var session = HotSeatSession.Start(CommPodScreenTests.OpponentsAtMatchPoint(5), names, openHands: true, seats: seats, difficulties: difficulties);
+                // Korr (seat 3) is acting: their turn has just started, so their pod carries no tag.
+                renderer.Render(CommPodScreenTests.WithLastMoveTags(session.Screen, tags, active: new PlayerId(3)), false);
+            }
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-581-last-move-tags-landscape.png", Redraw,
+                ready: () => GameObject.Find("Turn banner") == null);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-581-last-move-tags-portrait.png", Redraw,
+                ready: () => GameObject.Find("Turn banner") == null);
         }
 
         [UnityTest]
@@ -1055,6 +1209,26 @@ namespace StarCartel.Tests
             }
             yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-player-choice-landscape.png", Redraw);
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-player-choice-portrait.png", Redraw);
+        }
+
+        [UnityTest]
+        public IEnumerator SavesTheBountyPlayerChoice_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            var scenario = Scenarios.Find(Scenarios.ActionsToPlay);
+            GameLaunch.Setup = new GameSetup(scenario, openHands: true);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var session = HotSeatSession.Start(scenario, openHands: true);
+            session.SelectCard(session.Screen.Hand.Single(c => c.Definition.Id == "action.bounty").InstanceId);
+            session.ChoosePlay(0);
+
+            void Redraw() => renderer.Render(session.Screen, false);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-bounty-choice-landscape.png", Redraw);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-bounty-choice-portrait.png", Redraw);
         }
 
         /// <summary>A Spy Satellite choosing its target: the lit and dimmed Comm Pods, then the lit pod zoomed, for comparison with mockup tab 15 C.</summary>
@@ -1362,6 +1536,37 @@ namespace StarCartel.Tests
 
             yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-payment-table-landscape.png", Redraw, ready: Ready);
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-payment-table-portrait.png", Redraw, ready: Ready);
+        }
+
+        /// <summary>
+        /// Saves the viewer's Payment Ledger after Auto-Pick, with the recommended card chosen and Raise Shields
+        /// still available, as <c>Logs/screenshot-577-auto-pick-{landscape,portrait}.png</c>.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesAutoPickInThePaymentLedger_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            var scenario = Scenarios.Find(Scenarios.ShieldChainReady);
+            GameLaunch.Setup = new GameSetup(scenario, openHands: true);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+
+            var game = scenario.CreateGame();
+            var bounty = game.ViewFor(new PlayerId(0)).Hand.Single(c => c.Definition.ActionType == ActionType.Bounty);
+            Assert.IsTrue(game.Execute(new PlayAction(new PlayerId(0), bounty.InstanceId, new PlayerId(1))).Accepted);
+            var session = HotSeatSession.Start(game, new[] { "Vex", "Nyra", "Korr" }, openHands: true);
+            Assert.IsTrue(session.Screen.CanAutoPickPayment);
+            session.AutoPickPayment();
+            Assert.IsTrue(session.Screen.CanConfirm);
+            Assert.IsTrue(session.Screen.CanRaiseShields);
+
+            void Redraw() => renderer.Render(session.Screen, false);
+            bool Ready() => renderer.Ledger?.ViewerRow != null && !renderer.PaymentMotionPlaying;
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-577-auto-pick-landscape.png", Redraw, ready: Ready);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-577-auto-pick-portrait.png", Redraw, ready: Ready);
         }
 
         /// <summary>
@@ -1910,6 +2115,29 @@ namespace StarCartel.Tests
                 yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, $"screenshot-tax-choice-{levy.Item1}-landscape.png", Redraw);
                 yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, $"screenshot-tax-choice-{levy.Item1}-portrait.png", Redraw);
             }
+        }
+
+        [UnityTest]
+        public IEnumerator SavesTheWinningMoveOnTheWinnerScreen()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            var scenario = Scenarios.Find(Scenarios.OneMoveFromWinning);
+            GameLaunch.Setup = new GameSetup(scenario, new[] { "Korr", "Nyra" }, openHands: true);
+            yield return PlayModeWait.OpenGameScene();
+
+            var session = HotSeatSession.Start(scenario, new[] { "Korr", "Nyra" }, openHands: true);
+            var draco = session.Screen.View.Hand.Single(c => c.Definition.Id == "planet.draco");
+            session.SelectCard(draco.InstanceId);
+            session.ChoosePlay(session.Screen.PlayOptions.Select(o => o.Label).ToList().IndexOf("Place in Draco"));
+            session.PlaybackFinished();
+            Assert.AreEqual("You completed Draco", session.Screen.WinnerScreen.WinningMove);
+
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            void Redraw() => renderer.Render(session.Screen, false);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-584-winner-line-landscape.png", Redraw);
         }
 
         [UnityTest]

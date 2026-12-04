@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using StarCartel.GameCore;
@@ -18,7 +19,7 @@ namespace StarCartel.Interaction
         /// Log of the line of the first of <paramref name="events"/>.
         /// </summary>
         public static IReadOnlyList<ActionSummary> Of(IReadOnlyList<GameEvent> events, PlayerId viewer,
-            IReadOnlyList<string> names, PaymentBreakdown payments, int firstLogIndex)
+            IReadOnlyList<string> names, PaymentBreakdown payments, int firstLogIndex, Func<GameEvent, string> beforeAfterOf = null)
         {
             var summaries = new List<ActionSummary>();
             var logIndex = firstLogIndex;
@@ -26,7 +27,8 @@ namespace StarCartel.Interaction
             {
                 var summary = SummaryOf(gameEvent, viewer, names, payments);
                 if (summary != null)
-                    summaries.Add(new ActionSummary(gameEvent, summary.Value.Actor, summary.Value.Text, summary.Value.Cards, logIndex));
+                    summaries.Add(new ActionSummary(gameEvent, summary.Value.Actor, summary.Value.Text, summary.Value.Cards,
+                        logIndex, beforeAfterOf?.Invoke(gameEvent)));
                 if (Notifications.Describe(gameEvent, names) != null) logIndex++;
             }
             return summaries;
@@ -103,7 +105,7 @@ namespace StarCartel.Interaction
         }
 
         /// <summary>A card handed over in payment: a Planet by its Star System ("Lyra", "Cygnus / Lyra"), an add-on by its name.</summary>
-        private static string Given(Card card) =>
+        internal static string Given(Card card) =>
             card.Definition.IsPlanet
                 ? string.Join(" / ", card.Definition.Systems.Select(Notifications.System))
                 : Notifications.CardName(card);

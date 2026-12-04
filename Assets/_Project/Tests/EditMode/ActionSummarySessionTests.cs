@@ -44,12 +44,46 @@ namespace StarCartel.Tests
             session.Confirm();
 
             var summary = session.Screen.SummariesToPlay.Single();
+            Assert.AreEqual(Crystals.ToTmp("Your Vault 5 Cr → 0 Cr"), summary.BeforeAfter);
             Assert.AreEqual(Crystals.ToTmp("Vex charged you 5 Cr (Bounty) · you paid 3 Cr and 2 Cr."), summary.Text);
             Assert.AreEqual(P1, summary.Actor);
             CollectionAssert.AreEquivalent(new[] { Money3, Money2 }, summary.Cards.Select(c => c.Definition));
             session.PlaybackFinished();
             StringAssert.Contains("paid Vex", session.Screen.MoveLog[summary.LogIndex]);
             CollectionAssert.IsEmpty(session.Screen.SummariesToPlay, "Played summaries are not offered again.");
+        }
+
+        [TestCase(ActionType.SpySatellite, "Your Andromeda 2/3 → 1/3 · Vex's 0/3 → 1/3")]
+        [TestCase(ActionType.PlanetSwap, "Your Andromeda 2/3 → 1/3 · Your Draco 0/2 → 1/2")]
+        [TestCase(ActionType.SystemInvasion, "Your Systems 1 → 0")]
+        public void APlanetActionAgainstTheViewer_ShowsWhatChanged(ActionType action, string expected)
+        {
+            var actionCard = action == ActionType.SpySatellite ? SpySatellite
+                : action == ActionType.PlanetSwap ? PlanetSwap : SystemInvasion;
+            var planet = action == ActionType.SystemInvasion ? Draco : Andromeda;
+            var system = action == ActionType.SystemInvasion ? StarSystemId.Draco : StarSystemId.Andromeda;
+            var game = GameWhere(new[] { planet, planet }, new[] { actionCard, Draco });
+            var first = InHand(game, P0, planet).InstanceId;
+            GameAssert.Accepted(game, new PlacePlanet(P0, first, system));
+            GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, planet).InstanceId, system));
+            GameAssert.Accepted(game, new EndTurn(P0));
+
+            var actionId = InHand(game, P1, actionCard).InstanceId;
+            var given = InHand(game, P1, Draco).InstanceId;
+            if (action == ActionType.PlanetSwap)
+                GameAssert.Accepted(game, new PlacePlanet(P1, given, StarSystemId.Draco));
+            Command play = action switch
+            {
+                ActionType.SpySatellite => new PlaySpySatellite(P1, actionId, first),
+                ActionType.PlanetSwap => new PlayPlanetSwap(P1, actionId, given, first),
+                _ => new PlaySystemInvasion(P1, actionId, first)
+            };
+            GameAssert.Accepted(game, play);
+            var session = HotSeatSession.Start(game, Names, seats: new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer });
+
+            session.AcceptAction();
+
+            Assert.AreEqual(expected, session.Screen.SummariesToPlay.Single().BeforeAfter);
         }
 
         /// <summary>Plays out Vex's Bounty and pays it with the whole Vault.</summary>

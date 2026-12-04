@@ -2,6 +2,7 @@ using System.Collections;
 using System.Linq;
 using System.Reflection;
 using NUnit.Framework;
+using StarCartel.GameCore;
 using StarCartel.Interaction;
 using StarCartel.Presentation;
 using TMPro;
@@ -42,6 +43,33 @@ namespace StarCartel.Tests
             if (held) Release(_keyboard.spaceKey);
             yield return null;
             result[0] = MoveLogLines() - before;
+        }
+
+        [UnityTest]
+        public IEnumerator HoldingSpace_LeavesTheWinningMoveAtNormalSpeed_AndShowsHowTheAIWon()
+        {
+            var scenario = Scenarios.Find(Scenarios.OneMoveFromWinning);
+            GameLaunch.Setup = new GameSetup(scenario, new[] { "Korr", "Nyra" },
+                seats: new[] { SeatKind.AIPlayer, SeatKind.HumanPlayer });
+            yield return PlayModeWait.LoadGameScene();
+            _keyboard = InputSystem.AddDevice<Keyboard>();
+            Press(_keyboard.spaceKey);
+
+            var game = Object.FindFirstObjectByType<GameScreen>();
+            var session = (HotSeatSession)typeof(GameScreen).GetField("_session", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(game);
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            yield return PlayModeWait.Until(() => session.Screen.EventsToPlay.OfType<GameEnded>().Any(),
+                "the AI's winning move to start playing");
+
+            Assert.AreEqual(PlaybackSpeed.Normal, session.Screen.Playback);
+            var started = Time.time;
+            yield return PlayModeWait.Until(() => session.Screen.WinnerScreen != null, "the winner screen");
+            Assert.Greater(Time.time - started, 0.5f, "The winning play remains visible while Space is held.");
+            Assert.IsTrue(_keyboard.spaceKey.isPressed);
+            var labels = renderer.GetComponentsInChildren<TMP_Text>();
+            var result = labels.Single(text => text.text == "with 3 Complete Systems");
+            var move = labels.Single(text => text.text == "Korr completed Draco");
+            Assert.Less(move.rectTransform.position.y, result.rectTransform.position.y);
         }
 
         [UnityTest]

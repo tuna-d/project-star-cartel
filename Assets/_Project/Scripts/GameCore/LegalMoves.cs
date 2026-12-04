@@ -143,17 +143,36 @@ namespace StarCartel.GameCore
         /// keeping as many Planets on the Table as that allows and then paying with as few cards as it allows; all of
         /// <see cref="Cards"/> when they are worth less.
         /// </summary>
-        public IReadOnlyList<Card> Cheapest()
+        public IReadOnlyList<Card> Cheapest() => Cheapest(Cards, Amount);
+
+        /// <summary>
+        /// The cheapest covering payment from the payer's Vault. When the Vault is short, gives the whole Vault
+        /// and the cheapest Table cards that cover the rest, or everything when the payer cannot cover the debt.
+        /// </summary>
+        public IReadOnlyList<Card> AutoPick(IReadOnlyList<Card> vault)
         {
-            if (Value <= Amount) return Cards.Where(c => Value < Amount || c.Definition.CashValue > 0).ToArray();
+            if (Value < Amount) return Cards.ToArray();
+            var vaultIds = new HashSet<int>(vault.Select(c => c.InstanceId));
+            var vaultCards = Cards.Where(c => vaultIds.Contains(c.InstanceId)).ToArray();
+            var vaultValue = vaultCards.Sum(c => c.Definition.CashValue);
+            if (vaultValue >= Amount) return Cheapest(vaultCards, Amount);
+
+            var tableCards = Cards.Where(c => !vaultIds.Contains(c.InstanceId)).ToArray();
+            return vaultCards.Concat(Cheapest(tableCards, Amount - vaultValue)).ToArray();
+        }
+
+        private static IReadOnlyList<Card> Cheapest(IReadOnlyList<Card> cards, int amount)
+        {
+            var available = cards.Sum(c => c.Definition.CashValue);
+            if (available <= amount) return cards.Where(c => available < amount || c.Definition.CashValue > 0).ToArray();
             // For each total, the best cards found so far that add up to exactly it; null for a total not reached yet.
-            var best = new List<Card>[Value + 1];
+            var best = new List<Card>[available + 1];
             best[0] = new List<Card>();
-            foreach (var card in Cards)
+            foreach (var card in cards)
             {
                 var value = card.Definition.CashValue;
                 if (value == 0) continue;
-                for (var total = Value; total >= value; total--)
+                for (var total = available; total >= value; total--)
                 {
                     var without = best[total - value];
                     if (without == null) continue;
@@ -161,7 +180,7 @@ namespace StarCartel.GameCore
                     if (best[total] == null || IsBetter(with, best[total])) best[total] = with;
                 }
             }
-            return Enumerable.Range(Amount, Value - Amount + 1).Select(total => best[total]).First(cards => cards != null);
+            return Enumerable.Range(amount, available - amount + 1).Select(total => best[total]).First(pick => pick != null);
         }
 
         /// <summary>Whether paying with <paramref name="cards"/> keeps more Planets than <paramref name="other"/> of the same total, or uses fewer cards.</summary>

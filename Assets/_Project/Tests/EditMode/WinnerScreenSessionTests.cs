@@ -60,8 +60,10 @@ namespace StarCartel.Tests
         {
             var session = SessionWhereP0IsOneMoveFromWinning(out var lastDraco);
 
+            session.SetSpeedUpHeld(true);
             PlaceInDraco(session, lastDraco);
 
+            Assert.AreEqual(PlaybackSpeed.Normal, session.Screen.Playback);
             Assert.IsTrue(session.Screen.EventsToPlay.OfType<GameEnded>().Any());
             Assert.IsNull(session.Screen.WinnerScreen);
 
@@ -73,7 +75,20 @@ namespace StarCartel.Tests
             Assert.AreEqual(GameEnding.ThreeCompleteSystems, winner.Ending);
             Assert.AreEqual("Ada wins!", winner.Title);
             Assert.AreEqual("with 3 Complete Systems", winner.Note);
+            Assert.AreEqual("You completed Draco", winner.WinningMove);
             Assert.IsFalse(session.Screen.ShowsHandoffScreen);
+        }
+
+        [Test]
+        public void AnAIThatWinsByPlacingAPlanet_IsNamedOnTheWinnerScreen()
+        {
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.OneMoveFromWinning), Names,
+                seats: new[] { SeatKind.AIPlayer, SeatKind.HumanPlayer });
+
+            session.StepAI();
+            session.PlaybackFinished();
+
+            Assert.AreEqual("Ada completed Draco", session.Screen.WinnerScreen.WinningMove);
         }
 
         [Test]
@@ -112,18 +127,21 @@ namespace StarCartel.Tests
             Assert.AreEqual(DecisionPanel.None, screen.Panel);
         }
 
-        [Test]
-        public void AGameWonByAnotherPlayersPayment_ShowsTheWinnerScreenForTheWinner()
+        [TestCase(false, "Ada completed Draco with your payment")]
+        [TestCase(true, "You completed Draco with Grace's payment")]
+        public void AGameWonByAnotherPlayersPayment_ShowsTheWinnerScreenForTheWinner(bool onRogue, string expected)
         {
-            // P1 pays P0's Bounty with the Draco Planet that completes P0's third Complete System.
-            var game = GameWhere(new[] { Lyra, Lyra, Phoenix, Phoenix, Draco, Bounty }, new[] { Draco });
+            // P1's Draco completes the third system, either on receipt or by joining an Unassigned Rogue Planet.
+            var game = GameWhere(new[] { Lyra, Lyra, Phoenix, Phoenix, onRogue ? Rogue : Draco, Bounty }, new[] { Draco });
             foreach (var planet in new[] { Lyra, Lyra, Phoenix })
                 GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, planet).InstanceId, planet.Systems[0]));
             GameAssert.Accepted(game, new EndTurn(P0));
             GameAssert.Accepted(game, new PlacePlanet(P1, InHand(game, P1, Draco).InstanceId, StarSystemId.Draco));
             GameAssert.Accepted(game, new EndTurn(P1));
-            foreach (var planet in new[] { Phoenix, Draco })
-                GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, planet).InstanceId, planet.Systems[0]));
+            GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, Phoenix).InstanceId, StarSystemId.Phoenix));
+            var setupPlanet = onRogue ? Rogue : Draco;
+            GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, setupPlanet).InstanceId,
+                onRogue ? null : StarSystemId.Draco));
             GameAssert.Accepted(game, new PlayAction(P0, InHand(game, P0, Bounty).InstanceId, P1));
             GameAssert.Accepted(game, new DeclineShields(P1));
             var session = HotSeatSession.Start(game, Names);
@@ -134,11 +152,61 @@ namespace StarCartel.Tests
             session.Confirm();
             session.PlaybackFinished();
 
+            if (onRogue)
+            {
+                session.ConfirmHandoff();
+                session.PlaybackFinished();
+                Assert.AreEqual(DecisionPanel.RoguePlanet, session.Screen.Panel);
+                session.PlaceReceivedPlanet(true);
+                session.PlaybackFinished();
+            }
+
             var screen = session.Screen;
             Assert.IsFalse(screen.ShowsHandoffScreen);
             CollectionAssert.AreEqual(new[] { P0 }, screen.WinnerScreen.Winners);
             Assert.AreEqual("Ada wins!", screen.WinnerScreen.Title);
+            Assert.AreEqual(expected, screen.WinnerScreen.WinningMove);
             Assert.AreEqual(3, screen.WinnerScreen.CompleteSystems[P0].Count);
+        }
+
+        [TestCase(ActionType.SpySatellite, "Ada won with Spy Satellite on your Draco")]
+        [TestCase(ActionType.PlanetSwap, "Ada won with Planet Swap on your Draco")]
+        [TestCase(ActionType.SystemInvasion, "Ada won with System Invasion on your Draco")]
+        public void AWinningAction_NamesTheActionAndTheTargetSystem(ActionType action, string expected)
+        {
+            var actionCard = action == ActionType.SpySatellite ? SpySatellite
+                : action == ActionType.PlanetSwap ? PlanetSwap : SystemInvasion;
+            var game = GameWhere(new[] { Lyra, Lyra, Phoenix, Phoenix, Draco, Orion, actionCard },
+                action == ActionType.SystemInvasion ? new[] { Draco, Draco } : new[] { Draco });
+            foreach (var planet in new[] { Lyra, Lyra, Phoenix })
+                GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, planet).InstanceId, planet.Systems[0]));
+            GameAssert.Accepted(game, new EndTurn(P0));
+            GameAssert.Accepted(game, new PlacePlanet(P1, InHand(game, P1, Draco).InstanceId, StarSystemId.Draco));
+            if (action == ActionType.SystemInvasion)
+                GameAssert.Accepted(game, new PlacePlanet(P1, InHand(game, P1, Draco).InstanceId, StarSystemId.Draco));
+            GameAssert.Accepted(game, new EndTurn(P1));
+            foreach (var planet in new[] { Phoenix, Draco, Orion })
+                GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, planet).InstanceId, planet.Systems[0]));
+            GameAssert.Accepted(game, new EndTurn(P0));
+            PassP1sTurn(game);
+
+            var card = InHand(game, P0, actionCard).InstanceId;
+            var draco = game.ViewFor(P0).Tables[P1].Single().Cards[0].InstanceId;
+            var orion = game.ViewFor(P0).Tables[P0].Single(g => g.System == StarSystemId.Orion).Cards[0].InstanceId;
+            Command play = action switch
+            {
+                ActionType.SpySatellite => new PlaySpySatellite(P0, card, draco),
+                ActionType.PlanetSwap => new PlayPlanetSwap(P0, card, orion, draco),
+                _ => new PlaySystemInvasion(P0, card, draco)
+            };
+            GameAssert.Accepted(game, play);
+            var session = HotSeatSession.Start(game, Names);
+            session.ConfirmHandoff();
+
+            session.AcceptAction();
+            session.PlaybackFinished();
+
+            Assert.AreEqual(expected, session.Screen.WinnerScreen.WinningMove);
         }
 
         [Test]
@@ -156,6 +224,7 @@ namespace StarCartel.Tests
             Assert.IsFalse(screen.ShowsHandoffScreen);
             Assert.AreEqual(P1, screen.Viewer);
             Assert.AreEqual(GameEnding.DeckExhaustion, screen.WinnerScreen.Ending);
+            Assert.IsNull(screen.WinnerScreen.WinningMove);
             CollectionAssert.AreEqual(new[] { P1 }, screen.WinnerScreen.Winners);
             CollectionAssert.AreEqual(new[] { P0, P1 }, screen.WinnerScreen.Summary.Select(r => r.Player));
             CollectionAssert.AreEqual(new[] { false, true }, screen.WinnerScreen.Summary.Select(r => r.IsWinner));

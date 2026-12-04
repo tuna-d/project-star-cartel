@@ -41,6 +41,12 @@ namespace StarCartel.Presentation
         private const float FloorColumnGapShare = 1f / 3f;
         private const float FloorMinColumnGap = Tokens.Space.S;
 
+        /// <summary>
+        /// The widest gap between two columns laid out under the Payment Ledger. Their headers (a name and "held / size") are wider than
+        /// the small cards of a crowded Table, so the columns spread out to give each header its room.
+        /// </summary>
+        private const float PaymentColumnGapMax = 100f;
+
         /// <summary>How far a Complete System's glow reaches out from its stack at the full card scale, before the column gap limits it.</summary>
         private const float FloorRimReach = 10f;
 
@@ -147,6 +153,7 @@ namespace StarCartel.Presentation
             ClearArea(tableArea);
             _floorColumns.Clear();
             _paymentVaultColumn = null;
+            _paymentStacks.Clear();
             _heldColumnParts.Clear();
 
             var floor = Ui.Rect("Holo Floor", tableArea);
@@ -185,14 +192,26 @@ namespace StarCartel.Presentation
 
         }
 
+        /// <summary>
+        /// The least and the greatest step between the cards of a column, in card pixels. The Table laid out for a payment
+        /// (<paramref name="revealingPlates"/>) steps by the reveal of a name plate on top; the Holo Floor by <see cref="FloorCardStep"/>.
+        /// The least never exceeds the greatest.
+        /// </summary>
+        internal static (float Min, float Max) CardStepRange(bool revealingPlates)
+        {
+            var max = revealingPlates ? Mathf.Max(FloorCardStep, CardView.PlateOnTopReveal) : FloorCardStep;
+            return (revealingPlates ? CardView.PlateOnTopReveal : FloorCardStep, max);
+        }
+
         /// <summary>The sizes the columns are drawn at for one Holo Floor: every column shares one card scale, shrunk to fit.</summary>
         private readonly struct FloorGeometry
         {
-            public readonly float Scale, FullScale, Step, Pitch, Gap, LabelHeight, RowHeight, Top, LabelGap, TaxLineHeight;
+            public readonly float Scale, FullScale, Step, Pitch, Gap, LabelHeight, RowHeight, Top, LabelGap, TaxLineHeight, ReflectionRoom;
 
             private FloorGeometry(float scale, float fullScale, float step, float pitch, float gap, float labelHeight, float rowHeight, float top,
-                float labelGap, float taxLineHeight)
+                float labelGap, float taxLineHeight, float reflectionRoom)
             {
+                ReflectionRoom = reflectionRoom;
                 Scale = scale;
                 FullScale = fullScale;
                 Gap = gap;
@@ -223,7 +242,7 @@ namespace StarCartel.Presentation
             /// <summary>The height of a column of <paramref name="slots"/> cards and outlines, label included.</summary>
             public float ColumnHeight(int slots) => StackTop + CardHeightScaled + Mathf.Max(0, slots - 1) * Step;
 
-            public float RowTop(int row) => Top + row * (RowHeight + FloorReflectionRoom + FloorRowGap);
+            public float RowTop(int row) => Top + row * (RowHeight + ReflectionRoom + FloorRowGap);
 
             public static int SlotsOf(FloorColumn column) => Mathf.Max(1, column.Stack.Count + column.Missing);
 
@@ -251,14 +270,16 @@ namespace StarCartel.Presentation
             {
                 var labelHeight = portrait ? FloorLabelHeightPortrait : FloorLabelHeightLandscape;
 
-                var rowHeight = (height - 2f * FloorPadding - rowCount * FloorReflectionRoom - (rowCount - 1) * FloorRowGap) / rowCount;
+                // Under the Payment Ledger the reflection lies where the cards in front slide to, so it takes no room of its own.
+                var reflectionRoom = accordion ? 0f : FloorReflectionRoom;
+                var rowHeight = (height - 2f * FloorPadding - rowCount * reflectionRoom - (rowCount - 1) * FloorRowGap) / rowCount;
                 var labelGap = FloorLabelGap + extraGap;
                 var taxLine = accordion ? 0f : TaxLineHeightFor(labelHeight) + FloorHeaderLineGap;
                 var stackRoom = rowHeight - labelHeight - taxLine - labelGap;
                 // With the accordion a column also has room below for the tail its cards slide to when the first is hovered:
                 // the drop, a share of a card's height, below where the last card rests.
                 var accordionTail = accordion && mostSlots > 1;
-                var drop = accordionTail ? CardHeight * PaymentAccordion.DropShare : 0f;
+                var drop = accordionTail ? CardHeight * PaymentAccordion.ReservedShare : 0f;
                 var byHeight = stackRoom / (CardHeight + drop + (mostSlots - 1) * CardView.PlateOnTopReveal);
                 var byWidth = (width - 2f * FloorPadding - (mostColumns - 1) * FloorMinColumnGap) / (CardWidth * mostColumns);
                 var scale = Mathf.Clamp(Mathf.Min(maxScale, byHeight, byWidth), FloorMinCardScale, maxScale);
@@ -270,20 +291,26 @@ namespace StarCartel.Presentation
                 // The cards spread as far as the room allows, never so close that a top strip hides.
                 float step;
                 if (mostSlots <= 1) step = 0f;
-                else step = Mathf.Clamp((stackRoom / scale - CardHeight - drop) / (mostSlots - 1), CardView.PlateOnTopReveal, FloorCardStep) * scale;
+                else
+                {
+                    var range = CardStepRange(accordion);
+                    step = Mathf.Clamp((stackRoom / scale - CardHeight - drop) / (mostSlots - 1), range.Min, range.Max) * scale;
+                }
                 // Columns stand a third of a card width apart; when they do not fit, the gap shrinks (down to its minimum)
                 // before the cards do, which is why the scale above only reckons with the minimum gap.
                 var columnWidth = CardWidth * scale;
                 var gap = FloorColumnGapShare * columnWidth;
+                // A header may reach over the room beside its column, so a lone column's does as well.
+                if (accordion) gap = Mathf.Max(gap, PaymentColumnGapMax);
                 if (mostColumns > 1)
                     gap = Mathf.Clamp((width - 2f * FloorPadding - mostColumns * columnWidth) / (mostColumns - 1), FloorMinColumnGap, gap);
                 var pitch = columnWidth + gap;
 
                 // The rows sit in the middle of the floor when they need less than all of it.
                 var content = labelHeight + taxLine + labelGap + CardHeight * scale + (mostSlots - 1) * step + drop * scale;
-                var used = rowCount * (content + FloorReflectionRoom) + (rowCount - 1) * FloorRowGap;
+                var used = rowCount * (content + reflectionRoom) + (rowCount - 1) * FloorRowGap;
                 var top = Mathf.Max(FloorPadding, (height - used) / 2f);
-                return new FloorGeometry(scale, maxScale, step, pitch, gap, labelHeight, content, top, labelGap, taxLine);
+                return new FloorGeometry(scale, maxScale, step, pitch, gap, labelHeight, content, top, labelGap, taxLine, reflectionRoom);
             }
         }
 

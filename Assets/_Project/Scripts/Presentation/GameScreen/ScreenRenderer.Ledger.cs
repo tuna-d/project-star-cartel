@@ -13,8 +13,8 @@ namespace StarCartel.Presentation
     /// The Payment Ledger of <see cref="ScreenRenderer"/>: one panel for every Tax Levy, Bounty and Galactic Gala, with the
     /// played card and a row per payer. Both orientations draw a compact glass strip below the Comm Pods. It draws
     /// what a <see cref="PaymentLedger"/> states and decides nothing; the <see cref="EventPlayer"/> flies the cards in and
-    /// out. While the viewer pays, their row holds the chosen cards, "Selected x / owes y", Pay, Undo and Raise Shields, and is the
-    /// Drop Zone for paying.
+    /// out. While the viewer pays, their row holds the chosen cards, "Selected x / owes y", Undo, Auto-Pick, Raise Shields
+    /// and Pay, and is the Drop Zone for paying.
     /// </summary>
     public sealed partial class ScreenRenderer
     {
@@ -36,7 +36,7 @@ namespace StarCartel.Presentation
         private const float LedgerPortraitPlayedScale = 0.24f;
         private const float LedgerNameWidthCap = 170f;
         private const float LedgerNameCardGap = 12f;
-        private const float LedgerUndoWidth = 100f, LedgerShieldsWidth = 230f, LedgerPayWidth = 240f;
+        private const float LedgerUndoWidth = 100f, LedgerAutoPickWidth = 160f, LedgerShieldsWidth = 230f, LedgerPayWidth = 240f;
         private const float LedgerButtonHeight = 44f;
         private const float LedgerViewerEdge = 16f;
         private const float LedgerProgressHeight = 6f;
@@ -445,7 +445,7 @@ namespace StarCartel.Presentation
         /// The viewer's row while they pay, in two tiers (docs/art/v0774-polish, tab 8, option 2). Top: their name,
         /// the cards picked so far as small cards each with a × that takes it back (nothing, no empty slots, until
         /// something is picked) and "Selected x / owes y" over a wide bar, gold until the picks cover the debt and green after.
-        /// Bottom, right-aligned 16 px apart: Undo, Raise Shields when it is offered and Pay, the largest, dimmed until
+        /// Bottom, right-aligned 16 px apart: Undo, Auto-Pick, Raise Shields when it is offered and Pay, the largest, dimmed until
         /// the picks cover the debt or every payable card is picked. Dropping a card on the row picks it.
         /// </summary>
         private void ShowViewerRow(ScreenModel screen, LedgerRow row, LedgerView view, RectTransform root, float left, float top,
@@ -509,20 +509,21 @@ namespace StarCartel.Presentation
 
             // Bottom tier: right-aligned, 16 px apart, Pay widest. A phone's narrower room shrinks them together.
             var undo = Quiet("UNDO", () => Undone?.Invoke(), LedgerUndoWidth, screen.ChosenCards.Count > 0);
+            var autoPick = Outlined("AUTO-PICK", Tokens.Colors.Accent, () => PaymentAutoPicked?.Invoke(),
+                LedgerAutoPickWidth, screen.CanAutoPickPayment);
             var pay = Tinted("PAY", CardPalette.Crystal, () => Confirmed?.Invoke(), LedgerPayWidth, screen.CanConfirm);
             if (screen.CanConfirm) ShowPayAmount(pay, row.ChosenTotal);
             var shieldsColour = screen.CanRaiseShields ? CardPalette.Shield : Tokens.Colors.TextMuted;
             var shields = screen.ShieldPrompt != null
                 ? Outlined("RAISE SHIELDS", shieldsColour, () => ShieldsRaised?.Invoke(), LedgerShieldsWidth, screen.CanRaiseShields) : null;
-            var buttons = shields != null ? new[] { undo, shields, pay } : new[] { undo, pay };
-            var widths = buttons.Select(b => b == pay ? LedgerPayWidth : b == shields ? LedgerShieldsWidth : LedgerUndoWidth).ToArray();
+            var buttons = shields != null ? new[] { undo, autoPick, shields, pay } : new[] { undo, autoPick, pay };
             var room = width - 2f * edge - (buttons.Length - 1) * gap;
-            var shrink = Mathf.Min(1f, room / widths.Sum());
+            var widths = LedgerButtonWidths(buttons, room);
             var buttonX = width - edge;
             var buttonsTop = height - LedgerButtonHeight - 12f - LedgerShieldsReasonRoom(screen);
             for (var i = buttons.Length - 1; i >= 0; i--)
             {
-                var buttonWidth = widths[i] * shrink;
+                var buttonWidth = widths[i];
                 buttonX -= buttonWidth;
                 buttons[i].transform.SetParent(rect, false);
                 Ui.Place((RectTransform)buttons[i].transform, buttonX, buttonsTop, buttonWidth, LedgerButtonHeight);
@@ -531,6 +532,34 @@ namespace StarCartel.Presentation
                 buttonX -= gap;
             }
             view.AddRow(new List<RectTransform>(), LedgerChosenScale, null, null, null, null);
+        }
+
+        /// <summary>
+        /// The widths of the row's buttons, left to right, in <paramref name="room"/>: each as wide as it wants to be when they all fit.
+        /// Otherwise the room each has to spare beyond its label is taken back in proportion (Pay, the widest, gives the most), so no
+        /// label is cut; only when even the bare labels do not fit do all of them shrink together.
+        /// </summary>
+        private static float[] LedgerButtonWidths(HoloButton[] buttons, float room)
+        {
+            var wanted = buttons.Select(b => ((RectTransform)b.transform).sizeDelta.x).ToArray();
+            var least = buttons.Select((b, i) => Mathf.Min(wanted[i], LabelRoom(b))).ToArray();
+            var over = wanted.Sum() - room;
+            if (over <= 0f) return wanted;
+            var slack = wanted.Sum() - least.Sum();
+            if (slack >= over) return wanted.Select((w, i) => w - (w - least[i]) * over / slack).ToArray();
+            var shrink = room / least.Sum();
+            return least.Select(w => w * shrink).ToArray();
+        }
+
+        /// <summary>The width <paramref name="button"/> needs for its label (and, on Pay, the amount beside it) to show whole.</summary>
+        private static float LabelRoom(HoloButton button)
+        {
+            var label = button.GetComponentInChildren<TMP_Text>();
+            var own = label.GetPreferredValues(label.text).x;
+            var amount = button.transform.Find("Amount");
+            if (amount == null) return own + 2f * Tokens.Space.S;
+            var text = amount.GetComponent<TMP_Text>();
+            return 2f * Mathf.Max(own, text.GetPreferredValues(text.text).x) + 2f * Tokens.Space.S + 8f;
         }
 
         /// <summary>The × at the top right of a picked card in the viewer's row, which takes that card back.</summary>

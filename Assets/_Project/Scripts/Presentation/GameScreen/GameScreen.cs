@@ -132,9 +132,11 @@ namespace StarCartel.Presentation
             screenRenderer.Confirmed += () => Act(_session.Confirm);
             screenRenderer.Cancelled += () => Act(_session.Cancel);
             screenRenderer.Undone += () => Act(_session.UnchooseAll);
+            screenRenderer.PaymentAutoPicked += () => Act(_session.AutoPickPayment);
             screenRenderer.ActionAccepted += () => Act(_session.AcceptAction);
             screenRenderer.ShieldsRaised += () => Act(_session.RaiseShields);
             screenRenderer.TipDismissed += () => Act(_session.DismissTip);
+            screenRenderer.TurnRecapDismissed += () => Act(_session.DismissTurnRecap);
             screenRenderer.ReceivedPlanetPlaced += onRoguePlanet => Act(() => _session.PlaceReceivedPlanet(onRoguePlanet));
             screenRenderer.HandoffConfirmed += () => Act(_session.ConfirmHandoff);
             screenRenderer.PlayedPileInspected += InspectPlayedPile;
@@ -145,6 +147,7 @@ namespace StarCartel.Presentation
             screenRenderer.PlayAgainChosen += PlayAgain;
             screenRenderer.MainMenuChosen += GameLaunch.ToMainMenu;
             screenRenderer.RealMatchChosen += PlayRealMatch;
+            screenRenderer.ReferenceChosen += pauseScreen.OpenHowToPlayReference;
             pauseButton.onClick.AddListener(pauseScreen.Open);
             pauseScreen.PausedChanged += OnPausedChanged;
             pauseScreen.Exited += Leave;

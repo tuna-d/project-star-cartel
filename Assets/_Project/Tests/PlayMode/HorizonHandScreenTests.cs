@@ -58,7 +58,7 @@ namespace StarCartel.Tests
             foreach (var count in new[] { 0, 3, 7, 9, 6 })
             {
                 var cards = Enumerable.Range(0, count).Select(i => new Card(1000 + i, definition)).ToArray();
-                _renderer.Render(WithHand(session.Screen, cards), false);
+                _renderer.Render(ScreenModels.WithHand(session.Screen, cards), false);
                 yield return null;
                 Canvas.ForceUpdateCanvases();
                 var hand = _renderer.HandOf(_renderer.Viewer);
@@ -75,9 +75,12 @@ namespace StarCartel.Tests
                 Assert.AreEqual(Bounds(hand).center.x, Bounds(strip).center.x, 0.5f);
                 Assert.IsTrue(_layout.SafeArea.rect.width >= strip.rect.width);
                 if (count == 0) continue;
-                var middle = hand.GetComponentsInChildren<CardView>().OrderBy(c => Bounds((RectTransform)c.transform).center.x).ElementAt(count / 2);
+                // The topmost card: the middle of an arc's crest, or a card of a crowded hand's back row.
+                var middle = hand.GetComponentsInChildren<CardView>()
+                    .OrderByDescending(c => Bounds((RectTransform)c.transform).yMax)
+                    .ThenBy(c => Mathf.Abs(Bounds((RectTransform)c.transform).center.x - Bounds(hand).center.x)).First();
                 Assert.Greater(Bounds(strip).yMin, Bounds((RectTransform)middle.transform).yMax,
-                    "The strip rests just above the middle of the hand's arc.");
+                    "The strip rests just above the top of the hand's arc or back row.");
                 Assert.Less(Bounds(strip).yMin - Bounds((RectTransform)middle.transform).yMax, 28f);
                 Assert.Greater(middle.transform.GetSiblingIndex(), strip.GetSiblingIndex(), "Cards draw over the strip when lifted.");
                 if (count == 7)
@@ -125,7 +128,7 @@ namespace StarCartel.Tests
             yield return Open();
             var session = HotSeatSession.Start(2, 7UL, openHands: true);
             session.PlaybackFinished();
-            _renderer.Render(WithHand(session.Screen, session.Screen.Hand.Take(3).ToArray()), false);
+            _renderer.Render(ScreenModels.WithHand(session.Screen, session.Screen.Hand.Take(3).ToArray()), false);
             Canvas.ForceUpdateCanvases();
             var cards = _renderer.HandOf(_renderer.Viewer).GetComponentsInChildren<CardView>()
                 .Select(c => (RectTransform)c.transform).OrderBy(c => CentreOf(c).x).ToArray();
@@ -182,15 +185,6 @@ namespace StarCartel.Tests
             toggle.GetComponent<HoloButton>().onClick.Invoke();
             Assert.AreEqual(true, requested);
         }
-        private static ScreenModel WithHand(ScreenModel s, Card[] hand) => new ScreenModel(
-            s.Viewer, s.View, s.PlayerNames, s.Difficulties, s.Opponents, s.Vault, hand, s.AutoSort,
-            s.SelectableCards, s.SelectedCard, s.PlayOptions, s.SelectableSystems, s.CanSelectUnassigned,
-            s.SelectablePlayers, s.Confirmation, s.ChosenCards, s.HighlightedCards, s.TargetedCards,
-            s.TargetText, s.PlayedPile, s.MoveLog, s.CanEndTurn, s.CanConfirm, s.CanAcceptAction,
-            s.CanRaiseShields, s.ShieldPrompt, s.CanCancel, s.Prompt, s.Panel, s.PanelText,
-            s.ShieldsWindowTimeLeft, s.TurnTimeLeft, s.EventsToPlay, s.Playback, s.ShowsHandoffScreen,
-            s.InputLocked, s.Rejection, s.WinnerScreen, s.WaitingOnAI, s.AIStepDue, s.AIThinking, s.Hands,
-            s.DropZones, s.Floor, s.LedgersToPlay, s.Ledger, s.PlayedPileTopOwner, s.TurnTimeLimit);
 
         private static Vector2 CentreOf(RectTransform rect)
         {
@@ -235,10 +229,11 @@ namespace StarCartel.Tests
             var session = HotSeatSession.Start(2, 7UL, openHands: true);
             session.PlaybackFinished();
             var definition = DeckFactory.CreateDeck().First(d => d.Id == "money.1");
-            foreach (var count in new[] { 3, 5, 7, 9, 12 })
+            // A hand lies on one arc up to 7 cards in landscape and 5 in portrait; a more crowded one lies in two rows (TwoRowHandScreenTests).
+            foreach (var count in portrait ? new[] { 3, 4, 5 } : new[] { 3, 5, 7 })
             {
                 var hand = Enumerable.Range(0, count).Select(i => new Card(1000 + i, definition)).ToArray();
-                _renderer.Render(WithHand(session.Screen, hand), false);
+                _renderer.Render(ScreenModels.WithHand(session.Screen, hand), false);
                 yield return null;
                 Canvas.ForceUpdateCanvases();
                 AssertOnOneArc(count);
@@ -257,7 +252,7 @@ namespace StarCartel.Tests
             {
                 // The renderer's public input also accepts a large hand without a game rule permitting one.
                 var hand = Enumerable.Range(0, count).Select(i => new Card(1000 + i, definition)).ToArray();
-                _renderer.Render(WithHand(session.Screen, hand), false);
+                _renderer.Render(ScreenModels.WithHand(session.Screen, hand), false);
                 yield return null;
                 Canvas.ForceUpdateCanvases();
                 var cards = _renderer.HandOf(_renderer.Viewer).GetComponentsInChildren<CardView>();
