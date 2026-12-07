@@ -67,5 +67,5 @@
         "*.sln": "*.csproj",
         "*.slnx": "*.csproj"
     },
-    "dotnet.defaultSolution": "sc-spec-575.slnx"
+    "dotnet.defaultSolution": "t3-df29f62f-41f92659fb4b1a6d.slnx"
 }

@@ -253,7 +253,7 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator TheCoach_NeverCoversAButtonOrMenuEntry_InAnyOfTheTwelveSteps([Values(false, true)] bool portrait)
+        public IEnumerator TheCoach_NeverCoversAButtonOrMenuEntry_InAnyOfTheTwelveSteps([Values("1920x1080", "1280x720", "720x1280", "552x900")] string window)
         {
             GameLaunch.Setup = GameSetup.ForTutorialGame("Ada");
             yield return PlayModeWait.OpenGameScene();
@@ -261,16 +261,21 @@ namespace StarCartel.Tests
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
             renderer.ReduceMotion = true;
             renderer.HandSways = false;
-            renderer.OneCommPodAtATime = portrait;
             var layout = renderer.GetComponent<DeviceLayout>();
             var canvas = renderer.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.WorldSpace;
-            var width = portrait ? 720 : 1920;
-            var height = portrait ? 1280 : 1080;
-            layout.Simulate(portrait ? DevicePlatform.Mobile : DevicePlatform.Desktop, portrait ? 360f : 800f,
+            var size = window.Split('x');
+            var width = int.Parse(size[0]);
+            var height = int.Parse(size[1]);
+            var portrait = height > width;
+            renderer.OneCommPodAtATime = portrait;
+            layout.Simulate(window == "720x1280" ? DevicePlatform.Mobile : DevicePlatform.Desktop, window == "720x1280" ? 360f : 800f,
                 new Vector2Int(width, height), new Rect(0f, 0f, width, height));
             var screenRect = (RectTransform)canvas.transform;
-            screenRect.sizeDelta = new Vector2(width, height);
+            var scaler = renderer.GetComponent<CanvasScaler>();
+            var reference = scaler.referenceResolution;
+            var scale = Mathf.Exp(Mathf.Lerp(Mathf.Log(width / reference.x), Mathf.Log(height / reference.y), scaler.matchWidthOrHeight));
+            screenRect.sizeDelta = new Vector2(width, height) / scale;
             screenRect.localScale = Vector3.one;
             screenRect.position = Vector3.zero;
             yield return null;
@@ -303,13 +308,22 @@ namespace StarCartel.Tests
                     Canvas.ForceUpdateCanvases();
                     var note = renderer.GetComponentsInChildren<RectTransform>().First(r => r.name == "Coach");
                     var area = Bounds(note);
+                    var choosing = screen.HighlightedCards.Count > 0 || screen.SelectableSystems.Count > 0 || screen.SelectablePlayers.Count > 0 || screen.Confirmation != null;
                     var pressable = renderer.GetComponentsInChildren<Selectable>().Select(b => b.transform)
-                        .Concat(renderer.GetComponentsInChildren<CardView>().Where(c => c.transform.parent.name == "Column Vault").Select(c => c.transform));
+                        .Concat(renderer.GetComponentsInChildren<CardView>().Where(c => c.transform.parent.name == "Column Vault").Select(c => c.transform))
+                        // The HAND counter.
+                        .Concat(renderer.GetComponentsInChildren<RectTransform>().Where(r => r.name == "Hand pip strip" || r.name == ScreenRenderer.HandButtonName))
+                        // While a choice is open: the Tables' cards it picks from, and the whole Payment Ledger.
+                        .Concat(renderer.GetComponentsInChildren<CardView>().Where(c => choosing && c.transform.parent.name.StartsWith("Column ") && c.transform.parent.name != "Column Vault")
+                            .Select(c => c.transform))
+                        .Concat(screen.ViewerPays && renderer.Ledger != null ? new Transform[] { renderer.Ledger.Root } : new Transform[0]);
                     foreach (var control in pressable)
                     {
                         // A ghost drawn for a motion takes no click.
                         var blocked = control.GetComponentsInParent<CanvasGroup>().Any(g => !g.blocksRaycasts);
-                        if (!control.gameObject.activeInHierarchy || blocked || control.IsChildOf(note)) continue;
+                        // The Comm Pods cannot be used during a choice, so the strip over them covers no control.
+                        var underStrip = portrait && control.parent.name == "Opponents" && area.yMin >= screenRect.rect.yMax - GameAreas.PortraitCommPodsBottom - 0.5f;
+                        if (!control.gameObject.activeInHierarchy || blocked || underStrip || control.IsChildOf(note)) continue;
                         var other = Bounds((RectTransform)control);
                         if (other.Overlaps(area)) covered.Add($"{control.name} [{control.parent.name}] {other} lies under the coach {area}: {label}");
                     }
@@ -319,6 +333,96 @@ namespace StarCartel.Tests
                 }
             }
             Assert.IsEmpty(covered, string.Join(System.Environment.NewLine, covered));
+        }
+
+        private IEnumerator OpenTutorialAt(string window)
+        {
+            GameLaunch.Setup = GameSetup.ForTutorialGame("Ada");
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            renderer.HandSways = false;
+            var layout = renderer.GetComponent<DeviceLayout>();
+            var canvas = renderer.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            var size = window.Split('x');
+            var width = int.Parse(size[0]);
+            var height = int.Parse(size[1]);
+            renderer.OneCommPodAtATime = height > width;
+            layout.Simulate(window == "720x1280" ? DevicePlatform.Mobile : DevicePlatform.Desktop, window == "720x1280" ? 360f : 800f,
+                new Vector2Int(width, height), new Rect(0f, 0f, width, height));
+            var scaler = renderer.GetComponent<CanvasScaler>();
+            var reference = scaler.referenceResolution;
+            var scale = Mathf.Exp(Mathf.Lerp(Mathf.Log(width / reference.x), Mathf.Log(height / reference.y), scaler.matchWidthOrHeight));
+            var screenRect = (RectTransform)canvas.transform;
+            screenRect.sizeDelta = new Vector2(width, height) / scale;
+            screenRect.localScale = Vector3.one;
+            screenRect.position = Vector3.zero;
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+        }
+
+        [UnityTest]
+        public IEnumerator InPortrait_DuringAChoice_TheCoachIsAOneLineStripOverTheCommPods_AndComesBackAfter([Values("720x1280", "552x900")] string window)
+        {
+            yield return OpenTutorialAt(window);
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            renderer.ReduceMotion = true;
+            var canvasRect = (RectTransform)renderer.GetComponent<Canvas>().transform;
+
+            var session = TutorialWalkthrough.PlayToTheEnd(10);
+            var open = session.Screen;
+            session.SelectCard(session.Screen.View.Hand.First(c => c.Definition.Id == "action.spy-satellite").InstanceId);
+            session.ChoosePlay(0);
+            var choosing = session.Screen;
+            Assert.IsEmpty(choosing.PlayOptions, "the play menu is closed: a choice is open");
+            renderer.Render(choosing, false);
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+
+            var strip = (RectTransform)renderer.OverlayArea.Find("Coach");
+            var area = Bounds(strip);
+            Assert.GreaterOrEqual(area.yMin, canvasRect.rect.yMax - GameAreas.PortraitCommPodsBottom - 0.5f, "The strip stays within the Comm Pods' band");
+            Assert.GreaterOrEqual(area.yMax, canvasRect.rect.yMax - GameAreas.PortraitCommPodsBottom, "The strip starts in the Comm Pods' band");
+            Assert.LessOrEqual(area.yMax, canvasRect.rect.yMax + 0.5f, "The strip is on the screen");
+            var text = string.Concat(strip.GetComponentsInChildren<TMPro.TMP_Text>().Select(t => t.text));
+            StringAssert.Contains("STEP 11 OF 12", text);
+            StringAssert.Contains("Spy Satellite", text);
+
+            session.Cancel();
+            renderer.Render(session.Screen, false);
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+            var back = Bounds((RectTransform)renderer.OverlayArea.Find("Coach"));
+            Assert.Less(back.yMax, canvasRect.rect.yMax - GameAreas.PortraitCommPodsBottom + 0.5f, "With the choice closed the coach is back under the Comm Pods");
+            Assert.IsNotNull(open.Coach);
+        }
+
+        [UnityTest]
+        public IEnumerator ARefusedMove_ShakesTheCoachAndFlashesItsInstruction_OnlyTheFlashWithReduceMotion([Values(false, true)] bool reduceMotion)
+        {
+            yield return OpenTutorialAt("1920x1080");
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            renderer.ReduceMotion = reduceMotion;
+
+            var session = TutorialWalkthrough.PlayToTheEnd(0);
+            renderer.Render(session.Screen, false);
+            yield return null;
+            Assert.IsNull(renderer.OverlayArea.Find("Coach").GetComponent<CoachNudge>(), "No nudge before a refusal");
+
+            session.EndTurn();
+            Assert.AreEqual(1, session.Screen.CoachRefusals);
+            renderer.Render(session.Screen, false);
+            yield return null;
+            var nudge = renderer.OverlayArea.Find("Coach").GetComponent<CoachNudge>();
+            Assert.IsNotNull(nudge, "A refused move nudges the coach");
+            Assert.IsTrue(nudge.Flashing, "The instruction flashes");
+            Assert.AreEqual(!reduceMotion, nudge.Shaking, "The coach shakes unless Reduce Motion is on");
+
+            yield return PlayModeWait.Until(() => !nudge.Flashing && !nudge.Shaking, "the nudge to end");
+            renderer.Render(session.Screen, false);
+            yield return null;
+            Assert.IsFalse(renderer.OverlayArea.Find("Coach").GetComponent<CoachNudge>() is { } again && again.Flashing, "A redraw without a new refusal does not flash again");
         }
 
         private IEnumerator ClickAt(Mouse mouse, RectTransform target, float x, float y)
