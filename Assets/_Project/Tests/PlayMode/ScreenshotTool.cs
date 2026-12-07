@@ -2557,6 +2557,54 @@ namespace StarCartel.Tests
         }
 #endif
 
+        [UnityTest]
+        public IEnumerator SavesThePortraitArcAndLandscapeRowsAfterAPlay()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.ActionsToPlay));
+            yield return PlayModeWait.OpenGameScene();
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+            yield return PlayModeWait.Until(() => !playback.IsPlaying, "the staged game to finish playback");
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            renderer.HandSways = false;
+
+            var portrait = HotSeatSession.Start(2, 7UL, openHands: true);
+            portrait.PlaybackFinished();
+            BankFirstCard(portrait);
+            BankFirstCard(portrait);
+            Assert.AreEqual(5, portrait.Screen.HandCount);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 552, 900, "screenshot-596-portrait-five.png",
+                () =>
+                {
+                    renderer.Render(portrait.Screen, false);
+                    Assert.IsTrue(portrait.Screen.Hand.Any(c => renderer.FindCard(c.InstanceId).transform.localEulerAngles.z != 0f));
+                });
+
+            var landscape = HotSeatSession.Start(Scenarios.Find(Scenarios.ActionsToPlay).CreateGame(), openHands: true);
+            landscape.PlaybackFinished();
+            BankFirstCard(landscape);
+            Assert.AreEqual(8, landscape.Screen.HandCount);
+            yield return Prepare(layout, DevicePlatform.Desktop, 800f, 1920, 1080);
+            renderer.Render(landscape.Screen, false);
+            BankFirstCard(landscape);
+            Assert.AreEqual(7, landscape.Screen.HandCount);
+            renderer.Render(landscape.Screen, false);
+            Assert.IsTrue(landscape.Screen.Hand.All(c => renderer.FindCard(c.InstanceId).transform.localEulerAngles.z == 0f));
+            Canvas.ForceUpdateCanvases();
+            Snap(layout, 1920, 1080, "screenshot-596-landscape-after-play.png");
+
+            static void BankFirstCard(HotSeatSession session)
+            {
+                var card = session.Screen.Hand.First(c => session.Screen.DropZones.TryGetValue(c.InstanceId, out var offers)
+                    && offers.Any(o => o.Zone == DropZone.Vault));
+                session.DropCard(card.InstanceId, DropZone.Vault);
+                session.PlaybackFinished();
+            }
+        }
+
         private static IEnumerator Capture(DeviceLayout layout, DevicePlatform platform, float shorterSideDp, int width, int height, string fileName,
             System.Action redraw = null, System.Action<Texture2D, Camera> verify = null, System.Func<bool> ready = null)
         {
