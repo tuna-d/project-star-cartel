@@ -711,10 +711,17 @@ namespace StarCartel.GameCore
             // as moving to the payer's Vault on its way to the creditor.
             var addOnsMoved = new List<GameEvent>();
             var systemsLeft = new Dictionary<Card, StarSystemId>();
+            var vault = _vaults[command.Player.Index];
+            var vaultSize = vault.Count;
             foreach (var card in chosen.OrderBy(TableRemovalOrder))
-                if (!_vaults[command.Player.Index].Remove(card)) systemsLeft[card] = RemoveFromTable(command.Player, card, addOnsMoved);
+                if (!vault.Remove(card)) systemsLeft[card] = RemoveFromTable(command.Player, card, addOnsMoved);
 
-            var events = new List<GameEvent> { new PaymentMade(command.Player, decision.Creditor, chosen) };
+            var vaultCards = chosen.Where(card => !systemsLeft.ContainsKey(card)).ToArray();
+            var events = new List<GameEvent>
+            {
+                new PaymentMade(command.Player, decision.Creditor, chosen,
+                    vaultCards: vaultCards, emptiedVault: vaultSize > 0 && vaultCards.Length == vaultSize)
+            };
             events.AddRange(addOnsMoved);
             foreach (var card in chosen)
             {

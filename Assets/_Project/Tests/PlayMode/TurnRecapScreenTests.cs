@@ -87,8 +87,7 @@ namespace StarCartel.Tests
             var canvas = Renderer.GetComponentInParent<Canvas>().rootCanvas.transform;
             var pill = BoxIn(canvas, (RectTransform)Log.GetComponentInChildren<Button>().transform);
             var box = BoxIn(canvas, panel.Rect);
-            Assert.LessOrEqual(box.yMax, pill.yMin, "The panel lies under the LOG pill, where the Action Summary sits.");
-            Assert.GreaterOrEqual(box.xMin, pill.xMin - TurnRecapView.Width);
+            Assert.LessOrEqual(box.xMax, pill.xMin, "In landscape the panel stands left of the LOG pill, where the Action Summary sits.");
         }
 
         [UnityTest]
@@ -186,6 +185,141 @@ namespace StarCartel.Tests
             panel.Set(null, GameLaunch.Setup.PlayerNames);
 
             Assert.IsFalse(panel.IsOpen);
+        }
+
+        [UnityTest]
+        public IEnumerator InLandscape_ThePanelAndTheSummaryCardStandLeftOfTheVaultColumn_TopLevelWithThePill()
+        {
+            yield return OpenGame();
+            var panel = Renderer.TurnRecapPanel;
+            var card = Renderer.SummaryCard;
+            panel.Set(RecapOf(5), GameLaunch.Setup.PlayerNames);
+            yield return PlayModeWait.Until(() => panel.IsOpen, "the Turn Recap to open");
+            Canvas.ForceUpdateCanvases();
+            yield return null;
+            var cardBoxOnTheScreen = default(Rect);
+            var canvasRoot = Renderer.GetComponentInParent<Canvas>().rootCanvas.transform;
+            card.Offer(new[] { Summary("Vex stole your Draco Planet.") });
+            panel.Set(null, GameLaunch.Setup.PlayerNames);
+            yield return PlayModeWait.Until(() => card.IsOpen, "the Action Summary card to open");
+            yield return PlayModeWait.Until(() => BoxIn(canvasRoot, card.Rect).xMax <= BoxIn(canvasRoot, (RectTransform)Log.transform).xMin + 1f,
+                "the card to slide in", 6f);
+            cardBoxOnTheScreen = BoxIn(canvasRoot, card.Rect);
+            panel.Set(RecapOf(5), GameLaunch.Setup.PlayerNames);
+
+            var canvas = Renderer.GetComponentInParent<Canvas>().rootCanvas.transform;
+            Assert.Greater(Screen.width, Screen.height, "The test runs in landscape.");
+            var pill = BoxIn(canvas, (RectTransform)Log.transform);
+            var vault = BoxIn(canvas, (RectTransform)Object.FindFirstObjectByType<ScreenRenderer>().VaultArea);
+            var box = BoxIn(canvas, panel.Rect);
+            Assert.LessOrEqual(box.xMax, Mathf.Min(pill.xMin, vault.xMin), "The panel stands left of the pill and the Vault column.");
+            Assert.AreEqual(pill.yMax, box.yMax, 1f, "Its top is level with the pill.");
+
+            var cardBox = cardBoxOnTheScreen;
+            Assert.LessOrEqual(cardBox.xMax, Mathf.Min(pill.xMin, vault.xMin) + 1f, "The Action Summary card shares the place.");
+            Assert.AreEqual(pill.yMax, cardBox.yMax, 1f);
+        }
+
+        [Test]
+        public void InPortrait_ThePanelHangsRightUnderTheLogPill()
+        {
+            var parent = new GameObject("Screen", typeof(RectTransform)).GetComponent<RectTransform>();
+            try
+            {
+                parent.sizeDelta = new Vector2(720f, 1280f);
+                var pill = new GameObject("Pill", typeof(RectTransform)).GetComponent<RectTransform>();
+                pill.SetParent(parent, false);
+                pill.anchorMin = pill.anchorMax = pill.pivot = Vector2.one;
+                pill.sizeDelta = new Vector2(120f, 40f);
+                pill.anchoredPosition = new Vector2(-16f, -20f);
+
+                var place = LogPillSide.Position(pill, null, 16f);
+
+                Assert.AreEqual(new Vector2(-16f, -20f - 40f - 8f), place);
+            }
+            finally { Object.DestroyImmediate(parent.gameObject); }
+        }
+
+        [UnityTest]
+        public IEnumerator AClosedPanel_StaysClosed_AfterAnotherDrawOfTheSameScreen()
+        {
+            yield return OpenGame();
+            var panel = Renderer.TurnRecapPanel;
+            var recap = RecapOf(2);
+            panel.Set(recap, GameLaunch.Setup.PlayerNames);
+            yield return PlayModeWait.Until(() => panel.IsOpen, "the Turn Recap to open");
+            Canvas.ForceUpdateCanvases();
+
+            yield return Click(ButtonLabelled(panel, TurnRecapView.CloseLabel));
+            panel.Set(recap, GameLaunch.Setup.PlayerNames);
+            yield return null;
+
+            Assert.IsFalse(panel.IsOpen, "The same recap offered again does not reopen the panel.");
+        }
+
+        private static Vector2 CentreOf(RectTransform rect) => RectTransformUtility.WorldToScreenPoint(null, rect.TransformPoint(rect.rect.center));
+
+        private static RectTransform OpenHandCard() => (RectTransform)Renderer.HandOf(Renderer.Viewer).GetComponentsInChildren<CardView>()
+            .First(view => view.GetComponent<CardPointer>() != null && view.Definition.Kind == CardKind.Money).transform;
+
+        private static bool ShowsPlayMenu() => Renderer.OverlayArea.Find("PlayMenu") != null && Renderer.OverlayArea.Find("PlayMenu").gameObject.activeInHierarchy;
+
+        [UnityTest]
+        public IEnumerator SelectingAHandCard_ClosesThePanel_AndItsMenuIsNotCovered()
+        {
+            GameLaunch.Settings.ReduceMotion = true;
+            yield return OpenGame();
+            var panel = Renderer.TurnRecapPanel;
+            panel.Set(RecapOf(5), GameLaunch.Setup.PlayerNames);
+            yield return PlayModeWait.Until(() => panel.IsOpen, "the Turn Recap to open");
+
+            yield return ClickAt(CentreOf(OpenHandCard()));
+            yield return PlayModeWait.Until(ShowsPlayMenu, "the play menu");
+
+            Assert.IsFalse(panel.IsOpen, "Selecting a hand card closes the Turn Recap.");
+        }
+
+        [UnityTest]
+        public IEnumerator StartingToDragAHandCard_ClosesThePanel()
+        {
+            GameLaunch.Settings.ReduceMotion = true;
+            yield return OpenGame();
+            var panel = Renderer.TurnRecapPanel;
+            panel.Set(RecapOf(5), GameLaunch.Setup.PlayerNames);
+            yield return PlayModeWait.Until(() => panel.IsOpen, "the Turn Recap to open");
+
+            var start = CentreOf(OpenHandCard());
+            Set(_mouse.position, start);
+            yield return null;
+            Press(_mouse.leftButton);
+            yield return null;
+            for (var i = 1; i <= 6; i++)
+            {
+                Set(_mouse.position, start + new Vector2(0f, 25f * i));
+                yield return null;
+            }
+
+            Assert.IsFalse(panel.IsOpen, "Picking a hand card up closes the Turn Recap.");
+            Release(_mouse.leftButton);
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator TheCloseMark_KeepsTheSelectedCardSelected()
+        {
+            GameLaunch.Settings.ReduceMotion = true;
+            yield return OpenGame();
+            yield return ClickAt(CentreOf(OpenHandCard()));
+            yield return PlayModeWait.Until(ShowsPlayMenu, "the play menu");
+            var panel = Renderer.TurnRecapPanel;
+            panel.Set(RecapOf(2), GameLaunch.Setup.PlayerNames);
+            yield return PlayModeWait.Until(() => panel.IsOpen, "the Turn Recap to open");
+            Canvas.ForceUpdateCanvases();
+
+            yield return Click(ButtonLabelled(panel, TurnRecapView.CloseLabel));
+
+            Assert.IsFalse(panel.IsOpen);
+            Assert.IsTrue(ShowsPlayMenu(), "The × closes only the panel; the card stays selected.");
         }
 
         private IEnumerator OpenGame()

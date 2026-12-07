@@ -168,6 +168,9 @@ namespace StarCartel.Interaction
         /// <summary>The viewer's hand count, hidden along with the hand during Handoff.</summary>
         public int HandCount => Hand.Count;
 
+        /// <summary>The current turn, shared by every snapshot of that turn even when the viewer changes.</summary>
+        public TurnStarted CurrentTurn { get; }
+
         /// <summary>The number of cards a player may keep at the end of their turn.</summary>
         public int HandLimit => CoreInfo.MaxHandSizeAtTurnEnd;
 
@@ -373,8 +376,8 @@ namespace StarCartel.Interaction
         public IReadOnlyCollection<int> TargetedCards { get; }
 
         /// <summary>
-        /// What clicking one of <see cref="HighlightedCards"/> chooses, such as "Choose a Planet to take"; null unless
-        /// they are being chosen.
+        /// The prompt for <see cref="HighlightedCards"/> or for a Star System choice that joins an Unassigned Rogue Planet.
+        /// Null when neither choice is open.
         /// </summary>
         public string TargetText { get; }
 
@@ -617,6 +620,7 @@ namespace StarCartel.Interaction
                 cardsToPlayFirst: CardsToPlayFirst,
                 notice: Notice,
                 endTurnRefusals: EndTurnRefusals,
+                currentTurn: CurrentTurn,
                 receivedCards: ReceivedCards,
                 floorOnArrival: floor ?? FloorOnArrival,
                 vaultOnArrival: vault ?? VaultOnArrival,
@@ -711,9 +715,11 @@ namespace StarCartel.Interaction
             string confirmationHint = null,
             string raiseShieldsDisabledReason = null,
             IReadOnlyList<PlayerPaymentOffer> playerPaymentOffers = null,
-            TurnRecap turnRecap = null)
+            TurnRecap turnRecap = null,
+            TurnStarted currentTurn = null)
         {
             TurnRecap = turnRecap;
+            CurrentTurn = currentTurn;
             ConfirmationHint = confirmationHint;
             SystemTaxOffers = systemTaxOffers ?? new SystemTaxOffer[0];
             PlayerPaymentOffers = playerPaymentOffers ?? Array.Empty<PlayerPaymentOffer>();

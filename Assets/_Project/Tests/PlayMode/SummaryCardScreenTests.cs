@@ -123,8 +123,9 @@ namespace StarCartel.Tests
             var canvas = Renderer.GetComponentInParent<Canvas>().rootCanvas.transform;
             var pill = BoxIn(canvas, (RectTransform)Log.GetComponentInChildren<Button>().transform);
             var box = BoxIn(canvas, card.Rect);
-            Assert.LessOrEqual(box.yMax, pill.yMin, "The card lies under the LOG pill.");
-            Assert.GreaterOrEqual(box.xMin, pill.xMin - SummaryCardView.Width, "...beside the right edge, not across the screen.");
+            Assert.LessOrEqual(box.xMax, pill.xMin + 1f, "In landscape the card stands left of the LOG pill and the Vault column.");
+            Assert.AreEqual(pill.yMax, box.yMax, 1f, "...its top level with the pill.");
+            Assert.GreaterOrEqual(box.xMin, pill.xMin - SummaryCardView.Width - 600f, "...not across the screen.");
             Assert.AreEqual(2, card.Rect.Cast<Transform>().Count(t => t.name.StartsWith("Ghost")), "A thumbnail for each card that changed hands.");
             Assert.IsTrue(card.Rect.GetComponentsInChildren<Button>().Any(b => b.LabelText() == SummaryCardView.ViewInLogLabel));
 
@@ -153,7 +154,7 @@ namespace StarCartel.Tests
             Assert.AreSame(first, card.Shown);
             Assert.AreEqual(1, card.Waiting);
             Assert.AreEqual(1, Object.FindObjectsByType<TMP_Text>(FindObjectsSortMode.None).Count(t => t.name == "Summary" && t.isActiveAndEnabled));
-            Assert.AreEqual(0f, card.Rect.anchoredPosition.x + 16f, 0.5f, "Reduce Motion fades the card in place instead of sliding it.");
+            Assert.AreEqual(LogPillSide.Position((RectTransform)Log.transform, Renderer.VaultArea, 16f).x, card.Rect.anchoredPosition.x, 0.5f, "Reduce Motion fades the card in place instead of sliding it.");
 
             yield return Click(ViewInLogButton());
             for (var waited = 0f; card.Shown != second && waited < 3f; waited += Time.unscaledDeltaTime) yield return null;

@@ -219,6 +219,7 @@ namespace StarCartel.Interaction
 
         /// <summary>The seconds of the Turn Timer the active player has used this turn.</summary>
         private float _turnTime;
+        private TurnStarted _currentTurn;
         private int _turnTimerExpirations;
 
         /// <summary>The seconds of the Turn Timer used since the last accepted command, by a discard or a decision on another player's turn.</summary>
@@ -349,6 +350,7 @@ namespace StarCartel.Interaction
             if (turnTimerSeconds < 0) throw new ArgumentOutOfRangeException(nameof(turnTimerSeconds), turnTimerSeconds, "The Turn Timer cannot be negative.");
             _turnTimer = turnTimerSeconds;
             _game = game;
+            _currentTurn = new TurnStarted(game.ActivePlayer);
             _names = playerNames ?? Enumerable.Range(0, game.PlayerCount).Select(GameSetup.DefaultName).ToArray();
             if (_names.Count != game.PlayerCount)
                 throw new ArgumentException($"Expected {game.PlayerCount} player names, got {_names.Count}.", nameof(playerNames));
@@ -501,6 +503,7 @@ namespace StarCartel.Interaction
             var inHand = Screen.View.Hand.FirstOrDefault(c => c.InstanceId == cardId);
             if (inHand != null)
             {
+                _recapClosed[Screen.Viewer.Index] = true;
                 _options = MenuFor(inHand, Screen.View);
                 _step = Step.Menu;
             }
@@ -1047,7 +1050,11 @@ namespace StarCartel.Interaction
         private void Show(IReadOnlyList<GameEvent> events)
         {
             RecordWinningMove(events);
-            foreach (var started in events.OfType<TurnStarted>()) _recapClosed[started.Player.Index] = false;
+            foreach (var started in events.OfType<TurnStarted>())
+            {
+                _currentTurn = started;
+                _recapClosed[started.Player.Index] = false;
+            }
             _payments.Record(events, _game.PendingDecision, ActionsToResolve);
             _answeredAtScreen = null;
             _answeredAtScreen = HumanWhoseAnswerIsSummarised(events);
@@ -1142,7 +1149,10 @@ namespace StarCartel.Interaction
             return recap;
         }
 
-        /// <summary>The viewer closes the Turn Recap, by a click on it or its ×; it stays closed until their next turn starts.</summary>
+        /// <summary>
+        /// The viewer closes the Turn Recap, by a click on it, its ×, or by picking up a hand card; it stays closed until their next
+        /// turn starts. Takes effect while events play too, so a Redraw or a Settings round trip does not offer it again.
+        /// </summary>
         public void DismissTurnRecap()
         {
             if (Screen.TurnRecap == null) return;
@@ -1729,6 +1739,10 @@ namespace StarCartel.Interaction
             var systems = choosing ? _targets.Where(t => t.System != null).Select(t => t.System.Value).ToArray()
                 : (IReadOnlyCollection<StarSystemId>)NoSystems;
             var canSelectUnassigned = choosing && _targets.Any(t => t.Unassigned);
+            var joinsUnassignedRoguePlanet = systems.Count > 0 &&
+                _targets.All(t => t.Command is PlacePlanet { OnUnassignedRoguePlanet: true });
+            var targetText = joinsUnassignedRoguePlanet ? "Place on the Unassigned Rogue Planet in:"
+                : choosing && targetCards.Count > 0 ? TargetText(view) : null;
             var moveLog = PlayedMoveLog(viewer, hidden);
             _timed = Timed(hidden || _answeredAtScreen != null);
             var tip = TipToShow(view, viewer, hidden, playing, shieldsWindow, payment != null);
@@ -1753,7 +1767,7 @@ namespace StarCartel.Interaction
                 _chosen.ToArray(),
                 targetCards,
                 TargetedCards,
-                choosing && targetCards.Count > 0 ? TargetText(view) : null,
+                targetText,
                 !hidden && _playedPileOpen ? view.PlayedPile : null,
                 moveLog,
                 canEndTurn,
@@ -1793,6 +1807,7 @@ namespace StarCartel.Interaction
                 cardsToPlayFirst: cardsToPlayFirst,
                 notice: endTurnBlocked ? _notice : null,
                 endTurnRefusals: _endTurnRefusals,
+                currentTurn: _currentTurn,
                 receivedCards: received,
                 floorOnArrival: hidden ? null : FloorColumn.Of(view, viewer),
                 vaultOnArrival: vault,

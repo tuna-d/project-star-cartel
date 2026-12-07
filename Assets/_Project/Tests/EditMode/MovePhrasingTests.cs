@@ -249,7 +249,7 @@ namespace StarCartel.Tests
         {
             var events = BountyOn(P2, P3, PaidBy(P3, P2, C(Money3), C(Money2)));
 
-            Assert.AreEqual(Tmp("Nyra · Bounty → Korr · Korr paid 5 Cr"), LineOf(events));
+            Assert.AreEqual(Tmp("Nyra · Bounty → Korr · Korr paid 3 Cr and 2 Cr"), LineOf(events));
         }
 
         [Test]
@@ -324,7 +324,7 @@ namespace StarCartel.Tests
         public void MovesWithoutATarget_ReadPlayerThenWhatTheyDid()
         {
             Assert.AreEqual("Nyra · placed Orion", LineOf(new PlanetPlaced(P2, C(Orion), StarSystemId.Orion)));
-            Assert.AreEqual("Nyra · placed a Rogue Planet", LineOf(new PlanetPlaced(P2, C(Rogue), null)));
+            Assert.AreEqual("Nyra · placed a Rogue Planet, unassigned", LineOf(new PlanetPlaced(P2, C(Rogue), null)));
             Assert.AreEqual(Tmp("Nyra · put 3 Cr in the Vault"), LineOf(new CardPlayedToVault(P2, C(Money3))));
             Assert.AreEqual("Nyra · placed Space Station on Draco", LineOf(new AddOnPlaced(P2, C(SpaceStation), StarSystemId.Draco)));
             Assert.AreEqual("Nyra · moved a Rogue Planet to Lyra", LineOf(new PlanetMoved(P2, C(Rogue), null, StarSystemId.Lyra)));
@@ -406,7 +406,7 @@ namespace StarCartel.Tests
             CollectionAssert.AreEqual(new[]
             {
                 "Vex · placed Orion",
-                Tmp("Vex · Bounty → you · you paid 5 Cr"),
+                Tmp("Vex · Bounty → you · you paid 3 Cr and 2 Cr"),
                 Tmp("Vex · put 5 Cr in the Vault"),
             }, moves.Select(m => m.RecapLine));
             Assert.IsTrue(moves.All(m => m.Player == P1));
