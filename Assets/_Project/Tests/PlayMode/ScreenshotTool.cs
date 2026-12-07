@@ -20,7 +20,7 @@ namespace StarCartel.Tests
     /// so no normal run touches it. Run it on purpose (needs graphics, so no <c>-nographics</c>):
     /// <c>Unity.exe -batchmode -projectPath . -runTests -testPlatform PlayMode -testFilter StarCartel.Tests.ScreenshotTool -testResults Logs/TestResults-Screenshots.xml</c>
     /// or from the Test Runner (PlayMode, "ScreenshotTool", Run Selected). The images land in <c>Logs/screenshot-landscape.png</c>
-    /// (1920x1080) and <c>Logs/screenshot-portrait.png</c> (1080x2340).
+    /// (1920x1080), <c>Logs/screenshot-portrait.png</c> (1080x2340) and <c>Logs/screenshot-desktop-portrait.png</c> (552x900).
     /// </summary>
     [Explicit("Developer tool: saves screenshots of the staged game screen under Logs; run it on purpose.")]
     public class ScreenshotTool : PlayModeInputFixture
@@ -1480,6 +1480,7 @@ namespace StarCartel.Tests
 
             yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-landscape.png");
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-portrait.png");
+            yield return Capture(layout, DevicePlatform.Desktop, 552f, 552, 900, "screenshot-desktop-portrait.png");
         }
 
         /// <summary>

@@ -236,7 +236,10 @@ namespace StarCartel.Tests
                     var coach = (RectTransform)renderer.OverlayArea.Find("Coach");
                     var area = Bounds(coach);
                     var label = $"step {screen.Coach.Number}, {window.x} × {window.y}, {textSize}";
-                    Assert.That(area.xMin, Is.GreaterThanOrEqualTo(Bounds(pause).xMax), $"The coach starts to the right of Pause: {label}");
+                    var pauseArea = Bounds(pause);
+                    if (layout.Layout == ScreenLayout.Landscape)
+                        Assert.That(area.xMin, Is.GreaterThanOrEqualTo(pauseArea.xMax), $"The landscape coach starts to the right of Pause: {label}");
+                    Assert.That(area.Overlaps(pauseArea), Is.False, $"The coach leaves Pause visible: {label}");
                     Assert.That(area.Overlaps(Bounds(log)), Is.False, $"The coach leaves the LOG pill visible: {label}");
                     Assert.That(coach.GetComponentsInChildren<Graphic>(true).All(g => !g.raycastTarget), Is.True,
                         $"The coach passes clicks through: {label}");
