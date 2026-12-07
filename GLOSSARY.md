@@ -221,7 +221,7 @@ The seven cards a player may keep at the end of their turn. While they still hav
 _Avoid_: Max hand, card cap
 
 **Hand order**:
-The order a Human Player arranges their hand in by dragging its cards. It lasts the whole game: cards that leave the hand drop out and new ones join on the right. When the hand is crowded (8 cards or more in landscape, 6 or more in portrait) it is shown in two rows, the odd card in the front row, and the order reads left to right along the back row, then the front row; dragging between the rows reorders it the same way. Each Human Player has their own; it is the screen's, not a rule of the game, so it can be changed at any time, also on an AI Player's turn.
+The order a Human Player arranges their hand in by dragging its cards. It lasts the whole game: cards that leave the hand drop out and new ones join on the right. When the hand is crowded (8 cards or more in landscape, 6 or more in portrait) it is shown in two rows, the odd card in the front row, and stays in two rows until that turn ends even as cards leave it, and the order reads left to right along the back row, then the front row; dragging between the rows reorders it the same way. Each Human Player has their own; it is the screen's, not a rule of the game, so it can be changed at any time, also on an AI Player's turn.
 _Avoid_: Sorting, hand layout
 
 **Auto-sort**:
@@ -245,7 +245,7 @@ The glass panel at the top of the game screen that shows a Tax Levy, Bounty or G
 _Avoid_: Payment panel, payment box, bill, invoice
 
 **Auto-Pick**:
-The button in the viewer's Payment Ledger row that replaces the cards chosen so far with the payment that settles the debt with the least overpay, from the Vault first: while the Vault alone covers the debt it gives no Planet, choosing the smallest covering Vault total and then the fewest cards; when the Vault is short it gives the whole Vault and the cheapest Planets that cover the rest; when the Table is worth less than the debt, everything. It does not pay; the viewer can still change the choice before Pay. A Turn Timer that runs out during a payment makes this payment.
+The button in the viewer's Payment Ledger row that replaces the cards chosen so far with the payment that settles the debt with the least overpay, from the Vault first: while the Vault alone covers the debt it gives no Planet, choosing the smallest covering Vault total and then the fewest cards; when the Vault is short it gives the whole Vault and the cheapest Planets that cover the rest, taking a Planet of a Complete System only when the Planets outside Complete Systems fall short, even if that overpays; when the Table is worth less than the debt, everything. It does not pay; the viewer can still change the choice before Pay. A Turn Timer that runs out during a payment makes this payment.
 _Avoid_: Auto-pay, quick pay, best pay
 
 **Value Stack**:
@@ -281,7 +281,7 @@ The card that slides in from the right, under the LOG pill, when an action again
 _Avoid_: Log window, toast, notification, summary card
 
 **Turn Recap**:
-The panel titled "SINCE YOUR TURN" that opens under the LOG pill when a Human Player's turn starts and opponents have moved since that player's previous turn: one short line per move, oldest first, every opponent move including those against the viewer ("Vex · Bounty → you · you paid 3◆", "Nyra · placed Orion"), at most five, then "+N more · VIEW IN LOG". It opens after any Action Summary cards, shows only what the viewer may see, and closes on a click, its × or the viewer's first play. The Action Summary setting turns it off; it never shows in the Spectator View, and in hot-seat each Human Player gets their own after the Handoff Screen.
+The panel titled "SINCE YOUR TURN" that opens under the LOG pill when a Human Player's turn starts and opponents have moved since that player's previous turn: one short line per move, oldest first, every opponent move including those against the viewer ("Vex · Bounty → you · you paid 3◆", "Nyra · placed Orion"), at most five, then "+N more · VIEW IN LOG"; the moves against the viewer are always among the five, the rest filled oldest first. It opens after any Action Summary cards, shows only what the viewer may see, and closes on a click, its ×, the viewer picking up or selecting a hand card, or their first play. The Action Summary setting turns it off; it never shows in the Spectator View, and in hot-seat each Human Player gets their own after the Handoff Screen.
 _Avoid_: Recap screen, catch-up, digest, since-last-turn
 
 **Last Move Tag**:
