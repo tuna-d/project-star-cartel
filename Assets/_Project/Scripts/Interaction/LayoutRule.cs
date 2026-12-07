@@ -13,7 +13,7 @@ namespace StarCartel.Interaction
         Mobile,
     }
 
-    /// <summary>How the game screen is arranged: wide for computers and tablets, tall for phones.</summary>
+    /// <summary>How the game screen is arranged.</summary>
     public enum ScreenLayout
     {
         Landscape,
@@ -45,8 +45,8 @@ namespace StarCartel.Interaction
     /// <summary>
     /// Decides which <see cref="ScreenLayout"/> the game screen uses. A mobile device whose shorter side is under
     /// <see cref="PhoneMaxDp"/> density-independent pixels is a phone: portrait, locked to portrait. A mobile device of
-    /// <see cref="PhoneMaxDp"/> or more is a tablet: landscape, locked to landscape. A computer is landscape. A browser
-    /// is portrait while its window is taller than it is wide, and landscape otherwise. Only mobile devices lock.
+    /// <see cref="PhoneMaxDp"/> or more is a tablet: landscape, locked to landscape. Computers and browsers use portrait
+    /// when their window is at least 1.5 times as tall as it is wide. Only mobile devices lock.
     /// </summary>
     public static class LayoutRule
     {
@@ -58,17 +58,15 @@ namespace StarCartel.Interaction
 
         public static LayoutChoice Choose(DevicePlatform platform, float shorterSideDp, int windowWidth, int windowHeight)
         {
-            switch (platform)
-            {
-                case DevicePlatform.Mobile:
-                    return shorterSideDp < PhoneMaxDp
-                        ? new LayoutChoice(ScreenLayout.Portrait, OrientationLock.Portrait)
-                        : new LayoutChoice(ScreenLayout.Landscape, OrientationLock.Landscape);
-                case DevicePlatform.Web:
-                    return new LayoutChoice(ForShape(windowWidth, windowHeight), OrientationLock.None);
-                default:
-                    return new LayoutChoice(ScreenLayout.Landscape, OrientationLock.None);
-            }
+            if (platform == DevicePlatform.Mobile)
+                return shorterSideDp < PhoneMaxDp
+                    ? new LayoutChoice(ScreenLayout.Portrait, OrientationLock.Portrait)
+                    : new LayoutChoice(ScreenLayout.Landscape, OrientationLock.Landscape);
+
+            var layout = windowWidth > 0 && windowHeight >= windowWidth * 1.5
+                ? ScreenLayout.Portrait
+                : ScreenLayout.Landscape;
+            return new LayoutChoice(layout, OrientationLock.None);
         }
     }
 }

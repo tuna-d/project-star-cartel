@@ -949,9 +949,10 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator OnAComputer_TheGameStartsLandscape_AcrossTheWholeScreen()
+        public IEnumerator OnAWideComputerWindow_TheGameIsLandscape_AcrossTheWholeScreen()
         {
             yield return Open();
+            yield return SimulateDevice(DevicePlatform.Desktop, 800f, 1920, 1080, new Rect(0f, 0f, 1920f, 1080f));
 
             Assert.AreEqual(ScreenLayout.Landscape, _layout.Layout);
             Assert.AreEqual(OrientationLock.None, _layout.Lock);
@@ -1052,6 +1053,29 @@ namespace StarCartel.Tests
             Assert.AreEqual(ScreenLayout.Portrait, _layout.Layout);
             Assert.AreEqual(OrientationLock.Portrait, _layout.Lock);
             Assert.AreEqual(version, _layout.Version, "Nothing about the screen changed.");
+        }
+
+        [UnityTest]
+        public IEnumerator ResizingAComputerWindow_AcrossThePortraitThreshold_ReflowsTheGameBothWays()
+        {
+            yield return Open();
+            var belowThreshold = new Rect(0f, 0f, 601f, 900f);
+            yield return SimulateDevice(DevicePlatform.Desktop, 601f, 601, 900, belowThreshold);
+            Assert.AreEqual(ScreenLayout.Landscape, _layout.Layout);
+            Assert.IsFalse(_renderer.OneCommPodAtATime);
+
+            yield return SimulateDevice(DevicePlatform.Desktop, 600f, 600, 900, new Rect(0f, 0f, 600f, 900f));
+            Assert.AreEqual(ScreenLayout.Portrait, _layout.Layout);
+            Assert.AreEqual(OrientationLock.None, _layout.Lock);
+            Assert.AreEqual(DeviceLayout.PortraitReference, _layout.GetComponent<CanvasScaler>().referenceResolution);
+            Assert.IsTrue(_renderer.OneCommPodAtATime);
+            AssertTheGameIsShown(2);
+
+            yield return SimulateDevice(DevicePlatform.Desktop, 601f, 601, 900, belowThreshold);
+            Assert.AreEqual(ScreenLayout.Landscape, _layout.Layout);
+            Assert.AreEqual(DeviceLayout.LandscapeReference, _layout.GetComponent<CanvasScaler>().referenceResolution);
+            Assert.IsFalse(_renderer.OneCommPodAtATime);
+            AssertTheGameIsShown(2);
         }
 
         [UnityTest]
