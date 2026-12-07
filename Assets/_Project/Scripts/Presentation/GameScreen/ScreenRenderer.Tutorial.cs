@@ -50,6 +50,8 @@ namespace StarCartel.Presentation
             NotePlace place;
             Func<float, float> topFor = null;
             var room = float.PositiveInfinity;
+            var stripLeft = NoteGutter;
+            var stripRight = NoteGutter;
             if (!portrait)
             {
                 place = screen.ViewerPays || controls ? NotePlace.TopLeft : NotePlace.Low;
@@ -64,6 +66,12 @@ namespace StarCartel.Presentation
                 // The Comm Pods cannot be used while a menu or a choice is open: the coach is a strip over them, clear of the Table, the Ledger and every button.
                 place = NotePlace.Strip;
                 topFor = _ => GameAreas.PortraitCommPodsTop;
+                // While the viewer pays, Pause and the Move Log pill sit in this row: the strip stands between them.
+                if (screen.ViewerPays)
+                {
+                    stripLeft = GameAreas.PauseSideInset;
+                    stripRight = GameAreas.SideControlsInset;
+                }
             }
             else
             {
@@ -81,7 +89,7 @@ namespace StarCartel.Presentation
             }
             float VaultTop() => TopLeft(vaultArea).y;
             var heading = place == NotePlace.Strip ? $"STEP {coach.Number} OF {coach.Count}" : $"TUTORIAL GAME · STEP {coach.Number} OF {coach.Count}";
-            var note = ShowNote(CoachName, heading, coach.Message, place, topFor, roomFor: room);
+            var note = ShowNote(CoachName, heading, coach.Message, place, topFor, roomFor: room, stripLeft: stripLeft, stripRight: stripRight);
             foreach (var graphic in note.GetComponentsInChildren<Graphic>(true)) graphic.raycastTarget = false;
             // A refused move since the last drawing: shake and flash. A coach drawn for the first time only adopts the count.
             if (_coachRefusalsSeen >= 0 && screen.CoachRefusals > _coachRefusalsSeen)

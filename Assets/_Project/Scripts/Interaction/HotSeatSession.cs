@@ -178,7 +178,7 @@ namespace StarCartel.Interaction
         private readonly List<GameEvent>[] _seenEvents;
 
         /// <summary>The Last Move Tags of each player's played events, and how many events they were phrased from, so Refresh phrases again only when more have played.</summary>
-        private readonly (int Played, IReadOnlyDictionary<PlayerId, string> Tags)[] _lastMoveTags;
+        private readonly (int Played, int Seen, IReadOnlyDictionary<PlayerId, string> Tags)[] _lastMoveTags;
 
         /// <summary>Whether each player closed the Turn Recap of their current turn, by a click, its × or their first play; reset when their next turn starts.</summary>
         private readonly bool[] _recapClosed;
@@ -379,7 +379,7 @@ namespace StarCartel.Interaction
             _autoSorts = new bool[game.PlayerCount];
             _moveLogs = Enumerable.Range(0, game.PlayerCount).Select(_ => new List<string>()).ToArray();
             _seenEvents = Enumerable.Range(0, game.PlayerCount).Select(_ => new List<GameEvent>()).ToArray();
-            _lastMoveTags = new (int, IReadOnlyDictionary<PlayerId, string>)[game.PlayerCount];
+            _lastMoveTags = new (int, int, IReadOnlyDictionary<PlayerId, string>)[game.PlayerCount];
             _recapClosed = new bool[game.PlayerCount];
             _turnRecaps = new (int, TurnRecap)[game.PlayerCount];
             _eventsToPlay = NoEvents;
@@ -1136,10 +1136,10 @@ namespace StarCartel.Interaction
             var seen = _seenEvents[viewer.Index];
             var played = Math.Max(0, seen.Count - _eventsToPlay.Count);
             var cached = _lastMoveTags[viewer.Index];
-            if (cached.Tags != null && cached.Played == played) return cached.Tags;
+            if (cached.Tags != null && cached.Played == played && cached.Seen == seen.Count) return cached.Tags;
 
             var tags = new MovePhrasing(Spectating ? (PlayerId?)null : viewer, _names).LastMoveTags(seen, played);
-            _lastMoveTags[viewer.Index] = (played, tags);
+            _lastMoveTags[viewer.Index] = (played, seen.Count, tags);
             return tags;
         }
 

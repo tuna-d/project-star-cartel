@@ -672,8 +672,10 @@ namespace StarCartel.Tests
             _renderer.CardClicked += session.ClickCard;
             yield return Draw(session);
             var row = _renderer.Ledger.ViewerRow;
-            const float noNoteHeight = 132f;
-            Assert.AreEqual(noNoteHeight, row.rect.height, 0.01f, "The viewer's row keeps its compact height without a note.");
+            // Portrait keeps the fixed row; landscape's is as tall as its two tiers need (a 0.1 px margin over the type scale's rounding).
+            var noNoteHeight = row.rect.height;
+            Assert.LessOrEqual(noNoteHeight, 132f + 0.01f, "The viewer's row keeps its compact height without a note.");
+            if (portrait) Assert.AreEqual(132f, noNoteHeight, 0.01f);
             Assert.IsEmpty(row.GetComponentsInChildren<TMP_Text>().Where(t => t.name == "Outcome"), "No outcome line before anything is selected.");
             Assert.IsEmpty(row.GetComponentsInChildren<TMP_Text>().Where(t => t.text.StartsWith("Paid")), "\"Paid\" is only shown after paying.");
 

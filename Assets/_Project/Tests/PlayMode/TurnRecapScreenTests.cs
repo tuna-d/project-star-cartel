@@ -196,7 +196,6 @@ namespace StarCartel.Tests
             panel.Set(RecapOf(5), GameLaunch.Setup.PlayerNames);
             yield return PlayModeWait.Until(() => panel.IsOpen, "the Turn Recap to open");
             Canvas.ForceUpdateCanvases();
-            yield return null;
             var cardBoxOnTheScreen = default(Rect);
             var canvasRoot = Renderer.GetComponentInParent<Canvas>().rootCanvas.transform;
             card.Offer(new[] { Summary("Vex stole your Draco Planet.") });
@@ -299,6 +298,7 @@ namespace StarCartel.Tests
                 yield return null;
             }
 
+            yield return PlayModeWait.Until(() => !panel.IsOpen, "the Turn Recap to close when a hand card is picked up");
             Assert.IsFalse(panel.IsOpen, "Picking a hand card up closes the Turn Recap.");
             Release(_mouse.leftButton);
             yield return null;
@@ -325,19 +325,13 @@ namespace StarCartel.Tests
         private IEnumerator OpenGame()
         {
             GameLaunch.Setup = new GameSetup(3, seed: 7UL);
-            SceneManager.LoadScene(GameLaunch.GameScene);
-            yield return null;
-            yield return null;
+            yield return PlayModeWait.OpenGameScene();
             _mouse = InputSystem.AddDevice<Mouse>();
             // The input module picks up the mouse added after it was enabled.
             var module = Object.FindFirstObjectByType<InputSystemUIInputModule>();
             module.enabled = false;
             module.enabled = true;
-            yield return null;
-            var player = Object.FindFirstObjectByType<EventPlayer>();
-            for (var waited = 0f; player.IsPlaying && waited < 30f; waited += Time.unscaledDeltaTime) yield return null;
-            Assert.IsFalse(player.IsPlaying, "The opening events finish playing.");
-            yield return null;
+            yield return PlayModeWait.Until(() => module.isActiveAndEnabled && InputSystem.devices.Contains(_mouse), "the input module to take up the mouse");
         }
 
         private IEnumerator Click(Button button)

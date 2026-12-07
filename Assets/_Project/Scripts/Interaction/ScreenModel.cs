@@ -629,7 +629,7 @@ namespace StarCartel.Interaction
                 cardsToPlayFirst: CardsToPlayFirst,
                 notice: Notice,
                 endTurnRefusals: EndTurnRefusals,
-                handPeakThisTurn: HandPeakThisTurn,
+                handPeakThisTurn: hand != null ? hand.Count : HandPeakThisTurn,
                 receivedCards: ReceivedCards,
                 floorOnArrival: floor ?? FloorOnArrival,
                 vaultOnArrival: vault ?? VaultOnArrival,

@@ -49,7 +49,7 @@ namespace StarCartel.Presentation
         private const int StripMostLines = 2;
 
         /// <summary>The smallest type size a strip's one line shrinks to before its words take a second line.</summary>
-        private static float StripMinFontSize => Tokens.Type.Interface(11f);
+        private static float StripMinFontSize => Tokens.Type.Scaled(Tokens.Type.Interface(11f));
 
         /// <summary>
         /// A strip is one line: its text shrinks from the body size to the smallest readable size until it fits <paramref name="width"/>.
@@ -57,6 +57,8 @@ namespace StarCartel.Presentation
         /// </summary>
         private static void FitStripText(TMP_Text text, float width)
         {
+            // At a larger Text Size the text was made to grow into its rect on its own (see Ui.Text); the strip sets its size itself.
+            text.enableAutoSizing = false;
             var largest = text.fontSize;
             var needed = text.GetPreferredValues(text.text, float.PositiveInfinity, float.PositiveInfinity).x;
             var fitting = needed <= width ? largest : largest * width / needed;
@@ -77,12 +79,13 @@ namespace StarCartel.Presentation
         /// A glass note with an accent heading, <paramref name="body"/> (with Crystal gems), and an optional close mark.
         /// </summary>
         private RectTransform ShowNote(string name, string headingText, string body, NotePlace place = NotePlace.Low,
-            Func<float, float> topFor = null, bool showClose = false, float roomFor = float.PositiveInfinity)
+            Func<float, float> topFor = null, bool showClose = false, float roomFor = float.PositiveInfinity,
+            float stripLeft = NoteGutter, float stripRight = NoteGutter)
         {
             var area = overlayArea.rect;
             // Beside the opponent's Comm Pod in the top left corner, the note leaves the table below free for the payment.
             var width = Mathf.Min(TipWidth, place == NotePlace.TopLeft ? area.width / 2f - 200f : area.width - 32f);
-            if (place == NotePlace.Strip) width = area.width - 2f * NoteGutter;
+            if (place == NotePlace.Strip) width = area.width - stripLeft - stripRight;
             var textWidth = width - 2f * TipPad;
 
             var root = Ui.Rect(name, overlayArea);
@@ -133,7 +136,7 @@ namespace StarCartel.Presentation
             var height = bodyTop + bodyHeight + footPad;
             // The size is set before the glass is added, so its rim is cut to the note; the glass goes behind the words.
             if (place == NotePlace.TopLeft) Ui.Place(root, GameAreas.PauseSideInset, 24f, width, height);
-            else Ui.Place(root, (area.width - width) / 2f,
+            else Ui.Place(root, strip ? stripLeft : (area.width - width) / 2f,
                 topFor != null ? topFor(height) : area.height * TipTopShare, width, height);
             var words = root.childCount;
             ModalGlass.Add(root, Tokens.Colors.Accent);

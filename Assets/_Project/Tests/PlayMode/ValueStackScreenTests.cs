@@ -242,11 +242,13 @@ namespace StarCartel.Tests
                 Assert.That(planetRow, Is.GreaterThanOrEqualTo(1.3f * baselinePlanetRow),
                     $"The Planet row is {planetRow} px; a tray without the extra room leaves it {baselinePlanetRow} px.");
 
-                // The room comes from the middle of the screen, not from the Ledger's controls: the Ledger keeps its full size.
+                // The extra room comes from the compact header and the tighter Ledger rows; at this Text Size the Ledger still shrinks a little
+                // to fit its room, but its controls keep at least 88 % of their size.
                 var ledger = _renderer.Ledger;
-                Assert.That(ledger.Root.localScale.x, Is.GreaterThanOrEqualTo(0.99f), "The Ledger is not shrunk to make room.");
+                const float leastLedgerScale = 0.88f;
+                Assert.That(ledger.Root.localScale.x, Is.GreaterThanOrEqualTo(leastLedgerScale), "The Ledger is shrunk only a little to make room.");
                 foreach (var button in ledger.ViewerRow.GetComponentsInChildren<Button>())
-                    Assert.That(Bounds((RectTransform)button.transform).height, Is.GreaterThanOrEqualTo(43.9f), button.name);
+                    Assert.That(Bounds((RectTransform)button.transform).height, Is.GreaterThanOrEqualTo(leastLedgerScale * 44f - 0.1f), button.name);
                 Assert.That(Bounds(ledger.Root).yMin, Is.GreaterThanOrEqualTo(tray.yMax), "The Ledger ends above the tray.");
                 Assert.That(Bounds((RectTransform)_renderer.HandButton.transform).yMax, Is.LessThan(tray.yMin));
             }

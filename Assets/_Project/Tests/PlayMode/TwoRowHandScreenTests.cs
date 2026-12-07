@@ -215,14 +215,12 @@ namespace StarCartel.Tests
             session.EndTurn();
             session.PlaybackFinished();
             Assert.AreEqual(viewer, session.Screen.Viewer);
-            session.DropCard(session.Screen.Hand[0].InstanceId, DropZone.Vault);
-            session.PlaybackFinished();
-            session.DropCard(session.Screen.Hand[0].InstanceId, DropZone.Vault);
-            session.PlaybackFinished();
-            Assert.AreEqual(portrait ? 5 : 7, session.Screen.HandCount);
+            // The next turn lays the hand out by its own size: this one starts from the cards it was dealt now, not from the last turn's peak.
+            Assert.AreEqual(session.Screen.HandCount, session.Screen.HandPeakThisTurn);
             yield return Draw(session.Screen);
-            Assert.Greater(Mathf.Abs(Mathf.DeltaAngle(0f, HandCards(session.Screen)[0].transform.localEulerAngles.z)), 1f,
-                "A small hand starts the new turn in an arc.");
+            var crowded = HandRows.IsTwoRows(session.Screen.HandCount, portrait ? ScreenLayout.Portrait : ScreenLayout.Landscape);
+            Assert.AreEqual(crowded, HandCards(session.Screen).All(c => c.transform.localEulerAngles.z == 0f),
+                "The new turn's hand is two rows or an arc by its size.");
         }
 
         [UnityTest]

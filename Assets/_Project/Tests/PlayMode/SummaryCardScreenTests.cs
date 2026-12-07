@@ -266,9 +266,7 @@ namespace StarCartel.Tests
             GameLaunch.Settings.Tips.On = tips;
             GameLaunch.Setup = new GameSetup(VexActsAgainstAda(ActionType.SpySatellite), new[] { "Ada", "Vex" },
                 seats: new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer });
-            SceneManager.LoadScene(GameLaunch.GameScene);
-            yield return null;
-            yield return null;
+            yield return PlayModeWait.OpenGameScene();
             yield return PlayModeWait.Until(() => LetItThroughButton() != null, "the Shields Window to ask Ada");
             var playback = Object.FindFirstObjectByType<EventPlayer>();
             yield return PlayModeWait.Until(() => !playback.IsPlaying, "the playback to end");

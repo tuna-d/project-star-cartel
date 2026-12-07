@@ -84,8 +84,11 @@ namespace StarCartel.Tests
             Assert.IsFalse(sheet.Overlaps(GameAreas.LocalRect(canvas, (RectTransform)log.transform)),
                 $"The Ledger {sheet} does not lie under the LOG pill: {shape}.");
             if (layout.Layout == ScreenLayout.Portrait)
-                Assert.GreaterOrEqual(canvas.rect.yMax - sheet.yMax, GameAreas.PortraitPauseRowBottom - 0.5f,
-                    "In the portrait layout the sheet starts under the row of the Pause button and the LOG pill.");
+            {
+                // While the viewer pays the row of Pause and the LOG pill moves up to the top and the sheet starts right under it.
+                var rowFoot = Mathf.Min(GameAreas.LocalRect(canvas, (RectTransform)pause.transform).yMin, GameAreas.LocalRect(canvas, (RectTransform)log.transform).yMin);
+                Assert.LessOrEqual(sheet.yMax, rowFoot + 0.5f, "In the portrait layout the sheet starts under the row of the Pause button and the LOG pill.");
+            }
 
             Assert.AreSame(pause.gameObject, TopHit(Centre((RectTransform)pause.transform)), $"A click on Pause reaches it: {shape}.");
             Assert.AreSame(log.gameObject, TopHit(Centre((RectTransform)log.transform)), $"A click on the LOG pill reaches it: {shape}.");

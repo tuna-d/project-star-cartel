@@ -1282,9 +1282,9 @@ namespace StarCartel.Tests
 
             renderer.TurnRecapPanel.Close();
             session.SelectCard(session.Screen.SelectableCards.First());
+            var draws = renderer.DrawCount;
             renderer.Render(session.Screen, false);
-            yield return null;
-            yield return null;
+            yield return PlayModeWait.Until(() => renderer.DrawCount > draws, "the card's play menu to be drawn");
             Canvas.ForceUpdateCanvases();
             Snap(layout, 1920, 1080, "screenshot-593-card-menu-landscape.png");
         }

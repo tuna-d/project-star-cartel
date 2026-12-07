@@ -24,6 +24,16 @@ namespace StarCartel.Tests
                 "the rebuilt Vault door to replace the previous draw");
         }
 
+        /// <summary>
+        /// While the viewer pays in portrait the Table tray takes the whole screen under the Ledger and shows the Vault as its row of Value
+        /// Stacks with the total, so the Vault door itself is not drawn (nor the Comm Pods and the piles).
+        /// </summary>
+        private static IEnumerator PortraitPayingHidesTheVaultDoor(ScreenRenderer renderer, RectTransform vault)
+        {
+            yield return PlayModeWait.Until(() => renderer.PaymentVaultColumn != null, "the payment tray with the Vault as Value Stacks");
+            Assert.IsFalse(vault.gameObject.activeInHierarchy, "The Vault door gives way to the Value Stacks while the viewer pays in portrait.");
+        }
+
         [UnityTest]
         public IEnumerator Vault_ShowsLabelWithoutCaption([Values(false, true)] bool portrait, [Values(false, true)] bool paying)
         {
@@ -37,6 +47,11 @@ namespace StarCartel.Tests
                 : HotSeatSession.Start(2, 7UL, openHands: true);
             renderer.Render(session.Screen, false);
             var vault = renderer.VaultOf(renderer.Viewer);
+            if (portrait && paying)
+            {
+                yield return PortraitPayingHidesTheVaultDoor(renderer, vault);
+                yield break;
+            }
             yield return PlayModeWait.Until(() => vault.Find("Vault crystal").gameObject.activeInHierarchy, "the Vault draw");
             Assert.AreEqual("VAULT", vault.Find("Vault label").GetComponent<TMP_Text>().text);
             Assert.IsNull(vault.Find("Vault summary"), "The total is already shown in the Vault ring.");
@@ -67,6 +82,11 @@ namespace StarCartel.Tests
                 : HotSeatSession.Start(2, 7UL, openHands: true);
             renderer.Render(session.Screen, false);
             var vault = renderer.VaultOf(renderer.Viewer);
+            if (portrait && paying)
+            {
+                yield return PortraitPayingHidesTheVaultDoor(renderer, vault);
+                yield break;
+            }
             yield return PlayModeWait.Until(() => vault.Find("Vault crystal").gameObject.activeInHierarchy, "the Vault draw");
             Canvas.ForceUpdateCanvases();
 

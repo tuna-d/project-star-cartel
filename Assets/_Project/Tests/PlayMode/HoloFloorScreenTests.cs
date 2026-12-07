@@ -172,7 +172,8 @@ namespace StarCartel.Tests
                 Assert.GreaterOrEqual(Bounds(line).yMin, top - 0.1f, "The TAX line is above the cards, not below the column.");
                 var bottom = Mathf.Min(cards.Min(r => r.yMin), outline.Any() ? outline.Min(r => r.yMin) : float.MaxValue);
                 Assert.AreEqual(bottom, Bounds(column).yMin, 0.1f, "Nothing is drawn between the column and its glow: no chip below the stack.");
-                Assert.AreEqual(column.Find("Complete frame") != null ? 1f : 0.1f, line.GetComponent<Image>().color.a, 0.001f);
+                // The pill's fill is opaque (a tint of the background): Sky Traffic is drawn behind the Holo Floor, so a translucent fill would show a passing ship through the readout.
+                Assert.AreEqual(1f, line.GetComponent<Image>().color.a, 0.001f, "The Tax pill's fill is opaque.");
             }
             yield return Open(Scenarios.PaymentDue, 2, portrait);
             Assert.IsTrue(_renderer.FloorColumns.All(c => c.Find("Tax") == null));
