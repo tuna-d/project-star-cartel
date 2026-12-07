@@ -207,7 +207,7 @@ namespace StarCartel.GameCore
                 case DiscardDecision discard:
                     return GameCore.LegalMoves.OfDiscard(player, new DiscardChoice(_hands[player.Index].ToArray(), discard.Count));
                 case PaymentDecision payment:
-                    return GameCore.LegalMoves.OfPayment(player, new PaymentChoice(PayableCards(player).ToArray(), payment.Amount));
+                    return GameCore.LegalMoves.OfPayment(player, new PaymentChoice(PayableCards(player).ToArray(), payment.Amount, CompleteSystemCards(player)));
                 case ShieldDecision shield:
                     // On their own turn a Raise Shields uses one of the player's plays.
                     var raiseShieldsPlays = player != ActivePlayer || _playsThisTurn < CoreInfo.MaxPlaysPerTurn
@@ -217,7 +217,7 @@ namespace StarCartel.GameCore
                     // Declining a demand that stands asks its target to pay, unless they have nothing to pay with (see TakeEffect).
                     var payable = PayableCards(player);
                     var paymentOnDecline = !shield.ActionIsCancelled && DemandsPayment(shield.Action) && payable.Count > 0
-                        ? new PaymentChoice(payable.ToArray(), shield.Action.Amount)
+                        ? new PaymentChoice(payable.ToArray(), shield.Action.Amount, CompleteSystemCards(player))
                         : null;
                     return GameCore.LegalMoves.OfShieldDecision(player, raiseShieldsPlays, new DeclineShields(player), paymentOnDecline);
                 case RoguePlanetDecision _:
@@ -711,10 +711,17 @@ namespace StarCartel.GameCore
             // as moving to the payer's Vault on its way to the creditor.
             var addOnsMoved = new List<GameEvent>();
             var systemsLeft = new Dictionary<Card, StarSystemId>();
+            var vault = _vaults[command.Player.Index];
+            var vaultSize = vault.Count;
             foreach (var card in chosen.OrderBy(TableRemovalOrder))
-                if (!_vaults[command.Player.Index].Remove(card)) systemsLeft[card] = RemoveFromTable(command.Player, card, addOnsMoved);
+                if (!vault.Remove(card)) systemsLeft[card] = RemoveFromTable(command.Player, card, addOnsMoved);
 
-            var events = new List<GameEvent> { new PaymentMade(command.Player, decision.Creditor, chosen) };
+            var vaultCards = chosen.Where(card => !systemsLeft.ContainsKey(card)).ToArray();
+            var events = new List<GameEvent>
+            {
+                new PaymentMade(command.Player, decision.Creditor, chosen,
+                    vaultCards: vaultCards, emptiedVault: vaultSize > 0 && vaultCards.Length == vaultSize)
+            };
             events.AddRange(addOnsMoved);
             foreach (var card in chosen)
             {
@@ -1007,6 +1014,10 @@ namespace StarCartel.GameCore
                 .Concat(_tables[player.Index].AddOns)
                 .Concat(_tables[player.Index].Cards.Where(c => c.Definition.Kind != CardKind.RoguePlanet))
                 .ToList();
+
+        /// <summary>The Planets and add-ons of the Complete Systems on the player's table.</summary>
+        private IReadOnlyCollection<Card> CompleteSystemCards(PlayerId player) =>
+            _tables[player.Index].Snapshot().Where(g => g.IsComplete).SelectMany(g => g.Cards.Concat(g.AddOns)).ToArray();
 
         private static int TableRemovalOrder(Card card)
         {

@@ -89,6 +89,66 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void ATagKeepsItsTarget_WhenOnlyTheCardPlayHasPlayedAndTheShieldDecisionIsStillToPlay()
+        {
+            var swap = C(PlanetSwap);
+            var events = new GameEvent[]
+            {
+                new ActionPlayed(P1, swap),
+                new ShieldDecisionRequired(P0, TargetedAction.AgainstPlanet(P1, P0, swap, C(Lyra), C(Orion))),
+            };
+
+            Assert.AreEqual("PLANET SWAP → YOU", Viewer().LastMoveTags(events, 1)[P1]);
+        }
+
+        [Test]
+        public void AMoveThatHasNotPlayedYet_ShowsNoTag_AndTheTagBeforeItStays()
+        {
+            var vault = new CardPlayedToVault(P1, C(Money3));
+            var swap = C(PlanetSwap);
+            var events = new GameEvent[]
+            {
+                vault,
+                new ActionPlayed(P1, swap),
+                new ShieldDecisionRequired(P0, TargetedAction.AgainstPlanet(P1, P0, swap, C(Lyra), C(Orion))),
+            };
+
+            Assert.AreEqual(Tmp("VAULT +3 Cr"), Viewer().LastMoveTags(events, 1)[P1]);
+            Assert.AreEqual("PLANET SWAP → YOU", Viewer().LastMoveTags(events, 2)[P1]);
+        }
+
+        /// <summary>The events GameCore emits when P1 (Vex) plays <paramref name="action"/> against P0's Andromeda and P0 lets it through, in two steps: the play, then the answer.</summary>
+        private static (GameEvent[] Played, GameEvent[] LetThrough) ARealActionLetThrough(CardDefinition action)
+        {
+            var game = GameWhere(new[] { Andromeda, Andromeda }, new[] { action, Draco });
+            var first = InHand(game, P0, Andromeda).InstanceId;
+            GameAssert.Accepted(game, new PlacePlanet(P0, first, StarSystemId.Andromeda));
+            GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, Andromeda).InstanceId, StarSystemId.Andromeda));
+            GameAssert.Accepted(game, new EndTurn(P0));
+            var given = InHand(game, P1, Draco).InstanceId;
+            GameAssert.Accepted(game, new PlacePlanet(P1, given, StarSystemId.Draco));
+            var actionId = InHand(game, P1, action).InstanceId;
+            var play = action == SpySatellite ? new PlaySpySatellite(P1, actionId, first) : (Command)new PlayPlanetSwap(P1, actionId, given, first);
+            var played = game.Execute(play).Events.ToArray();
+            var letThrough = game.Execute(new DeclineShields(P0)).Events.ToArray();
+            return (played, letThrough);
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void ATagKeepsItsTarget_WhenTheAnswerIsPlayedAfterTheAction(bool spy)
+        {
+            var (played, letThrough) = ARealActionLetThrough(spy ? SpySatellite : PlanetSwap);
+            var expected = spy ? "SPY SATELLITE → YOU" : "PLANET SWAP → YOU";
+
+            var afterPlay = Viewer().LastMoveTags(played)[P1];
+            var afterAnswer = Viewer().LastMoveTags(played.Concat(letThrough))[P1];
+
+            Assert.AreEqual(expected, afterPlay);
+            Assert.AreEqual(expected, afterAnswer, "The events: " + string.Join(", ", played.Concat(letThrough).Select(e => e.GetType().Name)));
+        }
+
+        [Test]
         public void APlanetPlacedInAStarSystem_IsTaggedWithTheStarSystem()
         {
             Assert.AreEqual("PLANET · ORION", TagOf(new PlanetPlaced(P2, C(Orion), StarSystemId.Orion)));
@@ -218,7 +278,7 @@ namespace StarCartel.Tests
         {
             var events = BountyOn(P2, P3, PaidBy(P3, P2, C(Money3), C(Money2)));
 
-            Assert.AreEqual(Tmp("Nyra · Bounty → Korr · Korr paid 5 Cr"), LineOf(events));
+            Assert.AreEqual(Tmp("Nyra · Bounty → Korr · Korr paid 3 Cr and 2 Cr"), LineOf(events));
         }
 
         [Test]
@@ -293,7 +353,7 @@ namespace StarCartel.Tests
         public void MovesWithoutATarget_ReadPlayerThenWhatTheyDid()
         {
             Assert.AreEqual("Nyra · placed Orion", LineOf(new PlanetPlaced(P2, C(Orion), StarSystemId.Orion)));
-            Assert.AreEqual("Nyra · placed a Rogue Planet", LineOf(new PlanetPlaced(P2, C(Rogue), null)));
+            Assert.AreEqual("Nyra · placed a Rogue Planet, unassigned", LineOf(new PlanetPlaced(P2, C(Rogue), null)));
             Assert.AreEqual(Tmp("Nyra · put 3 Cr in the Vault"), LineOf(new CardPlayedToVault(P2, C(Money3))));
             Assert.AreEqual("Nyra · placed Space Station on Draco", LineOf(new AddOnPlaced(P2, C(SpaceStation), StarSystemId.Draco)));
             Assert.AreEqual("Nyra · moved a Rogue Planet to Lyra", LineOf(new PlanetMoved(P2, C(Rogue), null, StarSystemId.Lyra)));
@@ -375,7 +435,7 @@ namespace StarCartel.Tests
             CollectionAssert.AreEqual(new[]
             {
                 "Vex · placed Orion",
-                Tmp("Vex · Bounty → you · you paid 5 Cr"),
+                Tmp("Vex · Bounty → you · you paid 3 Cr and 2 Cr"),
                 Tmp("Vex · put 5 Cr in the Vault"),
             }, moves.Select(m => m.RecapLine));
             Assert.IsTrue(moves.All(m => m.Player == P1));

@@ -401,10 +401,12 @@ namespace StarCartel.Tests
                         _renderer.Render(session.Screen, false);
                         yield return null;
                     }
-                    foreach (var id in session.Screen.SelectableCards.ToArray())
+                    var discardCard = payment ? null : session.Screen.Hand.First();
+                    if (discardCard != null) session.ClickCard(discardCard.InstanceId);
+                    foreach (var id in session.Screen.SelectableCards.Where(id => !session.Screen.ChosenCards.Contains(id)).ToArray())
                     {
-                        session.ClickCard(id);
                         if (session.Screen.CanConfirm) break;
+                        session.ClickCard(id);
                     }
                     Assert.IsTrue(session.Screen.CanConfirm);
                     _renderer.Render(session.Screen, false);
@@ -419,6 +421,15 @@ namespace StarCartel.Tests
                         Assert.IsTrue(_renderer.Ledger.ViewerRow.GetComponentsInChildren<TMP_Text>()
                             .Any(t => t.text == $"Selected {chosenValue} / owes {Crystals.Format(5)}"));
                         Assert.IsTrue(LedgerButton("UNDO").interactable);
+                    }
+                    if (discardCard != null)
+                    {
+                        var bar = (RectTransform)_renderer.OverlayArea.Find("Bar");
+                        var name = _renderer.OverlayArea.GetComponentsInChildren<TMP_Text>()
+                            .Single(t => t.name == "Discard selection");
+                        StringAssert.Contains(CardVisualDefaults.For(discardCard.Definition).DisplayName, name.text);
+                        Assert.GreaterOrEqual(LocalBounds(name.rectTransform, _layout.SafeArea).yMin,
+                            LocalBounds(bar, _layout.SafeArea).yMax);
                     }
                     var confirmed = false;
                     System.Action confirm = () => { confirmed = true; session.Confirm(); };
@@ -674,6 +685,57 @@ namespace StarCartel.Tests
             }
         }
 
+        internal static HotSeatSession ConfirmingACrowdedPlanetSwap()
+        {
+            var scenario = HoloFloorScreenTests.SevenPlanetGroups();
+            var deck = scenario.Deck.ToArray();
+            var definitions = DeckFactory.CreateDeck();
+            deck[1] = definitions.First(d => d.Id == "action.planet-swap");
+            deck[3] = definitions.First(d => d.Id == "planet.draco");
+            var game = new Scenario(scenario.Name, scenario.Description, scenario.PlayerCount, deck, scenario.Script).CreateGame();
+            var opponent = new PlayerId(0);
+            var viewer = new PlayerId(1);
+            Assert.IsTrue(game.Execute(new EndTurn(opponent)).Accepted);
+            var own = game.ViewFor(viewer).Hand.Single(c => c.Definition.Id == "planet.draco");
+            Assert.IsTrue(game.Execute(new PlacePlanet(viewer, own.InstanceId, StarSystemId.Draco)).Accepted);
+            var session = HotSeatSession.Start(game, openHands: true);
+            session.PlaybackFinished();
+            var floor = session.Screen.Opponents.Single().Floor;
+            Assert.AreEqual(7, floor.Count);
+            var target = floor.Last().Group.Cards.Single();
+            session.SelectCard(session.Screen.Hand.Single(c => c.Definition.Id == "action.planet-swap").InstanceId);
+            session.ChoosePlay(session.Screen.PlayOptions.ToList().FindIndex(o => o.Label == "Swap Planets"));
+            session.ClickCard(target.InstanceId);
+            Assert.AreEqual(CardChoiceSide.Neither, session.Screen.ChoiceSide);
+            Assert.IsTrue(session.Screen.CanConfirm);
+            return session;
+        }
+
+        [UnityTest]
+        public IEnumerator PlanetSwapConfirmation_ShowsTheLastOfSevenPlanetGroups()
+        {
+            yield return Open();
+            var session = ConfirmingACrowdedPlanetSwap();
+            foreach (var portrait in new[] { false, true })
+            {
+                yield return OverlayLayout(portrait);
+                _renderer.Render(session.Screen, false);
+                Canvas.ForceUpdateCanvases();
+                var opponent = session.Screen.Opponents.Single();
+                var group = opponent.Floor.Last().Group;
+                var viewport = (RectTransform)_renderer.CommPodDrawerOf(opponent.Player).Find("Table viewport");
+                var contents = viewport.GetChild(0);
+                var card = contents.GetComponentsInChildren<CardView>().Single(c => c.Definition == group.Cards.Single().Definition);
+                var bounds = LocalBounds((RectTransform)card.transform, viewport);
+                Assert.GreaterOrEqual(bounds.xMin, viewport.rect.xMin - 0.5f);
+                Assert.LessOrEqual(bounds.xMax, viewport.rect.xMax + 0.5f);
+                Assert.GreaterOrEqual(bounds.yMin, viewport.rect.yMin - 0.5f);
+                Assert.LessOrEqual(bounds.yMax, viewport.rect.yMax + 0.5f);
+                var bar = (RectTransform)_renderer.OverlayArea.Find("Bar");
+                Assert.IsFalse(LocalBounds((RectTransform)card.transform, _layout.SafeArea).Overlaps(LocalBounds(bar, _layout.SafeArea)));
+            }
+        }
+
         [UnityTest]
         public IEnumerator PlayMenu_FitsBothLayouts_AndCancelKeepsTheCardInHand()
         {
@@ -688,6 +750,14 @@ namespace StarCartel.Tests
                 _renderer.Render(session.Screen, false);
                 yield return null;
                 AssertOverlayFits();
+                var picture = _renderer.OverlayArea.GetComponentsInChildren<CardView>().Single(c => c.name.StartsWith("Zoomed "));
+                yield return PlayModeWait.Until(() => picture.transform.Find("How it works").gameObject.activeSelf, "the play card to land");
+                var status = _renderer.TurnText.parent.GetComponentsInChildren<TMP_Text>()
+                    .Single(t => t.text.Contains("choose how to play the card, or cancel."));
+                var plays = (RectTransform)_renderer.TurnText.parent.Find("Plays left label");
+                var pictureBounds = LocalBounds((RectTransform)picture.transform, _layout.SafeArea);
+                Assert.IsFalse(pictureBounds.Overlaps(LocalBounds(status.rectTransform, _layout.SafeArea)));
+                Assert.IsFalse(pictureBounds.Overlaps(LocalBounds(plays, _layout.SafeArea)));
                 var cancelled = false;
                 System.Action cancel = () => { cancelled = true; session.Cancel(); };
                 _renderer.Cancelled += cancel;
@@ -794,6 +864,7 @@ namespace StarCartel.Tests
 
                 var raise = OverlayButton("RAISE SHIELDS");
                 Assert.IsFalse(raise.interactable, "Raise Shields cannot be taken.");
+                Assert.AreEqual(0f, raise.targetGraphic.color.a, "The unavailable button has no bright fill.");
                 var note = WindowTexts().Single(t => t.text == "Not in hand");
                 Assert.Greater(((RectTransform)raise.transform).position.y - note.rectTransform.position.y, 0f, "The note is under the button.");
                 Assert.IsTrue(OverlayButton("LET IT THROUGH").interactable);
@@ -822,6 +893,7 @@ namespace StarCartel.Tests
             Canvas.ForceUpdateCanvases();
 
             Assert.IsTrue(OverlayButton("RAISE SHIELDS").interactable);
+            Assert.AreEqual(CardPalette.Shield, OverlayButton("RAISE SHIELDS").targetGraphic.color);
             Assert.IsTrue(OverlayButton("LET IT GO").interactable);
             var texts = WindowTexts().Select(t => t.text).ToArray();
             CollectionAssert.DoesNotContain(texts, "Not in hand");
@@ -949,9 +1021,10 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator OnAComputer_TheGameStartsLandscape_AcrossTheWholeScreen()
+        public IEnumerator OnAWideComputerWindow_TheGameIsLandscape_AcrossTheWholeScreen()
         {
             yield return Open();
+            yield return SimulateDevice(DevicePlatform.Desktop, 800f, 1920, 1080, new Rect(0f, 0f, 1920f, 1080f));
 
             Assert.AreEqual(ScreenLayout.Landscape, _layout.Layout);
             Assert.AreEqual(OrientationLock.None, _layout.Lock);
@@ -1052,6 +1125,56 @@ namespace StarCartel.Tests
             Assert.AreEqual(ScreenLayout.Portrait, _layout.Layout);
             Assert.AreEqual(OrientationLock.Portrait, _layout.Lock);
             Assert.AreEqual(version, _layout.Version, "Nothing about the screen changed.");
+        }
+
+        [UnityTest]
+        public IEnumerator ResizingAComputerWindow_AcrossThePortraitThreshold_ReflowsTheGameBothWays()
+        {
+            yield return Open();
+            var belowThreshold = new Rect(0f, 0f, 601f, 900f);
+            yield return SimulateDevice(DevicePlatform.Desktop, 601f, 601, 900, belowThreshold);
+            Assert.AreEqual(ScreenLayout.Landscape, _layout.Layout);
+            Assert.IsFalse(_renderer.OneCommPodAtATime);
+
+            yield return SimulateDevice(DevicePlatform.Desktop, 600f, 600, 900, new Rect(0f, 0f, 600f, 900f));
+            Assert.AreEqual(ScreenLayout.Portrait, _layout.Layout);
+            Assert.AreEqual(OrientationLock.None, _layout.Lock);
+            Assert.AreEqual(DeviceLayout.PortraitReference, _layout.GetComponent<CanvasScaler>().referenceResolution);
+            Assert.IsTrue(_renderer.OneCommPodAtATime);
+            AssertTheGameIsShown(2);
+
+            yield return SimulateDevice(DevicePlatform.Desktop, 601f, 601, 900, belowThreshold);
+            Assert.AreEqual(ScreenLayout.Landscape, _layout.Layout);
+            Assert.AreEqual(DeviceLayout.LandscapeReference, _layout.GetComponent<CanvasScaler>().referenceResolution);
+            Assert.IsFalse(_renderer.OneCommPodAtATime);
+            AssertTheGameIsShown(2);
+        }
+
+        /// <summary>
+        /// The parts of the game screen that depend on its layout (the panel under the LOG pill, the planet rim) follow the layout
+        /// the device was given: a mobile device keeps its phone rule even when held in a shape (4:3) a computer's window would
+        /// call landscape, and a narrow computer window of 552 x 900 is portrait for the whole screen.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator PartsOfThePortraitGame_FollowTheChosenLayout_OnA4To3PhoneAndANarrowDesktopWindow([Values(false, true)] bool mobile)
+        {
+            yield return Open();
+            var width = mobile ? 1080 : 552;
+            var height = mobile ? 1440 : 900;
+            yield return SimulateDevice(mobile ? DevicePlatform.Mobile : DevicePlatform.Desktop, mobile ? 360f : 552f, width, height,
+                new Rect(0f, 0f, width, height));
+
+            Assert.AreEqual(ScreenLayout.Portrait, _layout.Layout, "The device's rule picks portrait.");
+            var pill = (RectTransform)Object.FindFirstObjectByType<MoveLogView>().transform;
+            var place = LogPillSide.Position(pill, _renderer.VaultArea, 16f);
+            Assert.AreEqual(-16f, place.x, 0.01f, "The panel hangs under the LOG pill, at the screen's right edge: the portrait placement.");
+            Assert.Less(place.y, pill.anchoredPosition.y, "The panel is under the pill.");
+
+            var horizon = Object.FindFirstObjectByType<PlanetHorizon>();
+            var rim = (RectTransform)horizon.transform.Find("Planet rim");
+            var sprite = rim.GetComponent<Image>().sprite;
+            Assert.AreEqual(PlanetHorizon.RimSize(((RectTransform)horizon.transform).rect.size, sprite, ScreenLayout.Portrait).x, rim.sizeDelta.x, 0.5f,
+                "The planet rim is drawn for the portrait layout.");
         }
 
         [UnityTest]

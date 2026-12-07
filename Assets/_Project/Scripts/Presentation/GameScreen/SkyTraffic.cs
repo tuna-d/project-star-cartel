@@ -67,12 +67,19 @@ namespace StarCartel.Presentation
             public readonly bool Portrait;
             public readonly float Scale;
 
-            public SkyView(Rect rect)
+            public SkyView(Rect rect, ScreenLayout layout)
             {
                 Rect = rect;
-                Portrait = LayoutRule.ForShape(rect.width, rect.height) == ScreenLayout.Portrait;
+                Portrait = layout == ScreenLayout.Portrait;
                 Scale = Portrait ? PortraitShipScale * rect.width / DeviceLayout.PortraitReference.x : rect.height / DeviceLayout.LandscapeReference.y;
             }
+        }
+
+        /// <summary>The sky as it is drawn now, in the layout of the game screen it belongs to.</summary>
+        private SkyView NewView()
+        {
+            var rect = ((RectTransform)transform).rect;
+            return new SkyView(rect, DeviceLayout.LayoutOf(this, rect.width, rect.height));
         }
 
         private static readonly Color CartelBolt = new Color(0.37f, 1f, 0.88f);
@@ -198,7 +205,7 @@ namespace StarCartel.Presentation
                 if (flyer != null) run.Flyers.Add(flyer);
             }
             _fights.Add(run);
-            var view = new SkyView(((RectTransform)transform).rect);
+            var view = NewView();
             for (var left = elapsed; left > 0f; left -= FightStep)
             {
                 var dt = Math.Min(FightStep, left);
@@ -232,7 +239,7 @@ namespace StarCartel.Presentation
             var reduceMotion = ReduceMotion;
             if (reduceMotion && (_flyers.Count > 0 || _fx.Count > 0 || _bursts.Count > 0)) Clear();
             var dt = Time.deltaTime;
-            var view = new SkyView(((RectTransform)transform).rect);
+            var view = NewView();
             var conditions = new SkyConditions
             {
                 ReduceMotion = reduceMotion,
@@ -461,7 +468,7 @@ namespace StarCartel.Presentation
 
         private void Place()
         {
-            var view = new SkyView(((RectTransform)transform).rect);
+            var view = NewView();
             var scale = view.Scale;
             foreach (var flyer in _flyers)
             {

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using StarCartel.GameCore;
@@ -77,8 +78,17 @@ namespace StarCartel.Interaction
             }
         }
 
-        /// <summary>The line for <paramref name="gameEvent"/>, naming players by <paramref name="names"/> in seat order; null for an event without one.</summary>
-        public static string Describe(GameEvent gameEvent, IReadOnlyList<string> names)
+        /// <summary>What a payment made by Auto-Pick because the Turn Timer ran out adds to its text.</summary>
+        public const string TimedOutNote = "time ran out, Auto-Pick paid";
+
+        /// <summary>" · time ran out, Auto-Pick paid" when the payment was <paramref name="timedOut"/>, else nothing: the one place the note is joined to a text.</summary>
+        public static string TimedOutSuffix(bool timedOut) => timedOut ? " · " + TimedOutNote : "";
+
+        /// <summary>
+        /// The line for <paramref name="gameEvent"/>, naming players by <paramref name="names"/> in seat order; null for an event
+        /// without one. A payment <paramref name="timedOut"/> says that the Turn Timer ran out.
+        /// </summary>
+        public static string Describe(GameEvent gameEvent, IReadOnlyList<string> names, Func<PaymentMade, bool> timedOut = null)
         {
             string Name(PlayerId player) => names[player.Index];
 
@@ -116,7 +126,8 @@ namespace StarCartel.Interaction
                     return $"{Name(payment.Payer)} had nothing to pay {Name(payment.Creditor)} with.";
                 case PaymentMade payment:
                     var total = payment.Cards.Sum(c => c.Definition.CashValue);
-                    return $"{Name(payment.Payer)} paid {Name(payment.Creditor)} {Crystals.Format(total)} with {List(payment.Cards)}.";
+                    return $"{Name(payment.Payer)} paid {Name(payment.Creditor)} {Crystals.Format(total)} with {List(payment.Cards)}" +
+                           $"{TimedOutSuffix(timedOut != null && timedOut(payment))}.";
                 case ShieldDecisionRequired shield:
                     return $"{Name(shield.Player)} may raise shields {ShieldAim(shield.Player, shield.Action, names)}.";
                 case ShieldsRaised shields:

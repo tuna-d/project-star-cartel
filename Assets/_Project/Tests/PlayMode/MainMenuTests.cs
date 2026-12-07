@@ -20,6 +20,33 @@ namespace StarCartel.Tests
         private string _playerName;
 
         [UnityTest]
+        public IEnumerator AReturningCrewKeepsDistinctNamesWhenSeatsChangeKindAndCrewSizeChanges()
+        {
+            GameLaunch.Setup = new GameSetup(2, new[] { "Ada", "Vex" });
+            SceneManager.LoadScene(GameLaunch.MainMenuScene);
+            yield return PlayModeWait.Until(() => GameObject.Find("Seat 2") != null, "the returning crew");
+
+            var kind = GameObject.Find("Seat 2").transform.Find("Kind").GetComponent<Button>();
+            kind.onClick.Invoke();
+            GameObject.Find("Crew seat 5").GetComponent<Button>().onClick.Invoke();
+            yield return PlayModeWait.Until(() => GameObject.Find("Seat 5") != null, "the five-seat crew");
+            AssertDistinctCrewNames();
+
+            kind.onClick.Invoke();
+            AssertDistinctCrewNames();
+        }
+
+        private static void AssertDistinctCrewNames()
+        {
+            var names = Enumerable.Range(1, 5)
+                .Select(seat => GameObject.Find($"Seat {seat}").GetComponentInChildren<TMP_InputField>())
+                .Select(field => string.IsNullOrWhiteSpace(field.text) ? ((TMP_Text)field.placeholder).text : field.text)
+                .ToArray();
+            Assert.That(names[1], Is.EqualTo("Vex"));
+            Assert.That(names, Is.Unique);
+        }
+
+        [UnityTest]
         public IEnumerator WindowedResolutionShowsTheActualSizeWhenTheSavedSizeDiffers()
         {
             var settings = GameLaunch.Settings;
@@ -177,7 +204,7 @@ namespace StarCartel.Tests
             Assert.LessOrEqual(online[2].x, panel[2].x);
             Assert.AreEqual(tab[1].y, online[1].y, 0.1f);
 
-            Assert.AreEqual("v0.7.9", GameObject.Find("Version").GetComponent<TMP_Text>().text);
+            Assert.AreEqual("v0.7.9.1", GameObject.Find("Version").GetComponent<TMP_Text>().text);
         }
 
         [UnityTest]

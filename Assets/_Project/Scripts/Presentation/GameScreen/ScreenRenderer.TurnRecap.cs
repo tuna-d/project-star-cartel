@@ -13,8 +13,17 @@ namespace StarCartel.Presentation
     {
         private TurnRecapView _turnRecapView;
 
+        /// <summary>The Vault's area, the column the Turn Recap and the Action Summary card stand clear of in landscape.</summary>
+        public RectTransform VaultArea => vaultArea;
+
         /// <summary>The player closed the Turn Recap by a click on it or its ×, or by VIEW IN LOG.</summary>
         public event Action TurnRecapDismissed;
+
+        /// <summary>Closes the panel at once, for a hand card picked up; the session is told by the caller.</summary>
+        private void CloseTurnRecap()
+        {
+            if (_turnRecapView != null) _turnRecapView.Close();
+        }
 
         /// <summary>The panel under the LOG pill.</summary>
         public TurnRecapView TurnRecapPanel
@@ -25,6 +34,7 @@ namespace StarCartel.Presentation
                 _turnRecapView = TurnRecapView.Build((RectTransform)moveLogView.transform, _style,
                     CommPodColour, () => moveLogView.OpenAt(int.MaxValue),
                     () => _summaryCard != null && (_summaryCard.Shown != null || _summaryCard.Current != null));
+                _turnRecapView.VaultColumn = vaultArea;
                 _turnRecapView.Dismissed += () => TurnRecapDismissed?.Invoke();
                 return _turnRecapView;
             }

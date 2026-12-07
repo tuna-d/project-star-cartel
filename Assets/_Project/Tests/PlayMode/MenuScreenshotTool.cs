@@ -1,5 +1,6 @@
 using System.Collections;
 using System.IO;
+using System.Linq;
 using NUnit.Framework;
 using StarCartel.GameCore;
 using StarCartel.Presentation;
@@ -29,7 +30,14 @@ namespace StarCartel.Tests
             yield return Capture(1080, 2340, "menu-five-human-portrait.png", 5, human: true);
         }
 
-        private static IEnumerator Capture(int width, int height, string fileName, int players = 2, bool human = false)
+        [UnityTest]
+        public IEnumerator SavesTheReferencePage_InA552By900Window()
+        {
+            yield return Capture(552, 900, "menu-reference-552x900.png", referencePage: true);
+        }
+
+        private static IEnumerator Capture(int width, int height, string fileName, int players = 2, bool human = false,
+            bool referencePage = false)
         {
             GameLaunch.Setup = null;
             GameLaunch.Settings.ReduceMotion = false;
@@ -62,7 +70,18 @@ namespace StarCartel.Tests
                 direction: 1, cartelLeads: true, baseY: 330f, rightSide: false, centerY: 560f, chaseHit: 3f, new[] { 3f, -3f });
             traffic.Show(fight, fight.Bursts[0].Time + 0.05f);
             yield return null;
-            GameObject.Find("Online tab").GetComponent<Button>().onClick.Invoke();
+            if (referencePage)
+            {
+                ButtonLabelled("HOW TO PLAY").onClick.Invoke();
+                yield return PlayModeWait.Until(() => ButtonLabelled("Reference") != null, "the How to Play tabs");
+                ButtonLabelled("Reference").onClick.Invoke();
+                yield return PlayModeWait.Until(() => GameObject.Find("How to Play").GetComponent<Image>()
+                    .canvasRenderer.GetInheritedAlpha() == 1f, "How to Play to finish opening");
+            }
+            else
+            {
+                GameObject.Find("Online tab").GetComponent<Button>().onClick.Invoke();
+            }
             Canvas.ForceUpdateCanvases();
 
             var target = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
@@ -97,5 +116,8 @@ namespace StarCartel.Tests
             }
             Assert.IsTrue(File.Exists(path));
         }
+
+        private static Button ButtonLabelled(string label) =>
+            Object.FindObjectsByType<Button>(FindObjectsSortMode.None).FirstOrDefault(button => button.LabelText() == label);
     }
 }

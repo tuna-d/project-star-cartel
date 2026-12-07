@@ -198,6 +198,14 @@ namespace StarCartel.Presentation
             var strength = Mathf.Clamp01(cue.Strength);
             var scale = Mathf.Max(cue.DurationScale, 0.1f);
             var player = cue.Player ?? _renderer.Viewer;
+            // The title and counter light carry the completion cue when the Planet Group is inside a Comm Pod.
+            if (player != _renderer.Viewer && cue.Target == CueTarget.PlanetGroup
+                && (cue.Motion == MotionCueKind.Flash || cue.Motion == MotionCueKind.Glow
+                    || cue.Motion == MotionCueKind.Rings || cue.Motion == MotionCueKind.Burst)
+                && batch.Any(other => other.Motion == MotionCueKind.StarFlight && other.Player == cue.Player
+                    && other.System == cue.System && other.GroupIndex == cue.GroupIndex)
+                && Area(cue, player) is RectTransform area && area != null && area.IsChildOf(_renderer.CommPodRow))
+                return;
             switch (cue.Motion)
             {
                 case MotionCueKind.Shake:
@@ -706,10 +714,12 @@ namespace StarCartel.Presentation
             var size = Mathf.Min(1f, (layer.rect.width - 48f) / width) * (owner == _renderer.Viewer ? 1f : 0.5f);
             var pod = _renderer.CommPodOf(owner);
             var start = owner == _renderer.Viewer || pod == null ? Centre(layer) : Centre(pod);
-            // Keep an opponent's strip inside the viewport even when their Comm Pod is against an edge.
+            // Keep the strip clear of the Comm Pods, including their Last Move Tags and tabs.
+            var belowPods = GameAreas.LocalRect(layer, _renderer.CommPodRow).yMin - Tokens.Space.S;
             var local = layer.InverseTransformPoint(start);
             var halfWidth = width * size / 2f;
             local.x = Mathf.Clamp(local.x, layer.rect.xMin + halfWidth, layer.rect.xMax - halfWidth);
+            local.y = Mathf.Min(local.y, belowPods - root.rect.height * size / 2f);
             start = layer.TransformPoint(local);
             root.position = start;
             root.localScale = Vector3.one * size * (reduced ? 1f : 0.85f);
@@ -722,9 +732,15 @@ namespace StarCartel.Presentation
                     if (reduced) return;
                     var flight = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(CompletionHoldEnd, 1f, t));
                     var target = _renderer.CounterOf(owner);
-                    if (target != null) root.position = Vector3.Lerp(start, Centre(target), flight);
                     var pop = Mathf.SmoothStep(0.85f, 1f, t / CompletionPopEnd);
-                    root.localScale = Vector3.one * (size * Mathf.Lerp(pop, 0.08f, flight));
+                    var currentSize = size * Mathf.Lerp(pop, 0.08f, flight);
+                    root.localScale = Vector3.one * currentSize;
+                    if (target != null)
+                    {
+                        var position = layer.InverseTransformPoint(Vector3.Lerp(start, Centre(target), flight));
+                        position.y = Mathf.Min(position.y, belowPods - root.rect.height * currentSize / 2f);
+                        root.position = layer.TransformPoint(position);
+                    }
                 }, Ease.Linear))
                 .ChainCallback(() =>
                 {

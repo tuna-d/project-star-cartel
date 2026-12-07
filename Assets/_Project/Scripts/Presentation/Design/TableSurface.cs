@@ -55,7 +55,7 @@ namespace StarCartel.Presentation
             var longer = Mathf.Max(rect.width, rect.height, 1f);
             if (_space != null)
             {
-                var portrait = LayoutRule.ForShape(rect.width, rect.height) == ScreenLayout.Portrait;
+                var portrait = DeviceLayout.LayoutOf(this, rect.width, rect.height) == ScreenLayout.Portrait;
                 var width = portrait ? Mathf.Max(rect.width, rect.height * PortraitSpaceWidthShare) : rect.width;
                 _space.anchorMin = _space.anchorMax = _space.pivot = new Vector2(0.5f, 0.5f);
                 _space.anchoredPosition = Vector2.zero;

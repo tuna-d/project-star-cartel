@@ -86,6 +86,23 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator TaxPillsDrawOverSkyTrafficWithAnOpaqueFill()
+        {
+            yield return Open();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var session = HotSeatSession.Start(HoloFloorScreenTests.SevenPlanetGroups().CreateGame(), openHands: true);
+            renderer.Render(session.Screen, false);
+            var traffic = Object.FindFirstObjectByType<SkyTraffic>().GetComponentInParent<Canvas>();
+            foreach (var column in renderer.FloorColumns)
+            {
+                var tax = column.Find("Tax").GetComponent<Image>();
+                Assert.Greater(tax.canvas.sortingOrder, traffic.sortingOrder);
+                Assert.AreEqual(1f, tax.color.a, "A passing ship cannot show through the Tax readout.");
+            }
+        }
+
+        [UnityTest]
         public IEnumerator StatusLine_NeverMeetsSystems_AndTheBandCoversBothLines([Values(false, true)] bool portrait,
             [Values(TextSize.Percent100, TextSize.Percent130)] TextSize size)
         {

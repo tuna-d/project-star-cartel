@@ -23,8 +23,8 @@ namespace StarCartel.Presentation
         /// <summary>The gutter a full width note keeps from the screen's sides (the Comm Pods' own margin).</summary>
         private const float NoteGutter = 16f;
 
-        /// <summary>Where a note stands: low in the middle, top left, clear of the Payment Ledger and the Table the viewer pays from, or at the width of the screen less its gutters.</summary>
-        private enum NotePlace { Low, TopLeft, BelowLedger, FullWidth }
+        /// <summary>Where a note stands: low in the middle, top left, at the width of the screen less its gutters, or a strip of the same width whose heading and words share one line of text.</summary>
+        private enum NotePlace { Low, TopLeft, Strip }
 
         /// <summary>Where the note's top edge lies, as a share of the overlay's height: the band between the Holo Floor's columns and the hand, which holds only outlines of missing Planets.</summary>
         private const float TipTopShare = 0.5f;
@@ -45,16 +45,47 @@ namespace StarCartel.Presentation
             button.onClick.AddListener(() => TipDismissed?.Invoke());
         }
 
+        /// <summary>The most lines a strip's words take, at the smallest size.</summary>
+        private const int StripMostLines = 2;
+
+        /// <summary>The smallest type size a strip's one line shrinks to before its words take a second line.</summary>
+        private static float StripMinFontSize => Tokens.Type.Scaled(Tokens.Type.Interface(11f));
+
+        /// <summary>
+        /// A strip is one line: its text shrinks from the body size to the smallest readable size until it fits <paramref name="width"/>.
+        /// Words still too long at that size take at most a second line (the heading stays on the first), never a third.
+        /// </summary>
+        private static void FitStripText(TMP_Text text, float width)
+        {
+            // At a larger Text Size the text was made to grow into its rect on its own (see Ui.Text); the strip sets its size itself.
+            text.enableAutoSizing = false;
+            var largest = text.fontSize;
+            var needed = text.GetPreferredValues(text.text, float.PositiveInfinity, float.PositiveInfinity).x;
+            var fitting = needed <= width ? largest : largest * width / needed;
+            var smallest = Mathf.Min(largest, StripMinFontSize);
+            if (fitting >= smallest)
+            {
+                text.fontSize = Mathf.Max(smallest, Mathf.Floor(fitting * 10f) / 10f);
+                text.textWrappingMode = TextWrappingModes.NoWrap;
+                return;
+            }
+            // Two lines at the smallest size; what still does not fit is cut with an ellipsis rather than made a third line.
+            text.fontSize = smallest;
+            text.overflowMode = TextOverflowModes.Ellipsis;
+            text.maxVisibleLines = StripMostLines;
+        }
+
         /// <summary>
         /// A glass note with an accent heading, <paramref name="body"/> (with Crystal gems), and an optional close mark.
         /// </summary>
         private RectTransform ShowNote(string name, string headingText, string body, NotePlace place = NotePlace.Low,
-            Func<float, float> topFor = null, bool showClose = false, float roomFor = float.PositiveInfinity)
+            Func<float, float> topFor = null, bool showClose = false, float roomFor = float.PositiveInfinity,
+            float stripLeft = NoteGutter, float stripRight = NoteGutter)
         {
             var area = overlayArea.rect;
             // Beside the opponent's Comm Pod in the top left corner, the note leaves the table below free for the payment.
             var width = Mathf.Min(TipWidth, place == NotePlace.TopLeft ? area.width / 2f - 200f : area.width - 32f);
-            if (place == NotePlace.FullWidth) width = area.width - 2f * NoteGutter;
+            if (place == NotePlace.Strip) width = area.width - stripLeft - stripRight;
             var textWidth = width - 2f * TipPad;
 
             var root = Ui.Rect(name, overlayArea);
@@ -72,24 +103,29 @@ namespace StarCartel.Presentation
                 headingWidth -= closeWidth + TipPad;
             }
 
-            var heading = Ui.Text("Title", root, boldFont, Tokens.Type.Caption, Tokens.Colors.Accent, TextAlignmentOptions.Left, headingText);
+            // A strip has no heading of its own: it leads its text, in the accent colour.
+            var strip = place == NotePlace.Strip;
+            var heading = Ui.Text("Title", root, boldFont, Tokens.Type.Caption, Tokens.Colors.Accent, TextAlignmentOptions.Left, strip ? "" : headingText);
             heading.raycastTarget = false;
-            var headingHeight = Mathf.Ceil(heading.GetPreferredValues(heading.text, headingWidth, float.PositiveInfinity).y);
+            var headingHeight = strip ? 0f : Mathf.Ceil(heading.GetPreferredValues(heading.text, headingWidth, float.PositiveInfinity).y);
 
-            var text = Ui.Text("Body", root, bodyFont, Tokens.Type.Body, Tokens.Colors.Text, TextAlignmentOptions.Left, Crystals.ToTmp(body));
+            var text = Ui.Text("Body", root, bodyFont, Tokens.Type.Body, Tokens.Colors.Text, TextAlignmentOptions.Left,
+                strip ? $"<b><color=#{ColorUtility.ToHtmlStringRGB(Tokens.Colors.Accent)}>{headingText}</color></b>  {Crystals.ToTmp(body)}" : Crystals.ToTmp(body));
             text.textWrappingMode = TextWrappingModes.Normal;
             text.raycastTarget = false;
+            if (strip) FitStripText(text, textWidth);
             var bodyHeight = Mathf.Ceil(text.GetPreferredValues(text.text, textWidth, float.PositiveInfinity).y);
+            if (strip) bodyHeight = Mathf.Min(bodyHeight, Mathf.Ceil(StripMostLines * text.GetPreferredValues("X", float.PositiveInfinity, float.PositiveInfinity).y));
 
             // A note taller than the room it has to stand in (a long coach step in portrait, between the Pause row and the Vault) trims its padding.
-            var headingTop = 14f;
-            var headingGap = 6f;
-            var footPad = 14f;
+            var headingTop = strip ? TightPad : 14f;
+            var headingGap = strip ? 0f : 6f;
+            var footPad = strip ? TightPad : 14f;
             var natural = headingTop + Mathf.Max(headingHeight, closeHeight) + headingGap + bodyHeight + footPad;
             if (natural > roomFor)
             {
                 headingTop = TightPad;
-                headingGap = 2f;
+                headingGap = strip ? 0f : 2f;
                 footPad = TightPad;
             }
             if (closeRect != null) Ui.Place(closeRect, width - TipPad - closeWidth, headingTop, closeWidth, closeHeight);
@@ -100,8 +136,8 @@ namespace StarCartel.Presentation
             var height = bodyTop + bodyHeight + footPad;
             // The size is set before the glass is added, so its rim is cut to the note; the glass goes behind the words.
             if (place == NotePlace.TopLeft) Ui.Place(root, GameAreas.PauseSideInset, 24f, width, height);
-            else Ui.Place(root, (area.width - width) / 2f,
-                topFor != null ? topFor(height) : area.height * (place == NotePlace.BelowLedger ? 0.433f : TipTopShare), width, height);
+            else Ui.Place(root, strip ? stripLeft : (area.width - width) / 2f,
+                topFor != null ? topFor(height) : area.height * TipTopShare, width, height);
             var words = root.childCount;
             ModalGlass.Add(root, Tokens.Colors.Accent);
             for (var i = 0; i < root.childCount - words; i++) root.GetChild(words + i).SetSiblingIndex(i);

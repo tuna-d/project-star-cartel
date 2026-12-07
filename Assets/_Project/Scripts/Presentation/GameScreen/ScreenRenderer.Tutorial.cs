@@ -36,9 +36,10 @@ namespace StarCartel.Presentation
         /// <summary>
         /// The coach's message of the step the Tutorial Game is on, with the step's place in the list. It stands low in the
         /// middle until something to press opens (a play menu, a target choice, a confirm bar, the Shields Window) or the viewer
-        /// pays; then it moves to where nothing is pressed: top left beside Pause, or in portrait under the Comm Pods and their Pause row (a
-        /// payment: under the Payment Ledger). In portrait, low in the middle stops above the Vault and the row of the deck and
-        /// End Turn. Its glass never takes a click.
+        /// pays; then it moves to where nothing is pressed: top left beside Pause. While a menu or a choice is open in portrait (a play menu, a target, a Star System, a confirm bar, the Payment Ledger, a discard, the
+        /// Shields Window) it is a strip over the Comm Pods, which cannot be used then: "STEP n OF 12" and the instruction. In portrait,
+        /// low in the middle stops above the Vault and the row of the deck and End Turn. Its glass never takes a click. A refused move
+        /// (<see cref="ScreenModel.CoachRefusals"/>) shakes it and flashes its instruction once (<see cref="CoachNudge"/>).
         /// </summary>
         private void ShowCoach(ScreenModel screen)
         {
@@ -49,17 +50,28 @@ namespace StarCartel.Presentation
             NotePlace place;
             Func<float, float> topFor = null;
             var room = float.PositiveInfinity;
-            if (!portrait) place = screen.ViewerPays || controls ? NotePlace.TopLeft : NotePlace.Low;
-            else if (screen.ViewerPays)
+            var stripLeft = NoteGutter;
+            var stripRight = NoteGutter;
+            if (!portrait)
             {
-                // The Ledger holds the buttons to pay with: the note stands right under it, over the top of the Table's room.
-                place = NotePlace.BelowLedger;
-                if (Ledger != null) topFor = _ => BottomBelowOverlayTop(Ledger.Root) + CoachGap;
+                place = screen.ViewerPays || controls ? NotePlace.TopLeft : NotePlace.Low;
+                // Low in the middle ends above the HAND counter (a tall note at a large Text Size would reach it).
+                var counter = handArea.Find("Hand pip strip") as RectTransform;
+                if (place == NotePlace.Low && counter != null)
+                    topFor = height => Mathf.Min(overlayArea.rect.height * TipTopShare,
+                        overlayArea.rect.yMax - Ui.BoundsIn(overlayArea, counter).yMax - CoachGap - height);
             }
-            else if (controls)
+            else if (screen.ViewerPays || controls)
             {
-                place = NotePlace.FullWidth;
-                topFor = _ => GameAreas.PortraitPauseRowBottom + CoachGap;
+                // The Comm Pods cannot be used while a menu or a choice is open: the coach is a strip over them, clear of the Table, the Ledger and every button.
+                place = NotePlace.Strip;
+                topFor = _ => GameAreas.PortraitCommPodsTop;
+                // While the viewer pays, Pause and the Move Log pill sit in this row: the strip stands between them.
+                if (screen.ViewerPays)
+                {
+                    stripLeft = GameAreas.PauseSideInset;
+                    stripRight = GameAreas.SideControlsInset;
+                }
             }
             else
             {
@@ -76,20 +88,30 @@ namespace StarCartel.Presentation
                 };
             }
             float VaultTop() => TopLeft(vaultArea).y;
-            var note = ShowNote(CoachName, $"TUTORIAL GAME · STEP {coach.Number} OF {coach.Count}", coach.Message, place, topFor, roomFor: room);
+            var heading = place == NotePlace.Strip ? $"STEP {coach.Number} OF {coach.Count}" : $"TUTORIAL GAME · STEP {coach.Number} OF {coach.Count}";
+            var note = ShowNote(CoachName, heading, coach.Message, place, topFor, roomFor: room, stripLeft: stripLeft, stripRight: stripRight);
             foreach (var graphic in note.GetComponentsInChildren<Graphic>(true)) graphic.raycastTarget = false;
+            // A refused move since the last drawing: shake and flash. A coach drawn for the first time only adopts the count.
+            if (_coachRefusalsSeen >= 0 && screen.CoachRefusals > _coachRefusalsSeen)
+                note.gameObject.AddComponent<CoachNudge>().Play(note, note.Find("Body").GetComponent<TMP_Text>(), Tokens.Colors.Accent, !ReduceMotion);
+            _coachRefusalsSeen = screen.CoachRefusals;
         }
+
+        /// <summary>How many refused moves the coach has already answered; -1 until the first coach is drawn.</summary>
+        private int _coachRefusalsSeen = -1;
 
         private const float CoachGap = 8f;
         private const float TightCoachGap = 2f;
 
-        /// <summary>How far down from the overlay's top edge <paramref name="area"/>'s bottom edge is.</summary>
-        private float BottomBelowOverlayTop(RectTransform area) => overlayArea.rect.yMax - Ui.BoundsIn(overlayArea, area).yMin;
-
         /// <summary>Whether a play menu, a target choice, a confirm bar or a window with buttons is open over the table (what <see cref="ShowOverlay"/> draws).</summary>
-        private static bool ControlsOpen(ScreenModel screen) =>
-            (screen.PlayOptions.Count > 0 && screen.SelectedCard != null)
-            || screen.Confirmation != null
+        private static bool ControlsOpen(ScreenModel screen) => MenuOpen(screen) || ChoiceOpen(screen);
+
+        /// <summary>Whether a play menu is open for the selected card.</summary>
+        private static bool MenuOpen(ScreenModel screen) => screen.PlayOptions.Count > 0 && screen.SelectedCard != null;
+
+        /// <summary>Whether a choice other than the play menu is open: a target, a Star System, a confirm bar, a discard, the Shields Window.</summary>
+        private static bool ChoiceOpen(ScreenModel screen) =>
+            screen.Confirmation != null
             || screen.HighlightedCards.Count > 0
             || screen.SelectableSystems.Count > 0 || screen.CanSelectUnassigned
             || screen.SelectablePlayers.Count > 0

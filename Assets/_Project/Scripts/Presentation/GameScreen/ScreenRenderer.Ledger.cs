@@ -26,6 +26,15 @@ namespace StarCartel.Presentation
         private static readonly Color LedgerStampColour = CardPalette.Hex("#E24BD8");
         private const float LedgerRowHeight = 64f;
         private const float LedgerViewerRowHeight = 132f;
+
+        /// <summary>
+        /// The compact Ledger a paying viewer gets in landscape, which gives the Table tray under it the room: a slimmer header, little air between
+        /// the header and the viewer's row, and less under the buttons. Its tiers are as tall as their content (see <see cref="ViewerRowHeight"/>).
+        /// </summary>
+        private const float LedgerCompactHeader = 40f, LedgerCompactHeaderGap = 6f, LedgerCompactBottomPadding = 10f;
+
+        /// <summary>The air between the progress bar and the buttons under it, and under the buttons, in the compact Ledger.</summary>
+        private const float LedgerTierGap = 10f, LedgerButtonsBottom = 12f;
         private const float LedgerRowGap = 12f;
 
         /// <summary>The extra room between the header and the first row.</summary>
@@ -47,11 +56,22 @@ namespace StarCartel.Presentation
         /// <summary>The air between the "Selected" line and the progress bar under it.</summary>
         private const float LedgerSelectedGap = 23f;
 
+        /// <summary>The same air in the compact Ledger.</summary>
+        private const float LedgerCompactSelectedGap = 10f;
+
         /// <summary>The "Selected" line's height: it grows with the player's Text Size like its type.</summary>
         private static float LedgerSelectedHeight => Tokens.Type.Scaled(LedgerSelectedBaseHeight);
 
         /// <summary>Where the payment progress bar lies: under the "Selected" line, which the Text Size makes taller.</summary>
-        private static float LedgerProgressTop => LedgerSelectedTop + LedgerSelectedHeight + LedgerSelectedGap;
+        private float LedgerProgressTop => LedgerSelectedTop + LedgerSelectedHeight + (IsPortrait ? LedgerSelectedGap : LedgerCompactSelectedGap);
+
+        /// <summary>
+        /// The viewer's row without its outcome line: in portrait a fixed height, in landscape as tall as its two tiers need
+        /// (the "Selected" line and the bar under it, then the buttons), so a larger Text Size grows it instead of crowding the buttons.
+        /// </summary>
+        private float ViewerRowHeight => IsPortrait
+            ? LedgerViewerRowHeight
+            : LedgerProgressTop + LedgerProgressHeight + LedgerTierGap + LedgerButtonHeight + LedgerButtonsBottom;
 
         /// <summary>The widest a payer pill grows in landscape, and the share of it the payer's name may take.</summary>
         private const float LedgerPillMaxWidth = 560f, LedgerNameShare = 0.42f;
@@ -202,7 +222,10 @@ namespace StarCartel.Presentation
             var width = portrait ? area.width - 2f * Tokens.Space.M : Mathf.Min(LedgerMaxWidth, area.width - 2f * landscapeSide);
             var hasPlayed = ledger.PlayedCard != null;
             var playedScale = portrait ? LedgerPortraitPlayedScale : LedgerPlayedScale;
-            var header = portrait ? 80f : 48f;
+            var compact = viewerRow != null && !portrait;
+            var header = portrait ? 80f : compact ? LedgerCompactHeader : 48f;
+            var headerToRows = compact ? LedgerCompactHeaderGap : LedgerRowGap + LedgerHeaderGap;
+            var bottomPadding = compact ? LedgerCompactBottomPadding : LedgerPadding;
             var otherCount = ledger.Rows.Count - (viewerRow != null ? 1 : 0);
             // Two pills per line on desktop; a phone keeps each payer's cards and notes readable on a full line.
             var columns = portrait ? 1 : Mathf.Min(2, Mathf.Max(1, otherCount));
@@ -221,12 +244,13 @@ namespace StarCartel.Presentation
             var outcomeWidth = innerWidth - cardLeft - LedgerViewerEdge;
             var outcomeHeight = outcome != null
                 ? Mathf.Ceil(outcome.GetPreferredValues(outcome.text, outcomeWidth, float.PositiveInfinity).y) : 0f;
-            var viewerHeight = LedgerViewerRowHeight + (outcome != null ? outcomeHeight + 2f * LedgerOutcomeGap : 0f)
+            var viewerHeight = ViewerRowHeight + (outcome != null ? outcomeHeight + 2f * LedgerOutcomeGap : 0f)
                 + LedgerShieldsReasonRoom(screen);
-            var height = 2f * LedgerPadding + header + LedgerRowGap + LedgerHeaderGap
+            var height = LedgerPadding + bottomPadding + header + headerToRows
                 + (viewerRow != null ? viewerHeight + (otherCount > 0 ? LedgerRowGap : 0f) : 0f)
                 + pillLines * LedgerRowHeight + Mathf.Max(0, pillLines - 1) * LedgerRowGap;
-            var top = into != null ? HandoffLedgerTop : portrait ? GameAreas.PortraitLedgerTop : LedgerTop;
+            var portraitTop = viewerRow != null ? GameAreas.PortraitPayingLedgerTop : GameAreas.PortraitLedgerTop;
+            var top = into != null ? HandoffLedgerTop : portrait ? portraitTop : LedgerTop;
             var bottom = into != null ? intoBottom : viewerRow != null ? TopLeft(tableArea).y : TopLeft(handArea).y;
             var room = Mathf.Max(200f, bottom - LedgerBottomGap - top);
             var fit = Mathf.Min(1f, room / height);
@@ -239,7 +263,7 @@ namespace StarCartel.Presentation
 
             ShowLedgerHeader(screen, ledger, root, width, hasPlayed ? CardWidth * playedScale + 12f : 0f, header);
             if (hasPlayed) ShowPlayedCard(ledger, root, playedScale);
-            var rowTop = LedgerPadding + header + LedgerRowGap + LedgerHeaderGap;
+            var rowTop = LedgerPadding + header + headerToRows;
             var pill = 0;
             // Keep the model's row indexes for payment playback even though the viewer is drawn first.
             for (var r = 0; r < ledger.Rows.Count; r++)
@@ -520,7 +544,7 @@ namespace StarCartel.Presentation
             var room = width - 2f * edge - (buttons.Length - 1) * gap;
             var widths = LedgerButtonWidths(buttons, room);
             var buttonX = width - edge;
-            var buttonsTop = height - LedgerButtonHeight - 12f - LedgerShieldsReasonRoom(screen);
+            var buttonsTop = height - LedgerButtonHeight - LedgerButtonsBottom - LedgerShieldsReasonRoom(screen);
             for (var i = buttons.Length - 1; i >= 0; i--)
             {
                 var buttonWidth = widths[i];

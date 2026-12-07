@@ -110,7 +110,7 @@ namespace StarCartel.Presentation
         private readonly List<TMP_Text> _seatKindLabels = new List<TMP_Text>();
         private readonly List<HoloButton> _difficultyButtons = new List<HoloButton>();
         private readonly List<RectTransform> _nameAreas = new List<RectTransform>();
-        private readonly List<TMP_Text> _namePlaceholders = new List<TMP_Text>();
+        private readonly List<TMP_InputField> _nameFields = new List<TMP_InputField>();
         private readonly List<PlayerAvatar> _avatars = new List<PlayerAvatar>();
         private RectTransform _crewPanel;
         private RectTransform _developerPanel;
@@ -298,7 +298,7 @@ namespace StarCartel.Presentation
             _seatKindLabels.Clear();
             _difficultyButtons.Clear();
             _nameAreas.Clear();
-            _namePlaceholders.Clear();
+            _nameFields.Clear();
             _avatars.Clear();
             _onlineShake.Stop();
             _onlineDrop.Stop();
@@ -639,10 +639,11 @@ namespace StarCartel.Presentation
                 field.onValueChanged.AddListener(value =>
                 {
                     _names[index] = value;
-                    ShowAvatar(index);
+                    ShowNames();
                 });
+                field.onEndEdit.AddListener(_ => ShowNames(commitEdits: true));
                 Ui.Stretch((RectTransform)field.transform);
-                _namePlaceholders.Add((TMP_Text)field.placeholder);
+                _nameFields.Add(field);
 
                 var kind = _style.SecondaryButton(row, "Kind", () =>
                 {
@@ -691,12 +692,22 @@ namespace StarCartel.Presentation
             new Color32(245, 190, 102, 255), new Color32(114, 168, 250, 255), new Color32(116, 221, 166, 255)
         }[seat];
 
-        private void ShowAvatar(int seat)
+        private void ShowNames(bool commitEdits = false)
         {
-            var name = string.IsNullOrWhiteSpace(_names[seat]) ? GameSetup.DefaultNames(_seats)[seat] : _names[seat];
-            var initial = PlayerAvatar.InitialOf(name);
-            _avatars[seat].Initial = initial;
-            _crewDials[seat].Initial = initial;
+            var names = GameSetup.ResolveNames(_seats.Take(_playerCount).ToArray(), _names);
+            for (var seat = 0; seat < names.Count; seat++)
+            {
+                var field = _nameFields[seat];
+                if (commitEdits && !string.IsNullOrWhiteSpace(_names[seat]))
+                {
+                    _names[seat] = names[seat];
+                    field.SetTextWithoutNotify(names[seat]);
+                }
+                ((TMP_Text)field.placeholder).text = names[seat];
+                var initial = PlayerAvatar.InitialOf(names[seat]);
+                _avatars[seat].Initial = initial;
+                _crewDials[seat].Initial = initial;
+            }
         }
 
         private Button StepperArrow(Transform parent, string name, CommandDeckGraphic.Shape shape, int delta)
@@ -862,8 +873,8 @@ namespace StarCartel.Presentation
                 var filled = i < _playerCount;
                 _crewDials[i].gameObject.SetActive(filled);
                 _crewEmptySeats[i].SetActive(!filled);
-                ShowAvatar(i);
             }
+            ShowNames(commitEdits: true);
             var width = _crewPanel.rect.width;
             var portrait = LayoutRule.ForShape(root.rect.width, root.rect.height) == ScreenLayout.Portrait;
             var crewTop = portrait ? 316f : 244f;
@@ -938,20 +949,18 @@ namespace StarCartel.Presentation
         private static void Highlight(HoloButton button, bool chosen) => button.Chosen = chosen;
 
         /// <summary>
-        /// Shows each seat's kind, an AI Player's Difficulty, and the default name and avatar initial of an empty name field.
+        /// Shows each seat's kind, Difficulty and name.
         /// </summary>
         private void ShowSeats()
         {
-            var defaults = GameSetup.DefaultNames(_seats);
             for (var seat = 0; seat < _seatKindLabels.Count; seat++)
             {
                 var ai = _seats[seat] == SeatKind.AIPlayer;
                 _seatKindLabels[seat].text = ai ? "AI" : "HUMAN";
                 _difficultyButtons[seat].gameObject.SetActive(ai);
                 _difficultyButtons[seat].GetComponentInChildren<TMP_Text>().text = _difficulties[seat].ToString().ToUpperInvariant();
-                ShowAvatar(seat);
-                _namePlaceholders[seat].text = defaults[seat];
             }
+            ShowNames(commitEdits: true);
         }
 
         private void StartGame()

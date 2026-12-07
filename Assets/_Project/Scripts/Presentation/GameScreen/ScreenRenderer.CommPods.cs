@@ -182,6 +182,8 @@ namespace StarCartel.Presentation
         /// <summary>The Comm Pod of <paramref name="player"/>, an opponent of the viewer; null when none is shown.</summary>
         public RectTransform CommPodOf(PlayerId player) => _commPods.TryGetValue(player, out var commPod) && commPod != null ? commPod : null;
 
+        internal RectTransform CommPodRow => commPodsArea;
+
         /// <summary>Whether <paramref name="player"/>'s Comm Pod is open (its drawer shows, or is still closing out).</summary>
         public bool IsCommPodOpen(PlayerId player) => _shownCommPods.Contains(player);
 
@@ -491,16 +493,14 @@ namespace StarCartel.Presentation
             text.overflowMode = TextOverflowModes.Ellipsis;
             text.raycastTarget = false;
             Ui.Stretch(text.rectTransform);
-            if (portrait)
-            {
-                // The pill's padding is all the height the tag has inside the pill, so a long tag or a larger Text Size shrinks the words.
-                text.enableAutoSizing = true;
-                text.fontSizeMin = Tokens.Type.Interface(7f);
-                text.fontSizeMax = Tokens.Type.Scaled(size);
-            }
+            // A tag longer than its room shrinks its words before it is cut, so the target at its end ("→ YOU") stays; in portrait the
+            // pill's padding is all the height the tag has inside the pill, so a long tag or a larger Text Size shrinks the words too.
+            text.enableAutoSizing = true;
+            text.fontSizeMin = Tokens.Type.Interface(7f);
+            text.fontSizeMax = Tokens.Type.Scaled(size);
 
             // In landscape the tag is as large as its text at the type scale (the miniature floor below keeps clear of the same
-            // height); a tag longer than the room is cut with an ellipsis.
+            // height); a tag still longer than the room at the smallest size is cut with an ellipsis.
             var room = portrait ? Mathf.Min(width - 8f, PortraitLastMoveTagMaxWidth) : pillWidth - CommPodTextLeft - LastMoveTagInset;
             var preferred = text.GetPreferredValues(text.text);
             var tagWidth = Mathf.Min(room, Mathf.Ceil(preferred.x) + 2f * LastMoveTagPaddingX);
@@ -759,7 +759,10 @@ namespace StarCartel.Presentation
             var spectating = screen.IsSpectatorView;
             var headerHeight = spectating ? DrawerSpectatorHeaderHeight : DrawerHeaderHeight;
             // A zoomed Comm Pod shows its Holo Floor at full card size, as wide as the cards need.
-            var zoomed = Targeting(screen) && !spectating && table.Floor.Count > 0;
+            var confirmingSwap = screen.CanConfirm && screen.SelectedCard is int selected
+                && screen.Hand.Any(card => card.InstanceId == selected && card.Definition.ActionType == ActionType.PlanetSwap)
+                && HoldsPicked(screen, table);
+            var zoomed = (Targeting(screen) || confirmingSwap) && !spectating && table.Floor.Count > 0;
             var zoomScale = zoomed ? ZoomScaleFor(table, OneCommPodAtATime ? commPodsArea.rect.width : commPodDrawersArea.rect.width) : 0f;
             var tableHeight = zoomed ? ZoomTableHeight(table, zoomScale) : DrawerTableHeight;
             var vaultTop = headerHeight + tableHeight + 8f;
@@ -790,7 +793,7 @@ namespace StarCartel.Presentation
                 var none = _style.Body("No Planets", drawer.transform, "No Planets yet", Tokens.Type.Caption, TextAlignmentOptions.Left, Tokens.Colors.TextMuted);
                 Ui.Place(none.rectTransform, 16f, headerHeight + 8f, width - 32f, 28f);
             }
-            else if (zoomed) ShowZoomedTable(screen, table, drawer.rectTransform, headerHeight, width, tableHeight, zoomScale);
+            else if (zoomed) ShowZoomedTable(screen, table, drawer.rectTransform, headerHeight, width, tableHeight, zoomScale, confirmingSwap);
             else ShowOpponentTable(screen, table, drawer.rectTransform, headerHeight, width, DrawerTableHeight);
             ShowCommPodVault(screen, table, drawer.rectTransform, vaultTop, width);
 
@@ -827,7 +830,7 @@ namespace StarCartel.Presentation
         /// The opponent's Holo Floor at full card size in a zoomed Comm Pod: a column of cards for every Planet Group, the cards to
         /// choose in the play being made lit and the others dimmed; clicking a card does what clicking it does. Wide Tables scroll sideways.
         /// </summary>
-        private void ShowZoomedTable(ScreenModel screen, OpponentTable table, RectTransform panel, float viewportTop, float width, float height, float scale)
+        private void ShowZoomedTable(ScreenModel screen, OpponentTable table, RectTransform panel, float viewportTop, float width, float height, float scale, bool revealPickedGroup)
         {
             var columns = table.Floor;
             var cardWidth = CardWidth * scale;
@@ -839,6 +842,11 @@ namespace StarCartel.Presentation
                 var column = columns[i];
                 var x = left + ZoomPadding + i * (cardWidth + ZoomGap);
                 var cards = column.Stack;
+                if (revealPickedGroup && contentWidth > width && cards.Any(card => screen.TargetedCards.Contains(card.InstanceId)))
+                {
+                    var scroll = content.parent.GetComponent<ScrollRect>();
+                    scroll.horizontalNormalizedPosition = Mathf.Clamp01((x + cardWidth / 2f - width / 2f) / (contentWidth - width));
+                }
                 var step = ZoomStep(cards.Count, scale);
                 if (!column.IsUnassigned && column.IsComplete)
                 {

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem.UI;
+using UnityEngine.UI;
 
 namespace StarCartel.Presentation
 {
@@ -14,7 +15,7 @@ namespace StarCartel.Presentation
     /// card is drawn over everything else on the screen. Touch holds its centre half a card height above the finger,
     /// using that centre for hit-testing; mouse keeps its original grip. Decides nothing about what a drop means.
     /// </summary>
-    public sealed class CardDrag : MonoBehaviour, IBeginDragHandler, IDragHandler, IEndDragHandler
+    public sealed class CardDrag : MonoBehaviour, IInitializePotentialDragHandler, IBeginDragHandler, IDragHandler, IEndDragHandler
     {
         /// <summary>Where a drag stands: the card's anchored position in its parent, and the screen point that decides what it is over.</summary>
         public readonly struct DragPoint
@@ -37,6 +38,8 @@ namespace StarCartel.Presentation
         private Action<DragPoint> _dropped;
         private Action<DragPoint> _dragged;
         private Action _begun;
+        private ScrollRect _touchScroll;
+        private int? _scrollPointer;
         private int? _dragPointer;
         private PointerEventData _event;
         private Canvas _heldCanvas;
@@ -91,11 +94,13 @@ namespace StarCartel.Presentation
         /// <param name="dropped">Called with where the card was let go.</param>
         /// <param name="dragged">Called as the card moves, in the same coordinates as the drop.</param>
         /// <param name="begun">Called once when this card is picked up.</param>
-        public void Init(Action<DragPoint> dropped, Action<DragPoint> dragged = null, Action begun = null)
+        /// <param name="touchScroll">A scrolling section that takes priority over lifting the card on touch.</param>
+        public void Init(Action<DragPoint> dropped, Action<DragPoint> dragged = null, Action begun = null, ScrollRect touchScroll = null)
         {
             _dropped = dropped;
             _dragged = dragged;
             _begun = begun;
+            _touchScroll = touchScroll;
         }
 
         /// <summary>Draws the card as it lies again, after it was held. A no-op while it is not.</summary>
@@ -126,11 +131,25 @@ namespace StarCartel.Presentation
             Follow(_event);
         }
 
+        private bool ScrollsOnTouch(PointerEventData eventData) =>
+            _touchScroll != null && eventData is ExtendedPointerEventData { pointerType: UIPointerType.Touch };
+
+        public void OnInitializePotentialDrag(PointerEventData eventData)
+        {
+            if (ScrollsOnTouch(eventData)) _touchScroll.OnInitializePotentialDrag(eventData);
+        }
+
         public void OnBeginDrag(PointerEventData eventData)
         {
             var pointer = GetComponent<CardPointer>();
             if (pointer != null && pointer.ConsumesPress) return;
             if (pointer != null) pointer.CancelPress();
+            if (ScrollsOnTouch(eventData))
+            {
+                _scrollPointer = eventData.pointerId;
+                _touchScroll.OnBeginDrag(eventData);
+                return;
+            }
             // One landing slot per hand: another finger must not take over its preview.
             foreach (var drag in transform.parent.GetComponentsInChildren<CardDrag>())
                 if (drag._dragPointer.HasValue) return;
@@ -159,6 +178,11 @@ namespace StarCartel.Presentation
 
         public void OnDrag(PointerEventData eventData)
         {
+            if (_scrollPointer == eventData.pointerId && _touchScroll != null)
+            {
+                _touchScroll.OnDrag(eventData);
+                return;
+            }
             if (_dragPointer != eventData.pointerId) return;
             _event = eventData;
             Follow(eventData);
@@ -174,6 +198,12 @@ namespace StarCartel.Presentation
 
         public void OnEndDrag(PointerEventData eventData)
         {
+            if (_scrollPointer == eventData.pointerId)
+            {
+                _scrollPointer = null;
+                if (_touchScroll != null) _touchScroll.OnEndDrag(eventData);
+                return;
+            }
             if (_dragPointer != eventData.pointerId) return;
             if (_touch) Follow(eventData);
             SetOverDropZone(false);
@@ -196,6 +226,7 @@ namespace StarCartel.Presentation
             // Components cannot be destroyed immediately while the object is being deactivated.
             SetOverDropZone(false, false);
             _dragPointer = null;
+            _scrollPointer = null;
             Holding.Remove(this);
         }
 

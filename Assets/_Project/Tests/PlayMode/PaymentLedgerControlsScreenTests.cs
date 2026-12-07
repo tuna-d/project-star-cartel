@@ -17,8 +17,7 @@ namespace StarCartel.Tests
 {
     /// <summary>
     /// The Payment Ledger never lies over the Pause button or the LOG pill, in any window shape: the Tutorial Game's payment step
-    /// (step 7) in a wide window, in a phone's portrait layout and in a tall desktop window (a computer always uses the landscape
-    /// layout, so a window of 551 × 900 is the landscape layout squeezed into a narrow canvas).
+    /// (step 7) in a wide window, in a phone's portrait layout and in a 552 × 900 desktop window using the portrait layout.
     /// </summary>
     public class PaymentLedgerControlsScreenTests : PlayModeInputFixture
     {
@@ -45,7 +44,7 @@ namespace StarCartel.Tests
         private static (DevicePlatform platform, float dp, int width, int height) Window(WindowShape shape) => shape switch
         {
             WindowShape.Wide => (DevicePlatform.Desktop, 800f, 1920, 1080),
-            WindowShape.TallDesktop => (DevicePlatform.Desktop, 551f, 551, 900),
+            WindowShape.TallDesktop => (DevicePlatform.Desktop, 552f, 552, 900),
             _ => (DevicePlatform.Mobile, 360f, 720, 1280),
         };
 
@@ -85,8 +84,11 @@ namespace StarCartel.Tests
             Assert.IsFalse(sheet.Overlaps(GameAreas.LocalRect(canvas, (RectTransform)log.transform)),
                 $"The Ledger {sheet} does not lie under the LOG pill: {shape}.");
             if (layout.Layout == ScreenLayout.Portrait)
-                Assert.GreaterOrEqual(canvas.rect.yMax - sheet.yMax, GameAreas.PortraitPauseRowBottom - 0.5f,
-                    "In the portrait layout the sheet starts under the row of the Pause button and the LOG pill.");
+            {
+                // While the viewer pays the row of Pause and the LOG pill moves up to the top and the sheet starts right under it.
+                var rowFoot = Mathf.Min(GameAreas.LocalRect(canvas, (RectTransform)pause.transform).yMin, GameAreas.LocalRect(canvas, (RectTransform)log.transform).yMin);
+                Assert.LessOrEqual(sheet.yMax, rowFoot + 0.5f, "In the portrait layout the sheet starts under the row of the Pause button and the LOG pill.");
+            }
 
             Assert.AreSame(pause.gameObject, TopHit(Centre((RectTransform)pause.transform)), $"A click on Pause reaches it: {shape}.");
             Assert.AreSame(log.gameObject, TopHit(Centre((RectTransform)log.transform)), $"A click on the LOG pill reaches it: {shape}.");

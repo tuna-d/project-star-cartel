@@ -205,6 +205,9 @@ namespace StarCartel.Presentation
         /// <summary>A selectable card was clicked, by instance id.</summary>
         public event Action<int> CardClicked;
 
+        /// <summary>The viewer picked up a hand card to drag it.</summary>
+        public event Action HandCardPickedUp;
+
         /// <summary>A card of the viewer's hand, by instance id, was dragged to a new position in it, by index.</summary>
         public event Action<int, int> HandCardMoved;
 
@@ -511,6 +514,9 @@ namespace StarCartel.Presentation
             {
                 var hit = _pointerHits[0].gameObject.transform;
                 if (_playControls.Any(control => hit.IsChildOf(control))) return;
+                // The Turn Recap and the Action Summary card close or turn by their own click; the selection stays.
+                if (_turnRecapView != null && hit.IsChildOf(_turnRecapView.Rect)) return;
+                if (_summaryCard != null && hit.IsChildOf(_summaryCard.Rect)) return;
                 if (_handCards.Values.Any(card => hit.IsChildOf(card))) return;
                 if (_screen.SelectablePlayers.Any(player => _commPods.TryGetValue(player, out var panel)
                     && hit.IsChildOf(panel))) return;
@@ -557,7 +563,7 @@ namespace StarCartel.Presentation
         /// Moves the Holo Floor out from under the Payment Ledger while the viewer pays, so its Planets can be picked,
         /// and back once they have paid.
         /// </summary>
-        private (ScreenLayout, bool, bool, int, bool)? _placedFor;
+        private (ScreenLayout, bool, bool, int, bool, bool)? _placedFor;
 
         /// <summary>The height of the status line as last drawn; the Holo Floor's headers keep clear of it (see <see cref="GameAreas.StatusLineDrop"/>).</summary>
         private float _statusLineHeight;
@@ -567,9 +573,10 @@ namespace StarCartel.Presentation
             var device = GetComponent<DeviceLayout>();
             if (device == null || device.Areas == null) return;
             var raised = HandRaisedFor(screen);
-            device.Areas.PlaceForPayment(device.Layout, screen.ViewerPays, screen.TurnTimeLeft.HasValue, _statusLineHeight, raised);
+            var paymentHasPlanets = device.Layout != ScreenLayout.Portrait && screen.ViewerPays && screen.Floor.Count > 0;
+            device.Areas.PlaceForPayment(device.Layout, screen.ViewerPays, screen.TurnTimeLeft.HasValue, _statusLineHeight, raised, paymentHasPlanets);
             // Moving the areas is the only thing that needs the canvas brought up to date, and only when they actually moved.
-            var placement = (device.Layout, screen.ViewerPays, screen.TurnTimeLeft.HasValue, Mathf.RoundToInt(_statusLineHeight), raised);
+            var placement = (device.Layout, screen.ViewerPays, screen.TurnTimeLeft.HasValue, Mathf.RoundToInt(_statusLineHeight), raised, paymentHasPlanets);
             if (_placedFor == placement) return;
             _placedFor = placement;
             Canvas.ForceUpdateCanvases();
@@ -1211,7 +1218,7 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>A Vault or Table card follows the pointer, then returns to its place and reports its drop.</summary>
-        private void EnableAssetDrag(ScreenModel screen, CardView view, Card card)
+        private void EnableAssetDrag(ScreenModel screen, CardView view, Card card, ScrollRect touchScroll = null)
         {
             var rect = (RectTransform)view.transform;
             var home = rect.anchoredPosition;
@@ -1245,18 +1252,18 @@ namespace StarCartel.Presentation
             }, () =>
             {
                 Lights.LightUp(offers);
-            });
+            }, touchScroll);
         }
 
         /// <summary>
         /// The hand is one circular arc: a card <paramref name="dx"/> from the middle of the fan has its centre on a circle
-        /// whose radius makes the tilt at the edge (<paramref name="halfSpan"/> away) FanTiltDegrees, and is tilted to the
+        /// whose radius makes the tilt at the edge (<paramref name="halfSpan"/> away) <paramref name="tiltDegrees"/>, and is tilted to the
         /// circle's tangent there. Returns the tilt in degrees and the centre's depth below the fan's top, downwards.
         /// </summary>
-        internal static (float Angle, float Y) FanArc(float dx, float halfSpan)
+        private static (float Angle, float Y) FanArc(float dx, float halfSpan, float tiltDegrees)
         {
             if (halfSpan <= 0f) return (0f, -FanDip);
-            var radius = halfSpan / Mathf.Sin(FanTiltDegrees * Mathf.Deg2Rad);
+            var radius = halfSpan / Mathf.Sin(tiltDegrees * Mathf.Deg2Rad);
             var sine = Mathf.Clamp(dx / radius, -1f, 1f);
             var drop = radius * (1f - Mathf.Sqrt(1f - sine * sine));
             return (-Mathf.Asin(sine) * Mathf.Rad2Deg, -FanDip + drop);
@@ -1298,7 +1305,9 @@ namespace StarCartel.Presentation
             ClearArea(handArea, held != null ? held.transform : null);
 
             var hand = screen.Hand;
-            var plan = PlanHand(hand.Count, handArea.rect.width, handArea.rect.height, IsPortrait);
+            var layout = IsPortrait ? ScreenLayout.Portrait : ScreenLayout.Landscape;
+            var plan = PlanHand(hand.Count, handArea.rect.width, handArea.rect.height, IsPortrait,
+                HandRows.IsTwoRows(hand.Count, screen.HandPeakThisTurn, layout));
             if (showsToggle) ShowAutoSortToggle(screen, toggleKept);
             ShowHandPipStrip(screen, plan.StripY);
             if (HandRaisedFor(screen)) ShowHandScrim();
@@ -1396,6 +1405,8 @@ namespace StarCartel.Presentation
                         Lights.ShowLabel(over, cards[from]);
                     }, () =>
                     {
+                        CloseTurnRecap();
+                        HandCardPickedUp?.Invoke();
                         _held = drag;
                         _heldId = id;
                         Lights.LightUp(offers);
@@ -1854,7 +1865,7 @@ namespace StarCartel.Presentation
                     ? screen.SystemTaxOffers.Select(offer => SystemButton(offer.System, offer))
                     : StarSystems.All.Where(s => screen.SelectableSystems.Contains(s.Id)).Select(s => SystemButton(s.Id));
                 if (screen.CanSelectUnassigned) systems = systems.Append(UnassignedButton());
-                ShowBar(screen.CanSelectUnassigned ? "Choose a Star System or unassigned" : "Choose a Star System",
+                ShowBar(screen.TargetText ?? (screen.CanSelectUnassigned ? "Choose a Star System or unassigned" : "Choose a Star System"),
                     systems.Append(CancelButton()).ToArray());
             }
             else if (screen.SelectablePlayers.Count > 0)
@@ -1864,7 +1875,8 @@ namespace StarCartel.Presentation
             }
             else if (screen.Panel == DecisionPanel.Discard)
             {
-                ShowBar(screen.PanelText, Primary("DISCARD", () => Confirmed?.Invoke(), screen.CanConfirm));
+                var bar = ShowBar(screen.PanelText, Primary("DISCARD", () => Confirmed?.Invoke(), screen.CanConfirm));
+                ShowDiscardSelection(screen, bar);
             }
             else if (screen.Panel == DecisionPanel.RoguePlanet)
             {
@@ -1879,6 +1891,22 @@ namespace StarCartel.Presentation
 
             if (screen.WinnerScreen != null) ShowWinner(screen);
             ShowTutorialComplete(screen);
+        }
+
+        private void ShowDiscardSelection(ScreenModel screen, RectTransform bar)
+        {
+            if (screen.ChosenCards.Count == 0) return;
+            var names = screen.ChosenCards.Select(id =>
+            {
+                var definition = screen.Hand.First(card => card.InstanceId == id).Definition;
+                var visual = library != null ? library.Find(definition.Id) : null;
+                return CardVisualDefaults.OrDefault(visual != null ? visual.DisplayName : null, CardVisualDefaults.For(definition).DisplayName);
+            });
+            var selection = _style.Body("Discard selection", bar, string.Join(" · ", names), Tokens.Type.Caption, TextAlignmentOptions.Center);
+            selection.textWrappingMode = TextWrappingModes.Normal;
+            selection.raycastTarget = false;
+            var height = selection.GetPreferredValues(selection.text, bar.rect.width, float.PositiveInfinity).y;
+            Ui.Place(selection.rectTransform, 0f, -height - Gap, bar.rect.width, height);
         }
 
         /// <summary>A confirmation that explains the play's cost and outcome before committing it.</summary>
@@ -2228,7 +2256,9 @@ namespace StarCartel.Presentation
         }
 
         private HoloButton RaiseShieldsButton(bool enabled) =>
-            Tinted("RAISE SHIELDS", CardPalette.Shield, () => ShieldsRaised?.Invoke(), RaiseShieldsButtonWidth, enabled);
+            enabled
+                ? Tinted("RAISE SHIELDS", CardPalette.Shield, () => ShieldsRaised?.Invoke(), RaiseShieldsButtonWidth)
+                : Outlined("RAISE SHIELDS", Tokens.Colors.TextMuted, () => ShieldsRaised?.Invoke(), RaiseShieldsButtonWidth, false);
 
         /// <summary>
         /// The selected card enlarged above the hand, over <paramref name="inHand"/> where it can, with its play menu
@@ -2277,30 +2307,26 @@ namespace StarCartel.Presentation
                 return Mathf.Max(ButtonHeight, label.GetPreferredValues(label.text, width - 48f, float.PositiveInfinity).y + 12f);
             }).ToArray();
             height = 8f + buttonHeights.Sum(h => h + 8f);
-            var cardSize = zoom.CardSize * SelectedCardScale;
             var bottom = TopLeft(handArea).y - Gap;
-            var corners = new Vector3[4];
-            inHand.GetWorldCorners(corners);
-            var centre = (overlayArea.InverseTransformPoint(corners[1]).x + overlayArea.InverseTransformPoint(corners[2]).x) / 2f - area.xMin;
-            var total = cardSize.x + Gap + width;
-            var left = Mathf.Max(8f, Mathf.Min(centre - total / 2f, area.width - total - 8f));
-
-            var stacked = total > area.width - 16f;
+            var caption = (RectTransform)playsArea.parent.Find("Plays left label");
+            var hudBottom = new[] { promptText.rectTransform, caption, playsArea, systemsText.rectTransform }
+                .Where(rect => rect != null && rect.gameObject.activeSelf)
+                .Max(rect => area.yMax - GameAreas.LocalRect(overlayArea, rect).yMin) + Gap;
+            var stacked = zoom.CardSize.x * SelectedCardScale + Gap + width > area.width - 16f;
             var menuTop = Mathf.Max(8f, bottom - height);
-            var selectedScale = SelectedCardScale;
-            if (stacked)
-            {
-                left = (area.width - width) / 2f;
-                selectedScale = Mathf.Min(selectedScale, (menuTop - Gap - 8f) / (zoom.CardSize.y + CardZoom.ButtonSpace));
-                selectedScale = Mathf.Max(0.1f, selectedScale);
-                cardSize = zoom.CardSize * selectedScale;
-            }
+            var pictureBottom = stacked ? menuTop - Gap : bottom;
+            var selectedScale = Mathf.Clamp((pictureBottom - hudBottom) / (zoom.CardSize.y + CardZoom.ButtonSpace),
+                0.1f, SelectedCardScale);
+            var cardSize = zoom.CardSize * selectedScale;
+            var centre = GameAreas.LocalRect(overlayArea, inHand).center.x - area.xMin;
+            var total = cardSize.x + Gap + width;
+            var left = stacked ? (area.width - width) / 2f : Mathf.Clamp(centre - total / 2f, 8f, area.width - total - 8f);
 
             var enlarged = (RectTransform)zoom.Create(overlayArea, selected.Definition).transform;
             _playControls.Add(enlarged);
             enlarged.SetAsFirstSibling();
             // Its HOW IT WORKS button hangs below it, so the card stands that much higher to keep the button off the hand.
-            var cardBottom = (stacked ? menuTop - Gap : bottom) - CardZoom.ButtonSpace * selectedScale;
+            var cardBottom = pictureBottom - CardZoom.ButtonSpace * selectedScale;
             Ui.Place(enlarged, stacked ? (area.width - cardSize.x) / 2f : left, Mathf.Max(8f, cardBottom - cardSize.y), zoom.CardSize.x, zoom.CardSize.y);
             enlarged.localScale = new Vector3(selectedScale, selectedScale, 1f);
 
@@ -2339,13 +2365,13 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>A bar centred above the hand with <paramref name="text"/> and <paramref name="buttons"/> side by side.</summary>
-        private void ShowBar(string text, params Button[] buttons) => ShowBar(text, BarBottomNow, buttons);
+        private RectTransform ShowBar(string text, params Button[] buttons) => ShowBar(text, null, BarBottomNow, buttons);
 
         /// <summary>A centred bar <paramref name="bottom"/> above the screen's bottom edge with <paramref name="text"/> and <paramref name="buttons"/> side by side.</summary>
         private void ShowBar(string text, float bottom, params Button[] buttons) => ShowBar(text, null, bottom, buttons);
 
         /// <summary>A bar like <see cref="ShowBar(string, float, Button[])"/> with a line of <paramref name="hint"/> under its text, when there is one.</summary>
-        private void ShowBar(string text, string hint, float bottom, params Button[] buttons)
+        private RectTransform ShowBar(string text, string hint, float bottom, params Button[] buttons)
         {
             var area = overlayArea.rect;
             var hasHint = !string.IsNullOrEmpty(hint);
@@ -2396,7 +2422,7 @@ namespace StarCartel.Presentation
                 }
                 var height = row + rowHeight + 12f;
                 Ui.Place(bar.rectTransform, 8f, Mathf.Clamp(area.height - bottom - height, 8f, area.height - height - 8f), width, height);
-                return;
+                return bar.rectTransform;
             }
             var barHeight = Mathf.Max(BarHeight, heights.DefaultIfEmpty(0f).Max() + 2f * BarButtonMargin);
             var lineHeight = label.GetPreferredValues(text).y;
@@ -2418,6 +2444,7 @@ namespace StarCartel.Presentation
                 Ui.Place((RectTransform)buttons[i].transform, x, (barHeight - heights[i]) / 2f, widths[i], heights[i]);
                 x += widths[i] + Gap;
             }
+            return bar.rectTransform;
         }
 
         private HoloButton Primary(string label, Action clicked, bool interactable = true, float minWidth = StandardButtonWidth) =>

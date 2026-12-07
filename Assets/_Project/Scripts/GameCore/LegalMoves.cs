@@ -119,10 +119,17 @@ namespace StarCartel.GameCore
         /// <summary>The Crystals all of <see cref="Cards"/> are worth together; less than <see cref="Amount"/> when the payer is short.</summary>
         public int Value => Cards.Sum(c => c.Definition.CashValue);
 
-        public PaymentChoice(IReadOnlyList<Card> cards, int amount)
+        /// <summary>
+        /// The cards of <see cref="Cards"/> that belong to a Complete System of the payer: its Planets and its add-ons.
+        /// <see cref="AutoPick"/> leaves them alone unless it has to.
+        /// </summary>
+        public IReadOnlyCollection<Card> CompleteSystemCards { get; }
+
+        public PaymentChoice(IReadOnlyList<Card> cards, int amount, IReadOnlyCollection<Card> completeSystemCards = null)
         {
             Cards = cards;
             Amount = amount;
+            CompleteSystemCards = completeSystemCards ?? new Card[0];
         }
 
         /// <summary>
@@ -147,7 +154,9 @@ namespace StarCartel.GameCore
 
         /// <summary>
         /// The cheapest covering payment from the payer's Vault. When the Vault is short, gives the whole Vault
-        /// and the cheapest Table cards that cover the rest, or everything when the payer cannot cover the debt.
+        /// and the cheapest Table cards outside Complete Systems that cover the rest; only when those fall short, the
+        /// cheapest Table cards of any kind (a Complete System's Planet or add-on, even if that overpays). Everything
+        /// when the payer cannot cover the debt.
         /// </summary>
         public IReadOnlyList<Card> AutoPick(IReadOnlyList<Card> vault)
         {
@@ -158,7 +167,12 @@ namespace StarCartel.GameCore
             if (vaultValue >= Amount) return Cheapest(vaultCards, Amount);
 
             var tableCards = Cards.Where(c => !vaultIds.Contains(c.InstanceId)).ToArray();
-            return vaultCards.Concat(Cheapest(tableCards, Amount - vaultValue)).ToArray();
+            var left = Amount - vaultValue;
+            var outsideCompleteSystems = tableCards.Where(c => !CompleteSystemCards.Contains(c)).ToArray();
+            var fromTable = outsideCompleteSystems.Sum(c => c.Definition.CashValue) >= left
+                ? Cheapest(outsideCompleteSystems, left)
+                : Cheapest(tableCards, left);
+            return vaultCards.Concat(fromTable).ToArray();
         }
 
         private static IReadOnlyList<Card> Cheapest(IReadOnlyList<Card> cards, int amount)

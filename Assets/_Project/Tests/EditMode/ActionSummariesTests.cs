@@ -50,11 +50,11 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void ABountyPaidInPlanetsFromAnEmptyVault_SaysTheVaultWasEmptyAndNamesThePlanets()
+        public void ABountyPaidShortInPlanets_NamesThePlanets()
         {
             var summary = Single(P1, BountyPaidWith(P0, P1, C(CygnusLyra), C(Lyra)));
 
-            Assert.AreEqual(Tmp("Ada charged you 5 Cr (Bounty) · Vault empty, you gave Cygnus / Lyra and Lyra."), summary.Text);
+            Assert.AreEqual(Tmp("Ada charged you 5 Cr (Bounty) · you gave Cygnus / Lyra and Lyra."), summary.Text);
             CollectionAssert.AreEqual(new[] { CygnusLyra, Lyra }, summary.Cards.Select(c => c.Definition));
         }
 
@@ -116,6 +116,16 @@ namespace StarCartel.Tests
             };
 
             Assert.AreEqual(Tmp("Ada charged you 12 Cr (Draco Tax + Double Tax) · you paid 5 Cr, 5 Cr and 2 Cr."), Single(P1, events).Text);
+        }
+
+        [Test]
+        public void APaymentBuiltWithoutItsVaultCards_CountsABankedActionCardAsPaidFromTheVault_NotAsGiven()
+        {
+            var banked = C(Bounty);
+            var planet = C(Draco);
+            var payment = new PaymentMade(P1, P0, new[] { banked, planet });
+
+            CollectionAssert.AreEqual(new[] { banked }, payment.VaultCards);
         }
 
         [Test]

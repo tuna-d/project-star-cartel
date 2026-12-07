@@ -73,6 +73,92 @@ namespace StarCartel.Tests
             Assert.IsNull(VexsTag(session), "Vex's turn has started and Vex has not played yet.");
         }
 
+        /// <summary>Ada (P0) has two Andromeda Planets on her table; Vex (P1, an AI Player) holds a Planet Swap and a Draco Planet, and plays the swap first.</summary>
+        private static HotSeatSession AdaWithPlanetsAgainstVexWhoSwaps()
+        {
+            var game = GameWhere(new[] { Andromeda, Andromeda }, new[] { PlanetSwap, Draco });
+            GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, Andromeda).InstanceId, StarSystemId.Andromeda));
+            GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, Andromeda).InstanceId, StarSystemId.Andromeda));
+            GameAssert.Accepted(game, new EndTurn(P0));
+            var session = HotSeatSession.Start(game, Names, seats: new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer });
+            session.Tutorial = new TutorialScript(new[] { new TutorialStep("Anything.", _ => true) }, new System.Func<LegalMoves, Command>[]
+            {
+                moves => moves.Commands.OfType<PlacePlanet>().First(),
+                moves => moves.Commands.OfType<PlayPlanetSwap>().First(),
+            });
+            return session;
+        }
+
+        [Test]
+        public void ASwapTag_KeepsItsTarget_UntilVexsNextTurnStarts()
+        {
+            var session = AdaWithPlanetsAgainstVexWhoSwaps();
+            var log = new System.Text.StringBuilder();
+            for (var i = 0; i < 40 && !(session.Screen.CanAcceptAction); i++)
+            {
+                if (session.Screen.EventsToPlay.Count > 0) session.PlaybackFinished();
+                else session.StepAI();
+                log.AppendLine($"{i}: {VexsTag(session) ?? "-"}");
+            }
+            Assert.IsTrue(session.Screen.CanAcceptAction, "Vex was expected to play the Planet Swap. " + log);
+            if (session.Screen.EventsToPlay.Count > 0) session.PlaybackFinished();
+            Assert.AreEqual("PLANET SWAP → YOU", VexsTag(session));
+
+            session.AcceptAction();
+            log.AppendLine("accepted: " + (VexsTag(session) ?? "-"));
+            session.PlaybackFinished();
+            log.AppendLine("answered: " + (VexsTag(session) ?? "-"));
+
+            for (var i = 0; i < 40 && (session.Screen.WaitingOnAI != null || session.Screen.EventsToPlay.Count > 0); i++)
+            {
+                if (session.Screen.EventsToPlay.Count > 0) session.PlaybackFinished();
+                else session.StepAI();
+                log.AppendLine($"after {i}: {VexsTag(session) ?? "-"} ({string.Join(",", session.Screen.EventsToPlay.Select(e => e.GetType().Name))})");
+            }
+
+            Assert.AreEqual("PLANET SWAP → YOU", VexsTag(session), log.ToString());
+        }
+
+        [Test]
+        public void InHotSeat_ASwapTag_KeepsItsTarget_ThroughTheAnswerAndTheNextTurnStart()
+        {
+            var game = GameWhere(new[] { Andromeda, Andromeda }, new[] { PlanetSwap, Draco });
+            GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, Andromeda).InstanceId, StarSystemId.Andromeda));
+            GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, Andromeda).InstanceId, StarSystemId.Andromeda));
+            GameAssert.Accepted(game, new EndTurn(P0));
+            GameAssert.Accepted(game, new PlacePlanet(P1, InHand(game, P1, Draco).InstanceId, StarSystemId.Draco));
+            var session = HotSeatSession.Start(game, Names, seats: new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer });
+            var log = new System.Text.StringBuilder();
+            string AdasViewOfVex() => session.Screen.Opponents.Single(o => o.Player == P1).LastMoveTag ?? "-";
+
+            session.ConfirmHandoff();
+            session.PlaybackFinished();
+            session.SelectCard(session.Screen.View.Hand.First(c => c.Definition == PlanetSwap).InstanceId);
+            session.ChoosePlay(session.Screen.PlayOptions.Select(o => o.Label).ToList().IndexOf("Swap Planets"));
+            session.ClickCard(session.Screen.View.Tables[P0].SelectMany(g => g.Cards).First().InstanceId);
+            session.ClickCard(session.Screen.HighlightedCards.Single());
+            Assert.IsTrue(session.Screen.CanConfirm, "Vex can confirm the swap.");
+            session.Confirm();
+            Assert.IsTrue(session.Screen.ShowsHandoffScreen, $"The screen goes to Ada, who is asked: viewer {session.Screen.Viewer}, prompt {session.Screen.Prompt}, events {string.Join(",", session.Screen.EventsToPlay.Select(e => e.GetType().Name))}, rejection {session.Screen.Rejection}");
+            session.ConfirmHandoff();
+            session.PlaybackFinished();
+            Assert.IsTrue(session.Screen.CanAcceptAction);
+            log.AppendLine("asked: " + AdasViewOfVex());
+
+            session.AcceptAction();
+            session.PlaybackFinished();
+            log.AppendLine("answered: " + (session.Screen.ShowsHandoffScreen ? "handoff" : AdasViewOfVex()));
+            session.ConfirmHandoff();
+            session.PlaybackFinished();
+            session.EndTurn();
+            session.ConfirmHandoff();
+            log.AppendLine("Ada's turn, playing: " + AdasViewOfVex());
+            session.PlaybackFinished();
+            log.AppendLine("Ada's turn, played: " + AdasViewOfVex());
+
+            Assert.AreEqual("PLANET SWAP → YOU", AdasViewOfVex(), log.ToString());
+        }
+
         [Test]
         public void ThePodOfAPlayerWhoHasNotMoved_HasNoTag()
         {

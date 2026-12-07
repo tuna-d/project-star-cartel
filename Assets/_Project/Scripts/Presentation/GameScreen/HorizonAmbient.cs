@@ -74,7 +74,7 @@ namespace StarCartel.Presentation
         {
             if (_horizon == null) return;
             var rect = ((RectTransform)transform).rect;
-            _portrait = LayoutRule.ForShape(rect.width, rect.height) == ScreenLayout.Portrait;
+            _portrait = DeviceLayout.LayoutOf(this, rect.width, rect.height) == ScreenLayout.Portrait;
             var scale = _portrait ? 0.6f : 1f;
             Place(_planet, 0.88f, 0.66f, 210f * scale, 210f * scale * _planetShape);
             Place(_moon, 0.21f, 0.62f, 32f * scale, 32f * scale * _moonShape);

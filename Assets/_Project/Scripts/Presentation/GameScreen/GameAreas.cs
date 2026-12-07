@@ -22,7 +22,7 @@ namespace StarCartel.Presentation
         [SerializeField] private RectTransform hand;
 
         /// <summary>The portrait stack, top to bottom: the Comm Pods, the band for the Holo Floor, the row of deck, Played Pile, Vault and End Turn, and the hand.</summary>
-        private const float PortraitCommPodsTop = 16f;
+        public const float PortraitCommPodsTop = 16f;
         private const float PortraitCommPodsHeight = 226f;
 
         /// <summary>The foot of the Comm Pod row in portrait, from the top of the screen.</summary>
@@ -61,8 +61,7 @@ namespace StarCartel.Presentation
         public const float PortraitHandTopShare = 0.75f, PortraitHandTopOffset = -572f;
 
         /// <summary>
-        /// The share the hand area takes while the viewer has raised it with the HAND button: its bottom lies higher, so its top is capped
-        /// to stay under the Payment Ledger's foot on the shortest phone (<see cref="PortraitLedgerTop"/> plus the Ledger's height is 784 px from the top of 1280).
+        /// The share the hand area takes while the viewer has raised it with the HAND button.
         /// </summary>
         private const float PortraitRaisedHandShare = 0.36f;
 
@@ -175,6 +174,14 @@ namespace StarCartel.Presentation
         private const float LandscapePaymentTableRight = 270f;
         private const float LandscapePaymentTableTop = 566f;
 
+        /// <summary>
+        /// How far higher than <see cref="LandscapePaymentTableTop"/> the tray starts when the Table holds Planets, so the Planet row gets the
+        /// room. The paying viewer's compact Ledger (ScreenRenderer's <c>LedgerCompactHeader</c>) draws about 247 px tall at 130 % Text Size with
+        /// a Raise Shields reason line, and the tray starts under it: the Ledger shrinks to the room it is given, as far as 0.89 (its buttons
+        /// stay at least 38 px tall). The Value Stacks row keeps its size; the whole gain is the Planet row's.
+        /// </summary>
+        internal const float LandscapePaymentPlanetRoom = 90f;
+
         /// <summary>The foot margin of the HAND button that raises the hand while the viewer pays, at the screen's bottom centre.</summary>
         public const float HandButtonBottom = 12f;
 
@@ -194,8 +201,17 @@ namespace StarCartel.Presentation
         private static float LandscapePaymentTableHeight =>
             DeviceLayout.LandscapeReference.y - LandscapePaymentTableTop - (HandButtonBottom + HandButtonHeight + HandButtonGap);
 
-        /// <summary>The Table in portrait while the viewer pays: from under the Ledger down to above the Vault icon in the corner.</summary>
-        private const float PortraitPaymentTableTop = PortraitLedgerTop + 380f + 16f;
+        /// <summary>The paying viewer's Ledger starts below the top row of controls, in the space normally used by the Comm Pods.</summary>
+        internal const float PortraitPayingLedgerTop = 80f;
+
+        /// <summary>
+        /// The room the paying viewer's Ledger has in portrait, and the air under it. The Ledger draws at its natural size and shrinks
+        /// to fit this room when its rows and the Text Size need more (<c>ScreenRenderer.BuildLedger</c>), so the Table tray under it never moves.
+        /// </summary>
+        private const float PortraitPayingLedgerRoom = 380f, PortraitPayingLedgerGap = 16f;
+
+        /// <summary>The Table in portrait while the viewer pays: from under the Ledger down to the bottom controls.</summary>
+        private const float PortraitPaymentTableTop = PortraitPayingLedgerTop + PortraitPayingLedgerRoom + PortraitPayingLedgerGap;
         private static readonly Vector2 PortraitPaymentVaultSize = new Vector2(112f, 104f);
         private static float PortraitPaymentTableBottom => HandButtonBottom + HandButtonHeight + HandButtonGap;
 
@@ -215,12 +231,21 @@ namespace StarCartel.Presentation
         /// Holo Floor's headers pushes them down (see <see cref="StatusLineDrop"/>): in landscape the Floor moves down whole, in
         /// portrait, which has no room under it, it loses that height from its top.
         /// </summary>
-        public void PlaceForPayment(ScreenLayout layout, bool viewerPays, bool timed = false, float statusLineHeight = 0f, bool handRaised = false)
+        public void PlaceForPayment(ScreenLayout layout, bool viewerPays, bool timed = false, float statusLineHeight = 0f,
+            bool handRaised = false, bool paymentHasPlanets = false)
         {
-            // While the viewer pays, the Floor lies under the Ledger far below the status line (landscape 566 px, portrait 800 px from the
-            // top; the line ends near 400 px even wrapped), so no status line drop applies there.
+            // While the viewer pays, the Floor lies below the Ledger, so no status line drop applies there.
             var portraitPayment = layout == ScreenLayout.Portrait && viewerPays;
             piles.gameObject.SetActive(!portraitPayment);
+            opponents.gameObject.SetActive(!portraitPayment);
+            middle.gameObject.SetActive(!portraitPayment);
+            vault.gameObject.SetActive(!portraitPayment);
+            if (layout == ScreenLayout.Portrait)
+            {
+                var controlsTop = portraitPayment ? PortraitCommPodsTop : PortraitPauseTop;
+                Ui.Place(pause, ControlsMargin, controlsTop, PauseSize, PauseSize);
+                TopRight(moveLog, ControlsMargin, controlsTop, MoveLogWidth, MoveLogHeight);
+            }
             endTurn.gameObject.SetActive(!portraitPayment || timed);
             if (portraitPayment && timed)
                 Bottom(endTurn, new Vector2(1f, 0f), new Vector2(-16f, 140f), new Vector2(152f, 120f));
@@ -230,8 +255,7 @@ namespace StarCartel.Presentation
             {
                 if (viewerPays)
                 {
-                    // The Table lies under the Ledger down to the foot of the screen, the Vault icon small in its corner (a
-                    // last row of four columns would be the only one to meet it); the hand sinks off the screen.
+                    // The Table lies between the Ledger and the bottom controls; the hand sinks off the screen.
                     table.anchorMin = Vector2.zero;
                     table.anchorMax = Vector2.one;
                     table.pivot = new Vector2(0.5f, 0.5f);
@@ -264,8 +288,9 @@ namespace StarCartel.Presentation
                 BottomStretch(hand, LandscapeHandSide, 6f, LandscapeHandSide, HandHeight);
                 return;
             }
-            // The Table lies in one row under the Ledger, between the piles on the left and the Vault icon on the right.
-            Top(table, LandscapePaymentTableLeft, LandscapePaymentTableTop, LandscapePaymentTableRight, LandscapePaymentTableHeight);
+            // Grow the tray upward to give the Planet Groups more room while keeping its foot above HAND.
+            var extra = paymentHasPlanets ? LandscapePaymentPlanetRoom : 0f;
+            Top(table, LandscapePaymentTableLeft, LandscapePaymentTableTop - extra, LandscapePaymentTableRight, LandscapePaymentTableHeight + extra);
             BottomStretch(hand, LandscapeHandSide, handRaised ? RaisedHandBottom : -SunkHandBottom, LandscapeHandSide, HandHeight);
         }
 

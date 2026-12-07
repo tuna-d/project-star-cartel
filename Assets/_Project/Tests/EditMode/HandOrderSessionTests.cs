@@ -33,6 +33,33 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void TheLargestHandOfTheTurn_IsKeptUntilTheTurnEnds_ThenTheNextTurnStartsAnew()
+        {
+            var warp = DeckFactory.CreateDeck().First(d => d.Id == "action.warp-jump");
+            var game = Game.Create(2, Enumerable.Repeat(warp, 50).ToArray(), new Pcg32(1));
+            var viewer = game.ActivePlayer;
+            var session = HotSeatSession.Start(game, openHands: true);
+            session.PlaybackFinished();
+            Assert.AreEqual(7, session.Screen.HandPeakThisTurn);
+
+            for (var i = 0; i < 3; i++)
+            {
+                session.DropCard(session.Screen.Hand[0].InstanceId, DropZone.Vault);
+                session.PlaybackFinished();
+            }
+            Assert.AreEqual(4, session.Screen.HandCount);
+            Assert.AreEqual(7, session.Screen.HandPeakThisTurn, "The hand was 7 cards this turn.");
+
+            session.EndTurn();
+            session.PlaybackFinished();
+            session.EndTurn();
+            session.PlaybackFinished();
+            Assert.AreEqual(viewer, session.Screen.Viewer);
+            Assert.AreEqual(6, session.Screen.HandCount);
+            Assert.AreEqual(6, session.Screen.HandPeakThisTurn, "The next turn starts from its own hand.");
+        }
+
+        [Test]
         public void HandReadout_UpdatesAfterDiscard()
         {
             var game = Scenarios.Find(Scenarios.OverTheHandLimit).CreateGame();

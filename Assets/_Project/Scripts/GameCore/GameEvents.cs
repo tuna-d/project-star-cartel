@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 
 namespace StarCartel.GameCore
 {
@@ -178,16 +179,28 @@ namespace StarCartel.GameCore
         public IReadOnlyList<Card> Cards { get; }
 
         /// <summary>
+        /// The paid cards that came from the payer's Vault (money and banked Action Cards alike), in payment order. When the event is
+        /// built without them, every paid card that is not a Planet or an add-on counts: those are the cards a Vault holds.
+        /// </summary>
+        public IReadOnlyList<Card> VaultCards { get; }
+
+        /// <summary>This payment took every card from a previously nonempty Vault.</summary>
+        public bool EmptiedVault { get; }
+
+        /// <summary>
         /// Whether the payer paid nothing though their Table held cards: only Rogue Planets, which cannot be used to pay.
         /// </summary>
         public bool HeldOnlyRoguePlanets { get; }
 
-        public PaymentMade(PlayerId payer, PlayerId creditor, IReadOnlyList<Card> cards, bool heldOnlyRoguePlanets = false)
+        public PaymentMade(PlayerId payer, PlayerId creditor, IReadOnlyList<Card> cards, bool heldOnlyRoguePlanets = false,
+            IReadOnlyList<Card> vaultCards = null, bool emptiedVault = false)
         {
             Payer = payer;
             Creditor = creditor;
             Cards = cards;
             HeldOnlyRoguePlanets = heldOnlyRoguePlanets;
+            VaultCards = vaultCards ?? cards.Where(card => !card.Definition.IsPlanet && !card.Definition.IsAddOn).ToArray();
+            EmptiedVault = emptiedVault;
         }
     }
 

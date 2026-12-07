@@ -168,6 +168,12 @@ namespace StarCartel.Interaction
         /// <summary>The viewer's hand count, hidden along with the hand during Handoff.</summary>
         public int HandCount => Hand.Count;
 
+        /// <summary>
+        /// The most cards the viewer's hand held since this turn started (the turn of whoever is active), for <see cref="HandRows.IsTwoRows(int, int, ScreenLayout)"/>
+        /// to keep a crowded hand in two rows until the turn ends.
+        /// </summary>
+        public int HandPeakThisTurn { get; }
+
         /// <summary>The number of cards a player may keep at the end of their turn.</summary>
         public int HandLimit => CoreInfo.MaxHandSizeAtTurnEnd;
 
@@ -373,8 +379,8 @@ namespace StarCartel.Interaction
         public IReadOnlyCollection<int> TargetedCards { get; }
 
         /// <summary>
-        /// What clicking one of <see cref="HighlightedCards"/> chooses, such as "Choose a Planet to take"; null unless
-        /// they are being chosen.
+        /// The prompt for <see cref="HighlightedCards"/> or for a Star System choice that joins an Unassigned Rogue Planet.
+        /// Null when neither choice is open.
         /// </summary>
         public string TargetText { get; }
 
@@ -416,6 +422,12 @@ namespace StarCartel.Interaction
         /// <see cref="Notice"/>, so the End Turn key can answer it.
         /// </summary>
         public int EndTurnRefusals { get; }
+
+        /// <summary>
+        /// How many moves the Tutorial Game's coach has refused so far: a move the open step does not accept (a card, a drop or
+        /// End Turn). Each one raises it, for the screen to shake the coach and flash its instruction; 0 in a real game.
+        /// </summary>
+        public int CoachRefusals { get; }
 
         /// <summary>
         /// Whether the confirm button is enabled: for the <see cref="Confirmation"/>, "Discard" once the right number of
@@ -617,6 +629,7 @@ namespace StarCartel.Interaction
                 cardsToPlayFirst: CardsToPlayFirst,
                 notice: Notice,
                 endTurnRefusals: EndTurnRefusals,
+                handPeakThisTurn: hand != null ? hand.Count : HandPeakThisTurn,
                 receivedCards: ReceivedCards,
                 floorOnArrival: floor ?? FloorOnArrival,
                 vaultOnArrival: vault ?? VaultOnArrival,
@@ -634,7 +647,8 @@ namespace StarCartel.Interaction
                 confirmationHint: ConfirmationHint,
                 raiseShieldsDisabledReason: RaiseShieldsDisabledReason,
                 playerPaymentOffers: PlayerPaymentOffers,
-                turnRecap: TurnRecap);
+                turnRecap: TurnRecap,
+                coachRefusals: CoachRefusals);
         }
 
         public ScreenModel(
@@ -711,9 +725,13 @@ namespace StarCartel.Interaction
             string confirmationHint = null,
             string raiseShieldsDisabledReason = null,
             IReadOnlyList<PlayerPaymentOffer> playerPaymentOffers = null,
-            TurnRecap turnRecap = null)
+            TurnRecap turnRecap = null,
+            int handPeakThisTurn = 0,
+            int coachRefusals = 0)
         {
+            CoachRefusals = coachRefusals;
             TurnRecap = turnRecap;
+            HandPeakThisTurn = handPeakThisTurn;
             ConfirmationHint = confirmationHint;
             SystemTaxOffers = systemTaxOffers ?? new SystemTaxOffer[0];
             PlayerPaymentOffers = playerPaymentOffers ?? Array.Empty<PlayerPaymentOffer>();

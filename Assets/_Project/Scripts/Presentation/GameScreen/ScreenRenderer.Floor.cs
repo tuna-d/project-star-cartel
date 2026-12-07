@@ -150,6 +150,7 @@ namespace StarCartel.Presentation
             var dim = tableArea.GetComponent<CanvasGroup>();
             if (dim == null) dim = tableArea.gameObject.AddComponent<CanvasGroup>();
             dim.alpha = screen.ChoiceSide == CardChoiceSide.Opponent ? 0.45f : 1f;
+            var scrollOffset = PaymentPlanetScrollOffset(screen);
             ClearArea(tableArea);
             _floorColumns.Clear();
             _paymentVaultColumn = null;
@@ -168,7 +169,7 @@ namespace StarCartel.Presentation
             var layout = GetComponent<DeviceLayout>().Layout;
             if (screen.ViewerPays)
             {
-                ShowPaymentTable(screen, floor, layout);
+                ShowPaymentTable(screen, floor, layout, scrollOffset);
                 return;
             }
             var geometry = FloorGeometry.For(screen, layout, tableArea.rect.width, tableArea.rect.height, _showingArrived);
@@ -257,16 +258,16 @@ namespace StarCartel.Presentation
             }
 
             /// <summary>The sizes for the Table laid out under the Payment Ledger: <paramref name="columns"/> columns in the rows <see cref="PaymentTableGrid"/> makes.</summary>
-            public static FloorGeometry ForPayment(ScreenLayout layout, int columns, int mostSlots, float width, float height)
+            public static FloorGeometry ForPayment(ScreenLayout layout, int columns, int mostSlots, float width, float height, float minimumScale = 0f)
             {
                 var portrait = layout == ScreenLayout.Portrait;
                 var cell = PaymentTableGrid.CellOf(0, columns, layout);
                 return Build(portrait, cell.Rows, cell.Columns, mostSlots, width, height,
-                    portrait ? PaymentCardScalePortrait : PaymentCardScaleLandscape, ChosenLift, accordion: true);
+                    portrait ? PaymentCardScalePortrait : PaymentCardScaleLandscape, ChosenLift, accordion: true, minimumScale: minimumScale);
             }
 
             private static FloorGeometry Build(bool portrait, int rowCount, int mostColumns, int mostSlots, float width, float height, float maxScale,
-                float extraGap = 0f, bool accordion = false)
+                float extraGap = 0f, bool accordion = false, float minimumScale = 0f)
             {
                 var labelHeight = portrait ? FloorLabelHeightPortrait : FloorLabelHeightLandscape;
 
@@ -280,7 +281,9 @@ namespace StarCartel.Presentation
                 // the drop, a share of a card's height, below where the last card rests.
                 var accordionTail = accordion && mostSlots > 1;
                 var drop = accordionTail ? CardHeight * PaymentAccordion.ReservedShare : 0f;
-                var byHeight = stackRoom / (CardHeight + drop + (mostSlots - 1) * CardView.PlateOnTopReveal);
+                var cardExtent = CardHeight + drop + (mostSlots - 1) * CardView.PlateOnTopReveal;
+                if (minimumScale > 0f) stackRoom = Mathf.Max(stackRoom, minimumScale * cardExtent);
+                var byHeight = stackRoom / cardExtent;
                 var byWidth = (width - 2f * FloorPadding - (mostColumns - 1) * FloorMinColumnGap) / (CardWidth * mostColumns);
                 var scale = Mathf.Clamp(Mathf.Min(maxScale, byHeight, byWidth), FloorMinCardScale, maxScale);
                 // A short portrait Floor must still reserve the header and reflection of both rows. Readability's
@@ -631,7 +634,7 @@ namespace StarCartel.Presentation
         {
             var gold = CardPalette.Crystal;
             var colour = CardPalette.SystemColour(data.System.Value);
-            var pill = Ui.Panel("Tax", column, data.IsComplete ? colour : CardPalette.WithAlpha(gold, 0.1f), roundedSprite);
+            var pill = Ui.Panel("Tax", column, data.IsComplete ? colour : Color.Lerp(Tokens.Colors.Background, gold, 0.1f), roundedSprite);
             pill.raycastTarget = false;
             pill.pixelsPerUnitMultiplier = Tokens.Radius.Control;
             if (!data.IsComplete)
