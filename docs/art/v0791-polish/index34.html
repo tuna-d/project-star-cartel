@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>v0.7.9.1 Polish Mockups</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;800;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0A0E1A;--s1:#121A30;--s2:#1A2440;--ac:#2FE6C4;--tx:#EEF1FB;--mu:#8C97B8;--gold:#F2C14E;--red:#FF4D6D;--warn:#F5A623}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:Rajdhani,sans-serif}
+header{padding:18px 20px 4px}
+h1{font-family:Orbitron;font-size:20px;margin:0 0 4px;letter-spacing:1px}
+header p{margin:0;color:var(--mu);font-size:16px;max-width:1100px;line-height:1.3}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 0}
+nav a{font-family:Orbitron;font-size:11px;letter-spacing:1px;color:var(--ac);text-decoration:none;border:1px solid var(--s2);padding:5px 10px;border-radius:4px}
+section{padding:10px 20px 26px}
+section>h2{font-family:Orbitron;font-size:16px;letter-spacing:1px;margin:16px 0 4px}
+p.note{margin:0;color:var(--mu);font-size:16px;max-width:1100px;line-height:1.3}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(1000px,1fr));gap:14px;margin-top:12px;max-width:2050px}
+.grid.p{grid-template-columns:repeat(auto-fill,minmax(400px,1fr));max-width:1300px}
+@media (max-width:1040px){.grid{grid-template-columns:1fr}}
+@media (max-width:600px){header,section{padding-left:16px;padding-right:16px}.grid.p{grid-template-columns:1fr}}
+.cell{background:linear-gradient(180deg,#101832,#0C1226);border:1px solid var(--s2);border-radius:12px;padding:16px;min-width:0;position:relative;overflow:hidden}
+.cell.cur{border-style:dashed}
+.cell.opt{border-color:var(--gold)}
+.cell h3{font-family:Orbitron;font-size:14px;letter-spacing:1px;margin:0 0 2px;color:var(--gold)}
+.cell.cur h3{color:var(--mu)}
+.cell p{margin:0 0 12px;color:var(--mu);font-size:15px;line-height:1.25}
+.wrap{overflow-x:auto}
+.scr{position:relative;background:radial-gradient(ellipse at 50% 125%,#5A3AA0 0,#2A2470 22%,#0F1A44 48%,#080C1C 80%);border:1px solid #26304E;border-radius:6px;overflow:hidden;margin:0 auto;flex:none}
+.scr.l{width:960px;height:540px}
+.scr.pt{width:360px;height:640px}
+.scr.pn{width:360px;height:587px}
+.abs{position:absolute}
+.orb{font-family:Orbitron}
+.caption{position:absolute;font-family:Orbitron;font-size:9px;letter-spacing:.5px;color:var(--warn);background:rgba(10,14,26,.92);padding:2px 6px;border-radius:3px;border:1px solid var(--warn);white-space:nowrap;z-index:60}
+.caption.ok{color:var(--ac);border-color:var(--ac)}
+.cd{position:absolute;border-radius:6%/4.3%;background:linear-gradient(180deg,#18203F,#10162E);overflow:hidden;transform-origin:50% 100%}
+.cd .bd{position:absolute;inset:0;border:2px solid var(--c);border-radius:inherit;z-index:3;pointer-events:none}
+.cd .art{position:absolute;left:5%;right:5%;top:15%;height:32%;border-radius:3px;background:radial-gradient(circle at 50% 55%,var(--c) 0,transparent 34%),linear-gradient(180deg,#0B1030,#1A1F4A)}
+.cd .pl{position:absolute;left:0;right:0;top:49%;height:11%;background:var(--c);color:#0A0E1A;font-family:Orbitron;font-weight:800;text-align:center;white-space:nowrap;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.cd .ln{position:absolute;left:10%;right:10%;height:3%;background:#2C375E;border-radius:2px}
+.cd .bg{position:absolute;left:5%;top:3.5%;height:10%;padding:0 7%;border-radius:999px;background:#0A0E1A;border:1.5px solid var(--gold);color:#EEF1FB;font-family:Orbitron;font-weight:800;display:flex;align-items:center;z-index:4;white-space:nowrap}
+.pod{position:absolute;background:rgba(18,26,48,.95);border:1px solid #5E52B8;border-radius:4px}
+.floor{position:absolute;border:1px dashed #33407055;border-radius:6px;background:rgba(20,30,60,.25)}
+.pill{position:absolute;display:flex;align-items:center;justify-content:center;font-family:Orbitron;font-weight:800;font-size:9px;letter-spacing:1px;border:1px solid var(--ac);color:var(--ac);border-radius:999px;background:rgba(10,14,26,.8)}
+.vault{position:absolute;border-radius:50%;border:4px solid var(--gold);box-shadow:0 0 12px #F2C14E66;display:flex;align-items:center;justify-content:center;font-family:Orbitron;font-weight:900;color:var(--tx)}
+.panel{position:absolute;background:rgba(22,32,64,.96);border:1px solid #6C7FC0;border-radius:8px;box-shadow:0 6px 24px #0008;z-index:30;padding:8px 10px}
+.panel .t{font-family:Orbitron;font-size:9px;letter-spacing:1.5px;color:var(--ac);margin-bottom:5px}
+.panel .r{font-size:11px;line-height:1.15;margin:0 0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.panel .r b{color:var(--gold);font-weight:700}
+.panel .r.hit{color:#FFB3C1}
+.panel .m{font-family:Orbitron;font-size:8px;color:var(--ac);letter-spacing:1px}
+.ledger{position:absolute;background:linear-gradient(180deg,rgba(58,74,120,.97),rgba(40,54,96,.97));border:1px solid #7C8FD0;border-radius:7px}
+.btn{position:absolute;display:flex;align-items:center;justify-content:center;font-family:Orbitron;font-weight:800;letter-spacing:.5px;border-radius:3px;white-space:nowrap;font-size:8px}
+.tray{position:absolute;background:rgba(14,22,46,.62);border-radius:6px}
+.lbl{position:absolute;font-family:Orbitron;font-weight:800;white-space:nowrap;letter-spacing:.3px}
+.coach{position:absolute;background:rgba(10,14,26,.95);border:1px solid var(--ac);border-radius:8px;z-index:40;padding:7px 9px;font-size:11px;line-height:1.2}
+.coach .s{font-family:Orbitron;font-size:8px;color:var(--ac);letter-spacing:1px}
+.dimbg{position:absolute;inset:0;background:rgba(6,9,20,.6);z-index:20}
+.scroll{position:absolute;width:4px;border-radius:2px;background:#3A4870}
+.scroll i{position:absolute;left:0;right:0;border-radius:2px;background:var(--ac)}
+</style>
+</head>
+<body>
+<header>
+<h1>v0.7.9.1 POLISH · MOCKUPS</h1>
+<p>Spec #587. Each section shows today (dashed, grey title) beside the decided change (gold border). Game pieces are drawn at half of 1920 × 1080 (portrait 720 × 1280, and 720 × 1174 for a 552 × 900 desktop window) and are not final art.</p>
+<nav><a href="#recap">1 · TURN RECAP</a><a href="#tray">2 · LANDSCAPE TRAY</a><a href="#hand">3 · PORTRAIT HAND</a><a href="#coach">4 · COACH STRIP</a><a href="#ptray">5 · PORTRAIT TRAY</a></nav>
+</header>
+
+<section id="recap">
+<h2>1 · Turn Recap in landscape (Q3)</h2>
+<p class="note">Today the panel hangs from the LOG pill, 440 wide; the Vault starts 16 px under the pill, so the panel covers it. Decided: in landscape the panel (and the Action Summary card, which shares its place) opens left of the LOG pill and Vault column, its top level with the pill. It may cover the right end of the Holo Floor; selecting or picking up a hand card closes it, and its × leaves a selected card selected.</p>
+<div class="grid">
+<div class="cell cur"><h3>TODAY</h3><p>The panel covers the Vault dial; a card menu opened under it loses its first button.</p><div class="wrap"><div class="scr l" id="r0"></div></div></div>
+<div class="cell opt"><h3>DECIDED · LEFT OF THE VAULT COLUMN</h3><p>The Vault dial and the card menu stay clear. Moves against the viewer (pink) are always among the five lines; the rest fill oldest first, all in the order they happened.</p><div class="wrap"><div class="scr l" id="r1"></div></div></div>
+</div>
+</section>
+
+<section id="tray">
+<h2>2 · Landscape payment tray (Q7)</h2>
+<p class="note">With 7 Planet Groups the Planet cards shrink to about 60 px. Decided: the tray grows into the empty middle of the screen and the Planet row gets about twice its height; the Value Stacks row stays as it is. Acceptance: 1920 × 1080, 130% Text Size, 10 Vault cards, 7 Planet Groups, every Planet name and Cash Value readable.</p>
+<div class="grid">
+<div class="cell cur"><h3>TODAY</h3><p>Planet names cannot be read at the moment the player decides which Planet to give.</p><div class="wrap"><div class="scr l" id="t0"></div></div></div>
+<div class="cell opt"><h3>DECIDED · TALLER PLANET ROW</h3><p>Same Ledger and Value Stacks; the Planet row doubles.</p><div class="wrap"><div class="scr l" id="t1"></div></div></div>
+</div>
+</section>
+
+<section id="hand">
+<h2>3 · Portrait hand of 4–5 cards (Q13)</h2>
+<p class="note">A card's name plate spans its full width, so any sideways overlap hides part of a name. Decided: with 5 cards or fewer the arc stays but cards never cover each other's name plate or Cash Value badge; they shrink instead (about two-thirds size at 5 cards). From 6 cards the two rows stay as today. Shown on a 552 × 900 desktop window, which now gets the portrait layout (Q2).</p>
+<div class="grid p">
+<div class="cell cur"><h3>TODAY · 5 CARDS</h3><p>Only the last card's name reads.</p><div class="wrap"><div class="scr pn" id="h0"></div></div></div>
+<div class="cell opt"><h3>DECIDED · 5 CARDS</h3><p>Smaller cards, every name and value in view.</p><div class="wrap"><div class="scr pn" id="h1"></div></div></div>
+<div class="cell opt"><h3>DECIDED · 4 CARDS</h3><p>Four fit at about four-fifths size.</p><div class="wrap"><div class="scr pn" id="h2"></div></div></div>
+</div>
+</section>
+
+<section id="coach">
+<h2>4 · Tutorial coach during a choice, portrait (Q14)</h2>
+<p class="note">Decided: while a target choice, the Payment Ledger or a Star System choice is open, the coach becomes a one-line strip over the Comm Pods (which cannot be used during a choice), keeping "STEP n OF 12" and the instruction. It goes back to its usual place when the choice closes. A refused move shakes the coach and flashes its instruction once.</p>
+<div class="grid p">
+<div class="cell cur"><h3>TODAY · STEP 11</h3><p>The coach covers Vex's Table and the Cassiopeia target.</p><div class="wrap"><div class="scr pn" id="c0"></div></div></div>
+<div class="cell opt"><h3>DECIDED · STEP 11</h3><p>The strip sits over the Comm Pods; the target is clear.</p><div class="wrap"><div class="scr pn" id="c1"></div></div></div>
+</div>
+</section>
+
+<section id="ptray">
+<h2>5 · Portrait payment tray (Q15)</h2>
+<p class="note">Decided: cards never shrink below a minimum readable scale; when the Planet section does not fit it scrolls vertically, the Value Stacks row never does. Acceptance at 720 × 1280 and at 552 × 900, 130% Text Size, 10 Vault cards, 7 Planet Groups.</p>
+<div class="grid p">
+<div class="cell cur"><h3>TODAY · 552 × 900</h3><p>Everything is scaled to fit; stacks and Planets shrink to a few pixels.</p><div class="wrap"><div class="scr pn" id="p0"></div></div></div>
+<div class="cell opt"><h3>DECIDED · 552 × 900</h3><p>Readable cards; the Planet grid scrolls.</p><div class="wrap"><div class="scr pn" id="p1"></div></div></div>
+<div class="cell opt"><h3>DECIDED · 720 × 1280</h3><p>A taller phone shows more rows before scrolling.</p><div class="wrap"><div class="scr pt" id="p2"></div></div></div>
+</div>
+</section>
+
+<script>
+const SYS={Orion:'#E8553D',Lyra:'#4FA3FF',Draco:'#3DDC84',Cygnus:'#B07CFF',Aquila:'#FFB347',Phoenix:'#FF6FA8',Centaurus:'#2FE6C4',Pegasus:'#9AD0FF',Andromeda:'#C8A2FF',Cassiopeia:'#FFD166'};
+const $=id=>document.getElementById(id);
+function el(p,cls,css,html){const d=document.createElement('div');if(cls)d.className=cls;if(css)d.style.cssText=css;if(html!=null)d.innerHTML=html;p.appendChild(d);return d}
+function card(p,x,y,w,name,val,o={}){
+  const h=w*1.4,c=o.c||SYS[name]||'#7C8FD0';
+  const d=el(p,'cd',`left:${x}px;top:${y}px;width:${w}px;height:${h}px;--c:${c};z-index:${o.z||5};transform:rotate(${o.r||0}deg)`);
+  el(d,'art');el(d,'pl',`font-size:${Math.max(4,w*.1)}px`,o.label||name.toUpperCase());
+  el(d,'ln','top:66%');el(d,'ln','top:73%;right:30%');
+  el(d,'bg',`font-size:${Math.max(4,w*.1)}px`,val+'◆');el(d,'bd');
+  if(o.dim)d.style.filter='brightness(.45) saturate(.6)';
+  return d}
+function caption(p,x,y,t,ok){el(p,'caption'+(ok?' ok':''),`left:${x}px;top:${y}px`,t)}
+function pods(p,n,w,top){const pw=(w-20-(n-1)*8)/n;for(let i=0;i<n;i++){const d=el(p,'pod',`left:${10+i*(pw+8)}px;top:${top}px;width:${pw}px;height:${top?54:96}px`);el(d,'lbl',`left:8px;top:6px;font-size:8px;color:var(--tx)`,['VEX','NYRA','KORR','ZAEL'][i])}}
+
+/* ---------- 1 · recap ---------- */
+function landscapeBase(s){
+  pods(s,4,960,0);
+  el(s,'lbl','left:380px;top:132px;font-size:11px;color:var(--tx)','TUNA-D\'S TURN · PLAYS LEFT 3');
+  el(s,'floor','left:20px;top:176px;width:750px;height:200px');
+  ['Orion','Lyra','Draco','Cygnus','Aquila','Phoenix'].forEach((n,i)=>card(s,40+i*118,200,52,n,[2,3,4,1,2,2][i]));
+  el(s,'pill','left:908px;top:180px;width:44px;height:21px','LOG');
+  const v=el(s,'vault','left:851px;top:212px;width:76px;height:76px;font-size:14px','12');
+  el(s,'lbl','left:871px;top:292px;font-size:8px;color:var(--mu)','VAULT');
+  const xs=[300,355,410,465,520,575,630];
+  xs.forEach((x,i)=>card(s,x,392,74,['Orion','Lyra','Bounty','Draco','Planet Swap','Warp Jump','Cygnus'][i],[2,3,5,4,3,1,1][i],{c:i==2||i==4||i==5?'#7C8FD0':undefined,r:(i-3)*2.4,z:10+i}));
+  el(s,'btn','left:860px;top:460px;width:88px;height:62px;border:1px solid var(--ac);color:var(--ac);font-size:9px','END TURN');
+}
+function recapRows(pn){
+  el(pn,'t',null,'SINCE YOUR TURN <span style="float:right;color:var(--mu)">×</span>');
+  [['Vex · put 1◆ in the Vault',0],['Vex · placed Lyra',0],['Nyra · Tax Levy → you · you paid 2◆',1],['Nyra · placed a Rogue Planet in Aquila',0],['Zael · Bounty → you · you paid 3◆',1]]
+   .forEach(([t,h])=>el(pn,'r'+(h?' hit':''),null,t));
+  el(pn,'m',null,'+7 more · VIEW IN LOG');
+}
+(function(){const s=$('r0');landscapeBase(s);
+  const pn=el(s,'panel','left:732px;top:205px;width:220px;height:150px');recapRows(pn);
+  el(s,'abs','left:560px;top:330px;width:150px;height:58px;background:#141C38;border:1px solid #3A4870;border-radius:4px;z-index:25');
+  el(s,'btn','left:566px;top:336px;width:138px;height:20px;background:var(--ac);color:#0A0E1A;z-index:26','CHARGE A PLAYER');
+  caption(s,742,190,'COVERS THE VAULT DIAL');})();
+(function(){const s=$('r1');landscapeBase(s);
+  const pn=el(s,'panel','left:609px;top:180px;width:220px;height:150px');recapRows(pn);
+  caption(s,612,338,'CLOSES ON A HAND CARD',1);caption(s,842,305,'VAULT CLEAR',1);})();
+
+/* ---------- 2 · landscape tray ---------- */
+function trayBase(s,tall){
+  pods(s,4,960,0);
+  const lg=el(s,'ledger','left:150px;top:108px;width:660px;height:'+(tall?96:170)+'px');
+  el(lg,'lbl','left:14px;top:10px;font-size:10px;color:var(--tx)','PAYMENT LEDGER · YOU OWE VEX 8◆ (BOUNTY)');
+  el(lg,'lbl','left:14px;top:30px;font-size:9px;color:var(--mu)','PICKED 0◆ OF 8◆');
+  [['AUTO-PICK','var(--ac)','#0A0E1A'],['UNDO','#141C38','var(--mu)'],['RAISE SHIELDS','#141C38','#55607F'],['PAY','#2A3354','#55607F']].forEach(([t,b,c],i)=>el(lg,'btn',`left:${14+i*120}px;top:${tall?56:126}px;width:110px;height:26px;background:${b};color:${c};border:1px solid #3A4870`,t));
+  const top=tall?214:288;
+  el(s,'tray',`left:20px;top:${top}px;width:920px;height:${tall?300:226}px`);
+  el(s,'lbl',`left:30px;top:${top+6}px;font-size:8px;color:var(--mu)`,'VAULT');
+  [[10,1],[5,2],[4,1],[3,3],[2,2],[1,1]].forEach(([v,n],i)=>{const x=40+i*82;for(let k=n-1;k>=0;k--)card(s,x+k*3,top+20-k*3,46,'',v,{c:'#4FBF8F',label:'CASH',z:8-k});
+    el(s,'lbl',`left:${x}px;top:${top+88}px;font-size:9px;color:var(--gold)`,v+'◆ ×'+n)});
+  el(s,'lbl',`left:30px;top:${top+104}px;font-size:8px;color:var(--mu)`,'PLANET GROUPS');
+  const w=tall?60:30,groups=['Orion','Lyra','Draco','Cygnus','Aquila','Phoenix','Pegasus'];
+  groups.forEach((n,i)=>card(s,40+i*(tall?126:70),top+120,w,n,[2,3,4,1,2,2,1][i]));
+  el(s,'btn','left:430px;top:512px;width:100px;height:22px;border:1px solid var(--ac);color:var(--ac)','HAND · 7');
+}
+(function(){const s=$('t0');trayBase(s,false);caption(s,40,505,'PLANET CARDS ~60 PX · NAMES UNREADABLE')})();
+(function(){const s=$('t1');trayBase(s,true);caption(s,560,512,'PLANET ROW ×2 · NAMES READABLE',1)})();
+
+/* ---------- portrait base (552 × 900 → 720 × 1174, drawn 360 × 587) ---------- */
+function portraitBase(s,h){
+  pods(s,2,360,8);
+  el(s,'lbl','left:14px;top:72px;font-size:9px;color:var(--tx)','TUNA-D\'S TURN · PLAYS LEFT 3');
+  el(s,'pill','left:306px;top:175px;width:44px;height:21px','LOG');
+  el(s,'abs','left:8px;top:175px;width:24px;height:24px;border:1px solid var(--mu);border-radius:4px');
+  el(s,'floor',`left:8px;top:206px;width:344px;height:${h-206-260}px`);
+  ['Orion','Draco','Cygnus'].forEach((n,i)=>card(s,24+i*90,214,40,n,[2,4,1][i]));
+  const row=h-250;
+  card(s,12,row,46,'',0,{c:'#2A3354',label:'DECK'});card(s,70,row,46,'',0,{c:'#2A3354',label:'PLAYED'});
+  el(s,'vault',`left:190px;top:${row}px;width:58px;height:58px;font-size:12px`,'6');
+  el(s,'btn',`left:276px;top:${row}px;width:76px;height:58px;border:1px solid var(--ac);color:var(--ac)`,'END TURN');
+}
+const HAND5=[['Orion',2],['Lyra',3],['Draco',4],['Cygnus',1],['Aquila',2]];
+(function(){const s=$('h0');portraitBase(s,587);
+  HAND5.forEach(([n,v],i)=>card(s,40+i*58,440,100,n,v,{r:(i-2)*3,z:10+i}));
+  caption(s,20,420,'NAMES COVERED · ONLY AQUILA READS');})();
+(function(){const s=$('h1');portraitBase(s,587);
+  HAND5.forEach(([n,v],i)=>card(s,12+i*68,452,66,n,v,{r:(i-2)*2.5,z:10+i}));
+  caption(s,20,428,'≤5 CARDS · NO PLATE COVERED',1);})();
+(function(){const s=$('h2');portraitBase(s,587);
+  HAND5.slice(0,4).forEach(([n,v],i)=>card(s,14+i*84,440,82,n,v,{r:(i-1.5)*2.5,z:10+i}));
+  caption(s,20,418,'4 CARDS · ~0.8 SIZE',1);})();
+
+/* ---------- 4 · coach ---------- */
+function stealChoice(s){
+  el(s,'dimbg');
+  const w=el(s,'abs','left:16px;top:120px;width:328px;height:220px;background:rgba(22,32,64,.97);border:1px solid #6C7FC0;border-radius:8px;z-index:25');
+  el(w,'lbl','left:12px;top:10px;font-size:10px;color:var(--tx)','VEX\'S TABLE · CHOOSE A PLANET TO STEAL');
+  card(w,24,40,58,'Cassiopeia',3,{z:6});card(w,104,40,58,'Lyra',3,{dim:1});card(w,184,40,58,'Pegasus',1,{dim:1});
+  w.querySelector('.cd').style.boxShadow='0 0 0 2px var(--ac),0 0 14px var(--ac)';
+  el(w,'btn','left:180px;top:180px;width:136px;height:28px;background:var(--ac);color:#0A0E1A','CONFIRM · CASSIOPEIA');
+  el(w,'btn','left:12px;top:180px;width:90px;height:28px;border:1px solid #3A4870;color:var(--mu)','CANCEL');
+}
+(function(){const s=$('c0');portraitBase(s,587);stealChoice(s);
+  const c=el(s,'coach','left:12px;top:110px;width:230px');el(c,'s',null,'STEP 11 OF 12');el(c,null,null,'Steal Vex\'s Cassiopeia with the Spy Satellite. Choose it, then CONFIRM.');
+  caption(s,150,346,'COACH OVER THE TARGET');})();
+(function(){const s=$('c1');portraitBase(s,587);stealChoice(s);
+  const c=el(s,'coach','left:8px;top:8px;width:344px;height:30px;padding:8px 9px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis');
+  c.innerHTML='<span class="s">STEP 11 OF 12 ·</span> Steal Vex\'s Cassiopeia, then CONFIRM.';
+  caption(s,150,346,'TARGET CLEAR',1);caption(s,150,44,'STRIP OVER THE COMM PODS',1);})();
+
+/* ---------- 5 · portrait tray ---------- */
+function pTray(s,h,mode){
+  const lg=el(s,'ledger','left:8px;top:8px;width:344px;height:'+(mode?96:100)+'px');
+  el(lg,'lbl','left:10px;top:8px;font-size:9px;color:var(--tx)','YOU OWE VEX 8◆ · PICKED 0◆');
+  [['AUTO-PICK','var(--ac)','#0A0E1A'],['UNDO','#141C38','var(--mu)'],['SHIELDS','#141C38','#55607F'],['PAY','#2A3354','#55607F']].forEach(([t,b,c],i)=>el(lg,'btn',`left:${10+i*82}px;top:58px;width:76px;height:26px;background:${b};color:${c};border:1px solid #3A4870`,t));
+  const top=116;
+  el(s,'tray',`left:8px;top:${top}px;width:344px;height:${h-top-60}px`);
+  const sw=mode?40:14,step=mode?55:24;
+  [[10,1],[5,2],[4,1],[3,3],[2,2],[1,1]].forEach(([v,n],i)=>{const x=16+i*step;for(let k=n-1;k>=0;k--)card(s,x+k*2,top+10-k*2,sw,'',v,{c:'#4FBF8F',label:'CASH',z:8-k});
+    if(mode)el(s,'lbl',`left:${x}px;top:${top+70}px;font-size:9px;color:var(--gold)`,v+'◆ ×'+n)});
+  const groups=['Orion','Lyra','Draco','Cygnus','Aquila','Phoenix','Pegasus'];
+  if(!mode){groups.forEach((n,i)=>card(s,16+(i%4)*40,top+60+Math.floor(i/4)*44,22,n,1));caption(s,14,top+160,'STACKS AND PLANETS A FEW PX');}
+  else{
+    const ptop=top+104,cw=84,rowsH=h-ptop-70;
+    el(s,'lbl',`left:16px;top:${ptop-14}px;font-size:8px;color:var(--mu)`,'PLANET GROUPS');
+    const clip=el(s,'abs',`left:8px;top:${ptop}px;width:330px;height:${rowsH}px;overflow:hidden`);
+    groups.forEach((n,i)=>card(clip,10+(i%3)*108,Math.floor(i/3)*(cw*1.4+10),cw,n,[2,3,4,1,2,2,1][i]));
+    const content=3*(cw*1.4+10);
+    const sb=el(s,'scroll',`left:342px;top:${ptop}px;height:${rowsH}px`);el(sb,null,`position:absolute;left:0;right:0;top:0;height:${Math.min(100,100*rowsH/content)}%;border-radius:2px;background:var(--ac)`);
+    caption(s,16,top+72+rowsH+28,mode==2?'MORE ROWS SHOW BEFORE SCROLLING':'PLANET SECTION SCROLLS · STACKS FIXED',1);
+  }
+  el(s,'btn',`left:130px;top:${h-36}px;width:100px;height:24px;border:1px solid var(--ac);color:var(--ac)`,'HAND · 6');
+}
+pTray($('p0'),587,0);pTray($('p1'),587,1);pTray($('p2'),640,2);
+</script>
+</body>
+</html>
