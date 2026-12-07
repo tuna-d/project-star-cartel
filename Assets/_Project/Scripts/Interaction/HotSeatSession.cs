@@ -115,6 +115,9 @@ namespace StarCartel.Interaction
         private readonly List<GameEvent>[] _unseenEvents;
         private readonly PaymentBreakdown _payments = new PaymentBreakdown();
 
+        /// <summary>The player whose payment the Turn Timer is making now, while it is submitted; otherwise null.</summary>
+        private PlayerId? _timedOutPayer;
+
         /// <summary>The queue of events the screen is still to play, as the viewer may see them; input is locked until it is empty.</summary>
         private IReadOnlyList<GameEvent> _eventsToPlay;
         // An event can wait for a different viewer's Handoff Screen. Keep its line with the event until it is released.
@@ -887,12 +890,23 @@ namespace StarCartel.Interaction
             var player = Screen.Viewer;
             if (_moves.Discard is DiscardChoice discard)
                 Submit(new DiscardCards(player, Ids(Screen.Hand.Skip(Screen.Hand.Count - discard.Count))));
-            else if (_moves.Payment is PaymentChoice payment) Submit(new PayDebt(player, AutoPickedCards(payment)));
+            else if (_moves.Payment is PaymentChoice payment) SubmitTimedOutPayment(new PayDebt(player, AutoPickedCards(payment)));
             else if (_moves.PaymentOnDecline is PaymentChoice onDecline)
-                Submit(new DeclineShields(player), new PayDebt(player, AutoPickedCards(onDecline)));
+                SubmitTimedOutPayment(new DeclineShields(player), new PayDebt(player, AutoPickedCards(onDecline)));
             else if (_game.PendingDecision is ShieldDecision) Submit(new DeclineShields(player));
             else if (_game.PendingDecision is RoguePlanetDecision) Submit(new PlaceReceivedPlanet(player, false));
             else Submit(new EndTurn(player, forced: true));
+        }
+
+        /// <summary>
+        /// Submits the payment the Turn Timer makes for a Human Player, and notes that it was made by Auto-Pick, not chosen
+        /// (see <see cref="Notifications.TimedOutNote"/>), before its events are put into the Move Log and the summaries.
+        /// </summary>
+        private void SubmitTimedOutPayment(params Command[] commands)
+        {
+            _timedOutPayer = commands.OfType<PayDebt>().Single().Player;
+            try { Submit(commands); }
+            finally { _timedOutPayer = null; }
         }
 
         private static int[] Ids(IEnumerable<Card> cards) => cards.Select(c => c.InstanceId).ToArray();
@@ -981,6 +995,8 @@ namespace StarCartel.Interaction
                 if (before != null) RecordBeforeAfter(result.Events, before, command.Player);
                 _recapClosed[command.Player.Index] = true;
                 events.AddRange(result.Events);
+                if (command is PayDebt && command.Player == _timedOutPayer)
+                    foreach (var payment in result.Events.OfType<PaymentMade>().Where(p => p.Payer == command.Player)) _payments.MarkTimedOut(payment);
             }
             if (events.Count > 0)
             {
@@ -1029,7 +1045,7 @@ namespace StarCartel.Interaction
             for (var i = 0; i < _moveLogs.Length; i++)
             {
                 var seen = SeenBy(new PlayerId(i), events);
-                _moveLogs[i].AddRange(seen.Select(e => Notifications.Describe(e, _names)).Where(line => line != null));
+                _moveLogs[i].AddRange(seen.Select(e => Notifications.Describe(e, _names, _payments.IsTimedOut)).Where(line => line != null));
                 _seenEvents[i].AddRange(seen);
             }
 
@@ -1097,7 +1113,7 @@ namespace StarCartel.Interaction
                 if (seen[i] is TurnEnded ended && ended.Player == viewer) since = i + 1;
             var slice = seen.Skip(since).Take(played - since).ToArray();
             var turnStarted = slice.OfType<TurnStarted>().Any(e => e.Player == viewer);
-            var recap = turnStarted ? TurnRecap.Of(new MovePhrasing(viewer, _names).MovesOf(slice), viewer) : null;
+            var recap = turnStarted ? TurnRecap.Of(new MovePhrasing(viewer, _names, _payments.IsTimedOut).MovesOf(slice), viewer) : null;
             _turnRecaps[viewer.Index] = (played, recap);
             return recap;
         }

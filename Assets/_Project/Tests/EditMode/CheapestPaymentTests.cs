@@ -86,6 +86,51 @@ namespace StarCartel.Tests
             AssertAutoPick(10, 0, new int[0]);
         }
 
+        [Test]
+        public void AutoPick_WhenTheVaultIsShort_KeepsPlanetsOfCompleteSystems_WhenOthersCover()
+        {
+            // Vault 1, owes 2: Lyra (1, in a Complete System) would be the cheapest, but Phoenix (2) is outside one.
+            AssertAutoPick(2, 1, new[] { 1, 3 }, completeSystemCards: new[] { 2 }, Money1, Lyra, Phoenix);
+        }
+
+        [Test]
+        public void AutoPick_WhenTheVaultCoversTheDebt_IgnoresCompleteSystems()
+        {
+            AssertAutoPick(2, 1, new[] { 1 }, completeSystemCards: new[] { 2 }, Money5, Lyra);
+        }
+
+        [Test]
+        public void AutoPick_WhenPlanetsOutsideCompleteSystemsFallShort_TakesFromACompleteSystem_EvenIfItOverpays()
+        {
+            // Vault 1, owes 4: Phoenix (2) outside falls short of the 3 left; Draco (4) of a Complete System covers it.
+            AssertAutoPick(4, 1, new[] { 1, 2 }, completeSystemCards: new[] { 2 }, Money1, Draco, Phoenix);
+            AssertAutoPick(3, 0, new[] { 1 }, completeSystemCards: new[] { 1 }, Draco);
+        }
+
+        [Test]
+        public void AutoPick_WhenTheTableIsWorthLessThanTheDebt_UsesEverythingEvenFromCompleteSystems()
+        {
+            AssertAutoPick(10, 1, new[] { 1, 2, 3 }, completeSystemCards: new[] { 2 }, Money2, Lyra, Orion);
+        }
+
+        [Test]
+        public void AutoPick_ProtectsAddOnsOfCompleteSystemsToo()
+        {
+            // Vault 1, owes 4: the Space Station (3) is an add-on of a Complete System; Phoenix + Orion (4) is outside.
+            AssertAutoPick(4, 1, new[] { 1, 3, 4 }, completeSystemCards: new[] { 2 }, Money1, SpaceStation, Phoenix, Orion);
+        }
+
+        private static void AssertAutoPick(int amount, int vaultCount, int[] expected, int[] completeSystemCards, params CardDefinition[] definitions)
+        {
+            var cards = Cards(definitions);
+            var payment = new PaymentChoice(cards, amount, cards.Where(c => completeSystemCards.Contains(c.InstanceId)).ToArray());
+
+            var selected = payment.AutoPick(cards.Take(vaultCount).ToArray());
+
+            CollectionAssert.AreEquivalent(expected, selected.Select(c => c.InstanceId));
+            Assert.IsTrue(payment.Accepts(selected));
+        }
+
         private static void AssertAutoPick(int amount, int vaultCount, int[] expected, params CardDefinition[] definitions)
         {
             var cards = Cards(definitions);
