@@ -21,7 +21,6 @@ namespace StarCartel.Presentation
         public const float Height = 176f;
 
         private const float Margin = 16f;
-        private const float GapBelowLogPill = 8f;
         private const float AvatarSize = 52f;
         private const float Padding = 16f;
         private const float LineGap = 4f;
@@ -63,6 +62,9 @@ namespace StarCartel.Presentation
 
         /// <summary>How many summaries wait behind <see cref="Current"/>.</summary>
         public int Waiting => _queue.Waiting;
+
+        /// <summary>The Vault's area: in landscape the card stands left of it and the LOG pill (see <see cref="LogPillSide"/>).</summary>
+        public RectTransform VaultColumn { get; set; }
 
         /// <summary>The card's own rectangle, under the LOG pill.</summary>
         public RectTransform Rect => _rect;
@@ -131,8 +133,8 @@ namespace StarCartel.Presentation
         private void Place()
         {
             if (_rect == null || _moveLog == null) return;
-            var y = _moveLog.anchoredPosition.y - _moveLog.rect.height - GapBelowLogPill;
-            _rect.anchoredPosition = new Vector2(-Margin + _slide, y);
+            var place = LogPillSide.Position(_moveLog, VaultColumn, Margin);
+            _rect.anchoredPosition = new Vector2(place.x + _slide, place.y);
         }
 
         /// <summary>Brings what shows in line with <see cref="Current"/>: the old one leaves, then the new one comes in; never two at once.</summary>

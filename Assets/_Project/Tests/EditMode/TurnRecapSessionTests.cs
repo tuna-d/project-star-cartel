@@ -100,6 +100,44 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void SelectingAHandCard_ClosesTheRecapForTheRestOfTheTurn()
+        {
+            var session = AdaWithMoneyAgainstVexWithABounty();
+            UntilAdasTurn(session);
+            Assert.IsNotNull(session.Screen.TurnRecap);
+
+            session.SelectCard(session.Screen.SelectableCards.First());
+            Assert.IsNull(session.Screen.TurnRecap, "Selecting a hand card closes the recap.");
+
+            session.Cancel();
+            Assert.IsNull(session.Screen.TurnRecap, "It does not come back when the card is put down.");
+        }
+
+        [Test]
+        public void PickingUpAHandCard_ClosesTheRecap()
+        {
+            var session = AdaWithMoneyAgainstVexWithABounty();
+            UntilAdasTurn(session);
+
+            session.DismissTurnRecap();
+
+            Assert.IsNull(session.Screen.TurnRecap);
+        }
+
+        [Test]
+        public void ASettingsRoundTrip_DoesNotReopenAClosedRecap()
+        {
+            var session = AdaWithMoneyAgainstVexWithABounty();
+            UntilAdasTurn(session);
+            session.DismissTurnRecap();
+
+            session.ActionSummaryOn = false;
+            session.ActionSummaryOn = true;
+
+            Assert.IsNull(session.Screen.TurnRecap);
+        }
+
+        [Test]
         public void WithActionSummaryOff_ThereIsNoRecap()
         {
             var session = AdaWithMoneyAgainstVexWithABounty();
