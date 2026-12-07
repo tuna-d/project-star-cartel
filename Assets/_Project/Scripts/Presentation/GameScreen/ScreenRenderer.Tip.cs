@@ -24,7 +24,7 @@ namespace StarCartel.Presentation
         private const float NoteGutter = 16f;
 
         /// <summary>Where a note stands: low in the middle, top left, at the width of the screen less its gutters, or a strip of the same width whose heading and words share one line of text.</summary>
-        private enum NotePlace { Low, TopLeft, FullWidth, Strip }
+        private enum NotePlace { Low, TopLeft, Strip }
 
         /// <summary>Where the note's top edge lies, as a share of the overlay's height: the band between the Holo Floor's columns and the hand, which holds only outlines of missing Planets.</summary>
         private const float TipTopShare = 0.5f;
@@ -54,7 +54,7 @@ namespace StarCartel.Presentation
             var area = overlayArea.rect;
             // Beside the opponent's Comm Pod in the top left corner, the note leaves the table below free for the payment.
             var width = Mathf.Min(TipWidth, place == NotePlace.TopLeft ? area.width / 2f - 200f : area.width - 32f);
-            if (place == NotePlace.FullWidth || place == NotePlace.Strip) width = area.width - 2f * NoteGutter;
+            if (place == NotePlace.Strip) width = area.width - 2f * NoteGutter;
             var textWidth = width - 2f * TipPad;
 
             var root = Ui.Rect(name, overlayArea);

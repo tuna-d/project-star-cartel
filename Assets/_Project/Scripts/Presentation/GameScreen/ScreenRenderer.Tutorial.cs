@@ -36,8 +36,7 @@ namespace StarCartel.Presentation
         /// <summary>
         /// The coach's message of the step the Tutorial Game is on, with the step's place in the list. It stands low in the
         /// middle until something to press opens (a play menu, a target choice, a confirm bar, the Shields Window) or the viewer
-        /// pays; then it moves to where nothing is pressed: top left beside Pause, or in portrait under the Comm Pods and their Pause row
-        /// (a play menu). While a choice is open in portrait (a target, a Star System, a confirm bar, the Payment Ledger, a discard, the
+        /// pays; then it moves to where nothing is pressed: top left beside Pause. While a menu or a choice is open in portrait (a play menu, a target, a Star System, a confirm bar, the Payment Ledger, a discard, the
         /// Shields Window) it is a strip over the Comm Pods, which cannot be used then: "STEP n OF 12" and the instruction. In portrait,
         /// low in the middle stops above the Vault and the row of the deck and End Turn. Its glass never takes a click. A refused move
         /// (<see cref="ScreenModel.CoachRefusals"/>) shakes it and flashes its instruction once (<see cref="CoachNudge"/>).
@@ -48,21 +47,23 @@ namespace StarCartel.Presentation
             if (coach == null) return;
             var portrait = IsPortrait;
             var controls = ControlsOpen(screen);
-            var choice = ChoiceOpen(screen);
             NotePlace place;
             Func<float, float> topFor = null;
             var room = float.PositiveInfinity;
-            if (!portrait) place = screen.ViewerPays || controls ? NotePlace.TopLeft : NotePlace.Low;
-            else if (screen.ViewerPays || choice)
+            if (!portrait)
             {
-                // The Comm Pods cannot be used during a choice: the coach is a strip over them, clear of the Table, the Ledger and every button.
+                place = screen.ViewerPays || controls ? NotePlace.TopLeft : NotePlace.Low;
+                // Low in the middle ends above the HAND counter (a tall note at a large Text Size would reach it).
+                var counter = handArea.Find("Hand pip strip") as RectTransform;
+                if (place == NotePlace.Low && counter != null)
+                    topFor = height => Mathf.Min(overlayArea.rect.height * TipTopShare,
+                        overlayArea.rect.yMax - Ui.BoundsIn(overlayArea, counter).yMax - CoachGap - height);
+            }
+            else if (screen.ViewerPays || controls)
+            {
+                // The Comm Pods cannot be used while a menu or a choice is open: the coach is a strip over them, clear of the Table, the Ledger and every button.
                 place = NotePlace.Strip;
                 topFor = _ => GameAreas.PortraitCommPodsTop;
-            }
-            else if (controls)
-            {
-                place = NotePlace.FullWidth;
-                topFor = _ => GameAreas.PortraitPauseRowBottom + CoachGap;
             }
             else
             {
