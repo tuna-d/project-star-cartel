@@ -49,6 +49,7 @@ namespace StarCartel.Interaction
 
         private static readonly TargetedAction[] NoActions = new TargetedAction[0];
 
+        private readonly HashSet<PaymentMade> _timedOut = new HashSet<PaymentMade>();
         private readonly Dictionary<PaymentMade, Answer> _answers = new Dictionary<PaymentMade, Answer>();
         private readonly Dictionary<PlayerId, int> _owed = new Dictionary<PlayerId, int>();
         private Demand _current;
@@ -67,6 +68,12 @@ namespace StarCartel.Interaction
             var demand = answer.Demand;
             return new PaymentCause(demand.Kind, demand.Card, demand.DoubleTaxes, demand.System, answer.Owed ?? demand.Amount);
         }
+
+        /// <summary>Notes that <paramref name="payment"/> was made by Auto-Pick because the Turn Timer ran out.</summary>
+        public void MarkTimedOut(PaymentMade payment) => _timedOut.Add(payment);
+
+        /// <summary>Whether <paramref name="payment"/> was made by Auto-Pick because the Turn Timer ran out.</summary>
+        public bool IsTimedOut(PaymentMade payment) => _timedOut.Contains(payment);
 
         /// <summary>The ledgers of <paramref name="events"/> on their own, when nothing came before them.</summary>
         public static IReadOnlyList<PaymentLedger> Of(IReadOnlyList<GameEvent> events)
