@@ -1714,6 +1714,10 @@ namespace StarCartel.Interaction
             var systems = choosing ? _targets.Where(t => t.System != null).Select(t => t.System.Value).ToArray()
                 : (IReadOnlyCollection<StarSystemId>)NoSystems;
             var canSelectUnassigned = choosing && _targets.Any(t => t.Unassigned);
+            var joinsUnassignedRoguePlanet = systems.Count > 0 &&
+                _targets.All(t => t.Command is PlacePlanet { OnUnassignedRoguePlanet: true });
+            var targetText = joinsUnassignedRoguePlanet ? "Place on the Unassigned Rogue Planet in:"
+                : choosing && targetCards.Count > 0 ? TargetText(view) : null;
             var moveLog = PlayedMoveLog(viewer, hidden);
             _timed = Timed(hidden);
             var tip = TipToShow(view, viewer, hidden, playing, shieldsWindow, payment != null);
@@ -1738,7 +1742,7 @@ namespace StarCartel.Interaction
                 _chosen.ToArray(),
                 targetCards,
                 TargetedCards,
-                choosing && targetCards.Count > 0 ? TargetText(view) : null,
+                targetText,
                 !hidden && _playedPileOpen ? view.PlayedPile : null,
                 moveLog,
                 canEndTurn,

@@ -203,7 +203,10 @@ namespace StarCartel.Interaction
                     var value = Crystals.Format(vault.Card.Definition.CashValue);
                     return ($"VAULT +{value}", $"{actor} · put {value} in the Vault");
                 case PlanetPlaced placed when placed.System == null:
-                    return ("ROGUE PLANET", $"{actor} · placed a Rogue Planet");
+                    return ("ROGUE PLANET", $"{actor} · placed a Rogue Planet, unassigned");
+                case PlanetPlaced placed when placed.Card.Definition.Kind == CardKind.RoguePlanet:
+                    var system = Notifications.System(placed.System.Value);
+                    return ($"ROGUE PLANET · {Upper(system)}", $"{actor} · placed a Rogue Planet in {system}");
                 case PlanetPlaced placed:
                     return ($"PLANET · {Upper(Notifications.System(placed.System.Value))}", $"{actor} · placed {Notifications.System(placed.System.Value)}");
                 case PlanetMoved moved:
@@ -282,6 +285,18 @@ namespace StarCartel.Interaction
             }
         }
 
+        /// <summary>Whether the move targeted the viewer or took a payment, Planet or Complete System from them.</summary>
+        internal static bool IsAgainst(PhrasedMove move, PlayerId viewer) =>
+            move.Events.Any(gameEvent => gameEvent switch
+            {
+                PaymentRequired required => required.Payer == viewer,
+                PaymentMade paid => paid.Payer == viewer,
+                PlanetStolen stolen => stolen.Victim == viewer,
+                PlanetsSwapped swapped => swapped.Opponent == viewer,
+                SystemInvaded invaded => invaded.Victim == viewer,
+                _ => ActionIn(gameEvent)?.Target == viewer
+            });
+
         /// <summary>
         /// What came of <paramref name="action"/> against its one target, so far: blocked by shields, what was paid, what was
         /// taken, or for a demand not yet paid what it charges; null for a Planet action still waiting on its target.
@@ -322,12 +337,8 @@ namespace StarCartel.Interaction
             var payer = Who(payment.Payer, false);
             if (payment.Cards.Count == 0) return $"{payer} had nothing to pay";
 
-            var money = payment.Cards.Where(c => c.Definition.Kind == CardKind.Money).ToArray();
-            var others = payment.Cards.Where(c => c.Definition.Kind != CardKind.Money).ToArray();
-            var paid = money.Length == 0 ? null : $"paid {Crystals.Format(money.Sum(c => c.Definition.CashValue))}";
-            var gave = others.Length == 0 ? null : $"gave {Notifications.Phrases(others.Select(ActionSummaries.Given))}";
             var note = _timedOut != null && _timedOut(payment) ? " · " + Notifications.TimedOutNote : "";
-            return $"{payer} {(paid != null && gave != null ? paid + " and " + gave : paid ?? gave)}{note}";
+            return ActionSummaries.AssetsGiven(payment, payer) + note;
         }
 
         // --- the winner line ---
