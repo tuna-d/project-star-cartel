@@ -401,10 +401,12 @@ namespace StarCartel.Tests
                         _renderer.Render(session.Screen, false);
                         yield return null;
                     }
-                    foreach (var id in session.Screen.SelectableCards.ToArray())
+                    var discardCard = payment ? null : session.Screen.Hand.First();
+                    if (discardCard != null) session.ClickCard(discardCard.InstanceId);
+                    foreach (var id in session.Screen.SelectableCards.Where(id => !session.Screen.ChosenCards.Contains(id)).ToArray())
                     {
-                        session.ClickCard(id);
                         if (session.Screen.CanConfirm) break;
+                        session.ClickCard(id);
                     }
                     Assert.IsTrue(session.Screen.CanConfirm);
                     _renderer.Render(session.Screen, false);
@@ -419,6 +421,15 @@ namespace StarCartel.Tests
                         Assert.IsTrue(_renderer.Ledger.ViewerRow.GetComponentsInChildren<TMP_Text>()
                             .Any(t => t.text == $"Selected {chosenValue} / owes {Crystals.Format(5)}"));
                         Assert.IsTrue(LedgerButton("UNDO").interactable);
+                    }
+                    if (discardCard != null)
+                    {
+                        var bar = (RectTransform)_renderer.OverlayArea.Find("Bar");
+                        var name = _renderer.OverlayArea.GetComponentsInChildren<TMP_Text>()
+                            .Single(t => t.name == "Discard selection");
+                        StringAssert.Contains(CardVisualDefaults.For(discardCard.Definition).DisplayName, name.text);
+                        Assert.GreaterOrEqual(LocalBounds(name.rectTransform, _layout.SafeArea).yMin,
+                            LocalBounds(bar, _layout.SafeArea).yMax);
                     }
                     var confirmed = false;
                     System.Action confirm = () => { confirmed = true; session.Confirm(); };
@@ -674,6 +685,57 @@ namespace StarCartel.Tests
             }
         }
 
+        internal static HotSeatSession ConfirmingACrowdedPlanetSwap()
+        {
+            var scenario = HoloFloorScreenTests.SevenPlanetGroups();
+            var deck = scenario.Deck.ToArray();
+            var definitions = DeckFactory.CreateDeck();
+            deck[1] = definitions.First(d => d.Id == "action.planet-swap");
+            deck[3] = definitions.First(d => d.Id == "planet.draco");
+            var game = new Scenario(scenario.Name, scenario.Description, scenario.PlayerCount, deck, scenario.Script).CreateGame();
+            var opponent = new PlayerId(0);
+            var viewer = new PlayerId(1);
+            Assert.IsTrue(game.Execute(new EndTurn(opponent)).Accepted);
+            var own = game.ViewFor(viewer).Hand.Single(c => c.Definition.Id == "planet.draco");
+            Assert.IsTrue(game.Execute(new PlacePlanet(viewer, own.InstanceId, StarSystemId.Draco)).Accepted);
+            var session = HotSeatSession.Start(game, openHands: true);
+            session.PlaybackFinished();
+            var floor = session.Screen.Opponents.Single().Floor;
+            Assert.AreEqual(7, floor.Count);
+            var target = floor.Last().Group.Cards.Single();
+            session.SelectCard(session.Screen.Hand.Single(c => c.Definition.Id == "action.planet-swap").InstanceId);
+            session.ChoosePlay(session.Screen.PlayOptions.ToList().FindIndex(o => o.Label == "Swap Planets"));
+            session.ClickCard(target.InstanceId);
+            Assert.AreEqual(CardChoiceSide.Neither, session.Screen.ChoiceSide);
+            Assert.IsTrue(session.Screen.CanConfirm);
+            return session;
+        }
+
+        [UnityTest]
+        public IEnumerator PlanetSwapConfirmation_ShowsTheLastOfSevenPlanetGroups()
+        {
+            yield return Open();
+            var session = ConfirmingACrowdedPlanetSwap();
+            foreach (var portrait in new[] { false, true })
+            {
+                yield return OverlayLayout(portrait);
+                _renderer.Render(session.Screen, false);
+                Canvas.ForceUpdateCanvases();
+                var opponent = session.Screen.Opponents.Single();
+                var group = opponent.Floor.Last().Group;
+                var viewport = (RectTransform)_renderer.CommPodDrawerOf(opponent.Player).Find("Table viewport");
+                var contents = viewport.GetChild(0);
+                var card = contents.GetComponentsInChildren<CardView>().Single(c => c.Definition == group.Cards.Single().Definition);
+                var bounds = LocalBounds((RectTransform)card.transform, viewport);
+                Assert.GreaterOrEqual(bounds.xMin, viewport.rect.xMin - 0.5f);
+                Assert.LessOrEqual(bounds.xMax, viewport.rect.xMax + 0.5f);
+                Assert.GreaterOrEqual(bounds.yMin, viewport.rect.yMin - 0.5f);
+                Assert.LessOrEqual(bounds.yMax, viewport.rect.yMax + 0.5f);
+                var bar = (RectTransform)_renderer.OverlayArea.Find("Bar");
+                Assert.IsFalse(LocalBounds((RectTransform)card.transform, _layout.SafeArea).Overlaps(LocalBounds(bar, _layout.SafeArea)));
+            }
+        }
+
         [UnityTest]
         public IEnumerator PlayMenu_FitsBothLayouts_AndCancelKeepsTheCardInHand()
         {
@@ -688,6 +750,14 @@ namespace StarCartel.Tests
                 _renderer.Render(session.Screen, false);
                 yield return null;
                 AssertOverlayFits();
+                var picture = _renderer.OverlayArea.GetComponentsInChildren<CardView>().Single(c => c.name.StartsWith("Zoomed "));
+                yield return PlayModeWait.Until(() => picture.transform.Find("How it works").gameObject.activeSelf, "the play card to land");
+                var status = _renderer.TurnText.parent.GetComponentsInChildren<TMP_Text>()
+                    .Single(t => t.text.Contains("choose how to play the card, or cancel."));
+                var plays = (RectTransform)_renderer.TurnText.parent.Find("Plays left label");
+                var pictureBounds = LocalBounds((RectTransform)picture.transform, _layout.SafeArea);
+                Assert.IsFalse(pictureBounds.Overlaps(LocalBounds(status.rectTransform, _layout.SafeArea)));
+                Assert.IsFalse(pictureBounds.Overlaps(LocalBounds(plays, _layout.SafeArea)));
                 var cancelled = false;
                 System.Action cancel = () => { cancelled = true; session.Cancel(); };
                 _renderer.Cancelled += cancel;
@@ -794,6 +864,7 @@ namespace StarCartel.Tests
 
                 var raise = OverlayButton("RAISE SHIELDS");
                 Assert.IsFalse(raise.interactable, "Raise Shields cannot be taken.");
+                Assert.AreEqual(0f, raise.targetGraphic.color.a, "The unavailable button has no bright fill.");
                 var note = WindowTexts().Single(t => t.text == "Not in hand");
                 Assert.Greater(((RectTransform)raise.transform).position.y - note.rectTransform.position.y, 0f, "The note is under the button.");
                 Assert.IsTrue(OverlayButton("LET IT THROUGH").interactable);
@@ -822,6 +893,7 @@ namespace StarCartel.Tests
             Canvas.ForceUpdateCanvases();
 
             Assert.IsTrue(OverlayButton("RAISE SHIELDS").interactable);
+            Assert.AreEqual(CardPalette.Shield, OverlayButton("RAISE SHIELDS").targetGraphic.color);
             Assert.IsTrue(OverlayButton("LET IT GO").interactable);
             var texts = WindowTexts().Select(t => t.text).ToArray();
             CollectionAssert.DoesNotContain(texts, "Not in hand");
