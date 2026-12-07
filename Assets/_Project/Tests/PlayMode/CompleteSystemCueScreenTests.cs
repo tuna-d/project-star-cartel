@@ -241,6 +241,8 @@ namespace StarCartel.Tests
 
         private static FeedbackCue[] CompletionOfPhoenixByTheOpponent() => new[]
         {
+            FeedbackCue.PlayAtPlanetGroup(MotionCueKind.Glow, Opponent, StarSystemId.Phoenix, 0),
+            FeedbackCue.PlayAtPlanetGroup(MotionCueKind.Rings, Opponent, StarSystemId.Phoenix, 0),
             FeedbackCue.PlayAtPlanetGroup(MotionCueKind.StarFlight, Opponent, StarSystemId.Phoenix, 0),
         };
 
@@ -248,10 +250,14 @@ namespace StarCartel.Tests
         public IEnumerator AnOpponentsCompletion_HoldsTheirCountAndTheLight_UntilTheStarLands_ThenLightsTheCommPod()
         {
             yield return Open();
-            yield return Show(TablesInPlay());
+            var game = CommPodScreenTests.OpponentsAtMatchPoint(3);
+            var screen = CommPodScreenTests.WithLastMoveTags(HotSeatSession.Start(game, openHands: true).Screen,
+                new[] { "PLACED PHOENIX" });
+            _renderer.Render(screen, false);
+            Canvas.ForceUpdateCanvases();
             var commPod = _renderer.CommPodOf(Opponent);
-            Assert.AreEqual("1/3", SystemsOf(commPod), "Test setup: the opponent counts a Complete System.");
-            Assert.AreEqual(1, FullSegmentsOf(commPod), "Test setup: one segment of the Dial is full.");
+            Assert.AreEqual("2/3", SystemsOf(commPod), "Test setup: the opponent is at Match Point.");
+            Assert.AreEqual(2, FullSegmentsOf(commPod), "Test setup: two segments of the Dial are full.");
             Assert.IsFalse(LitGlowOf(commPod).enabled, "The commPod is not lit at rest.");
 
             var cues = CompletionOfPhoenixByTheOpponent();
@@ -259,25 +265,44 @@ namespace StarCartel.Tests
             _effects.Play(cues);
             yield return null;
 
-            Assert.AreEqual("0/3", SystemsOf(commPod), "The count is held back while the star flies.");
-            Assert.AreEqual(0, FullSegmentsOf(commPod), "The segment is not lit before playback reaches the completion.");
+            Assert.AreEqual("1/3", SystemsOf(commPod), "The count is held back while the star flies.");
+            Assert.AreEqual(1, FullSegmentsOf(commPod), "The second segment is held until playback reaches the completion.");
             Assert.IsFalse(LitGlowOf(commPod).enabled);
             var strip = _effects.Layer.Find("System Complete") as RectTransform;
             Assert.IsNotNull(strip);
             Assert.AreEqual("PHOENIX", strip.Find("System").GetComponent<TMP_Text>().text);
-            var atPod = _renderer.CommPodOf(Opponent).TransformPoint(_renderer.CommPodOf(Opponent).rect.center);
-            Assert.Less(Vector3.Distance(atPod, strip.position), 1f);
+            Assert.IsNull(_effects.Layer.Find("Frame"), "The title and counter light carry the cue on a Comm Pod.");
+            Assert.IsNull(_effects.Layer.Find("Rings"), "Rings from the miniature group would cross the Comm Pod.");
+            var podCorners = new Vector3[4];
+            var lowestPodEdge = screen.Opponents.Select(opponent =>
+            {
+                var pod = _renderer.CommPodOf(opponent.Player);
+                var protectedRects = new[] { pod, (RectTransform)pod.Find(ScreenRenderer.LastMoveTagName), (RectTransform)pod.Find("Match Point") };
+                return protectedRects.Min(rect =>
+                {
+                    Assert.IsNotNull(rect);
+                    rect.GetWorldCorners(podCorners);
+                    return podCorners[0].y;
+                });
+            }).Min();
+            var stripCorners = new Vector3[4];
             var largest = 0f;
 
-            for (var waited = 0f; waited < 4f && SystemsOf(commPod) != "1/3"; waited += Time.unscaledDeltaTime)
+            for (var waited = 0f; waited < 4f && SystemsOf(commPod) != "2/3"; waited += Time.unscaledDeltaTime)
             {
-                if (strip != null) largest = Mathf.Max(largest, strip.localScale.x);
+                if (strip != null)
+                {
+                    largest = Mathf.Max(largest, strip.localScale.x);
+                    strip.GetWorldCorners(stripCorners);
+                    Assert.LessOrEqual(stripCorners[1].y, lowestPodEdge,
+                        "The completion strip clears every Comm Pod, Last Move Tag and MATCH POINT tab.");
+                }
                 yield return null;
             }
-            Assert.AreEqual(0.5f, largest, 0.01f, "An opponent gets a half-size title at their Comm Pod.");
+            Assert.AreEqual(0.5f, largest, 0.01f, "An opponent gets a half-size title under the Comm Pod row.");
 
-            Assert.AreEqual("1/3", SystemsOf(commPod), "The star landed and the count shows.");
-            Assert.AreEqual(1, FullSegmentsOf(commPod), "The segment lights when the star lands.");
+            Assert.AreEqual("2/3", SystemsOf(commPod), "The star landed and the count shows.");
+            Assert.AreEqual(2, FullSegmentsOf(commPod), "The second segment lights when the star lands.");
             var glow = LitGlowOf(commPod);
             Assert.IsTrue(glow.enabled, "The commPod is lit.");
             Assert.Greater(glow.color.a, 0.1f);

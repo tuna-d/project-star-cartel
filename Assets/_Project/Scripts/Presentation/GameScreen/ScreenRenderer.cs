@@ -1883,7 +1883,8 @@ namespace StarCartel.Presentation
             }
             else if (screen.Panel == DecisionPanel.Discard)
             {
-                ShowBar(screen.PanelText, Primary("DISCARD", () => Confirmed?.Invoke(), screen.CanConfirm));
+                var bar = ShowBar(screen.PanelText, Primary("DISCARD", () => Confirmed?.Invoke(), screen.CanConfirm));
+                ShowDiscardSelection(screen, bar);
             }
             else if (screen.Panel == DecisionPanel.RoguePlanet)
             {
@@ -1898,6 +1899,22 @@ namespace StarCartel.Presentation
 
             if (screen.WinnerScreen != null) ShowWinner(screen);
             ShowTutorialComplete(screen);
+        }
+
+        private void ShowDiscardSelection(ScreenModel screen, RectTransform bar)
+        {
+            if (screen.ChosenCards.Count == 0) return;
+            var names = screen.ChosenCards.Select(id =>
+            {
+                var definition = screen.Hand.First(card => card.InstanceId == id).Definition;
+                var visual = library != null ? library.Find(definition.Id) : null;
+                return CardVisualDefaults.OrDefault(visual != null ? visual.DisplayName : null, CardVisualDefaults.For(definition).DisplayName);
+            });
+            var selection = _style.Body("Discard selection", bar, string.Join(" · ", names), Tokens.Type.Caption, TextAlignmentOptions.Center);
+            selection.textWrappingMode = TextWrappingModes.Normal;
+            selection.raycastTarget = false;
+            var height = selection.GetPreferredValues(selection.text, bar.rect.width, float.PositiveInfinity).y;
+            Ui.Place(selection.rectTransform, 0f, -height - Gap, bar.rect.width, height);
         }
 
         /// <summary>A confirmation that explains the play's cost and outcome before committing it.</summary>
@@ -2247,7 +2264,9 @@ namespace StarCartel.Presentation
         }
 
         private HoloButton RaiseShieldsButton(bool enabled) =>
-            Tinted("RAISE SHIELDS", CardPalette.Shield, () => ShieldsRaised?.Invoke(), RaiseShieldsButtonWidth, enabled);
+            enabled
+                ? Tinted("RAISE SHIELDS", CardPalette.Shield, () => ShieldsRaised?.Invoke(), RaiseShieldsButtonWidth)
+                : Outlined("RAISE SHIELDS", Tokens.Colors.TextMuted, () => ShieldsRaised?.Invoke(), RaiseShieldsButtonWidth, false);
 
         /// <summary>
         /// The selected card enlarged above the hand, over <paramref name="inHand"/> where it can, with its play menu
@@ -2296,30 +2315,26 @@ namespace StarCartel.Presentation
                 return Mathf.Max(ButtonHeight, label.GetPreferredValues(label.text, width - 48f, float.PositiveInfinity).y + 12f);
             }).ToArray();
             height = 8f + buttonHeights.Sum(h => h + 8f);
-            var cardSize = zoom.CardSize * SelectedCardScale;
             var bottom = TopLeft(handArea).y - Gap;
-            var corners = new Vector3[4];
-            inHand.GetWorldCorners(corners);
-            var centre = (overlayArea.InverseTransformPoint(corners[1]).x + overlayArea.InverseTransformPoint(corners[2]).x) / 2f - area.xMin;
-            var total = cardSize.x + Gap + width;
-            var left = Mathf.Max(8f, Mathf.Min(centre - total / 2f, area.width - total - 8f));
-
-            var stacked = total > area.width - 16f;
+            var caption = (RectTransform)playsArea.parent.Find("Plays left label");
+            var hudBottom = new[] { promptText.rectTransform, caption, playsArea, systemsText.rectTransform }
+                .Where(rect => rect != null && rect.gameObject.activeSelf)
+                .Max(rect => area.yMax - GameAreas.LocalRect(overlayArea, rect).yMin) + Gap;
+            var stacked = zoom.CardSize.x * SelectedCardScale + Gap + width > area.width - 16f;
             var menuTop = Mathf.Max(8f, bottom - height);
-            var selectedScale = SelectedCardScale;
-            if (stacked)
-            {
-                left = (area.width - width) / 2f;
-                selectedScale = Mathf.Min(selectedScale, (menuTop - Gap - 8f) / (zoom.CardSize.y + CardZoom.ButtonSpace));
-                selectedScale = Mathf.Max(0.1f, selectedScale);
-                cardSize = zoom.CardSize * selectedScale;
-            }
+            var pictureBottom = stacked ? menuTop - Gap : bottom;
+            var selectedScale = Mathf.Clamp((pictureBottom - hudBottom) / (zoom.CardSize.y + CardZoom.ButtonSpace),
+                0.1f, SelectedCardScale);
+            var cardSize = zoom.CardSize * selectedScale;
+            var centre = GameAreas.LocalRect(overlayArea, inHand).center.x - area.xMin;
+            var total = cardSize.x + Gap + width;
+            var left = stacked ? (area.width - width) / 2f : Mathf.Clamp(centre - total / 2f, 8f, area.width - total - 8f);
 
             var enlarged = (RectTransform)zoom.Create(overlayArea, selected.Definition).transform;
             _playControls.Add(enlarged);
             enlarged.SetAsFirstSibling();
             // Its HOW IT WORKS button hangs below it, so the card stands that much higher to keep the button off the hand.
-            var cardBottom = (stacked ? menuTop - Gap : bottom) - CardZoom.ButtonSpace * selectedScale;
+            var cardBottom = pictureBottom - CardZoom.ButtonSpace * selectedScale;
             Ui.Place(enlarged, stacked ? (area.width - cardSize.x) / 2f : left, Mathf.Max(8f, cardBottom - cardSize.y), zoom.CardSize.x, zoom.CardSize.y);
             enlarged.localScale = new Vector3(selectedScale, selectedScale, 1f);
 
@@ -2358,13 +2373,13 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>A bar centred above the hand with <paramref name="text"/> and <paramref name="buttons"/> side by side.</summary>
-        private void ShowBar(string text, params Button[] buttons) => ShowBar(text, BarBottomNow, buttons);
+        private RectTransform ShowBar(string text, params Button[] buttons) => ShowBar(text, null, BarBottomNow, buttons);
 
         /// <summary>A centred bar <paramref name="bottom"/> above the screen's bottom edge with <paramref name="text"/> and <paramref name="buttons"/> side by side.</summary>
         private void ShowBar(string text, float bottom, params Button[] buttons) => ShowBar(text, null, bottom, buttons);
 
         /// <summary>A bar like <see cref="ShowBar(string, float, Button[])"/> with a line of <paramref name="hint"/> under its text, when there is one.</summary>
-        private void ShowBar(string text, string hint, float bottom, params Button[] buttons)
+        private RectTransform ShowBar(string text, string hint, float bottom, params Button[] buttons)
         {
             var area = overlayArea.rect;
             var hasHint = !string.IsNullOrEmpty(hint);
@@ -2415,7 +2430,7 @@ namespace StarCartel.Presentation
                 }
                 var height = row + rowHeight + 12f;
                 Ui.Place(bar.rectTransform, 8f, Mathf.Clamp(area.height - bottom - height, 8f, area.height - height - 8f), width, height);
-                return;
+                return bar.rectTransform;
             }
             var barHeight = Mathf.Max(BarHeight, heights.DefaultIfEmpty(0f).Max() + 2f * BarButtonMargin);
             var lineHeight = label.GetPreferredValues(text).y;
@@ -2437,6 +2452,7 @@ namespace StarCartel.Presentation
                 Ui.Place((RectTransform)buttons[i].transform, x, (barHeight - heights[i]) / 2f, widths[i], heights[i]);
                 x += widths[i] + Gap;
             }
+            return bar.rectTransform;
         }
 
         private HoloButton Primary(string label, Action clicked, bool interactable = true, float minWidth = StandardButtonWidth) =>

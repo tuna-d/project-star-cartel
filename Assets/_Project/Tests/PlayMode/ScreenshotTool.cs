@@ -28,6 +28,77 @@ namespace StarCartel.Tests
         private bool _reduceMotionBefore;
 
         [UnityTest]
+        public IEnumerator SavesTheGameScreenOverlapFixes()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.PlanetsToPlace), openHands: true);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var effects = new GameEffects(renderer);
+            var owner = new PlayerId(1);
+            var complete = CommPodScreenTests.WithLastMoveTags(
+                HotSeatSession.Start(CommPodScreenTests.OpponentsAtMatchPoint(5), openHands: true).Screen,
+                new[] { "PLACED PHOENIX", "SPY SATELLITE", "BOUNTY", "PLACED LYRA" });
+            void Completion()
+            {
+                renderer.ReduceMotion = false;
+                renderer.Render(complete, false);
+                var cue = FeedbackCue.PlayAtPlanetGroup(MotionCueKind.StarFlight, owner, StarSystemId.Phoenix, 0);
+                effects.Play(new[] { cue });
+            }
+
+            try
+            {
+                yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-598-system-complete.png", Completion,
+                    ready: () => effects.Layer.Find("System Complete").GetComponent<CanvasGroup>().alpha >= 0.99f);
+            }
+            finally
+            {
+                effects.Stop();
+                renderer.ReduceMotion = true;
+            }
+
+            var menu = HotSeatSession.Start(Scenarios.Find(Scenarios.PlanetsToPlace).CreateGame(), openHands: true);
+            menu.ClickCard(menu.Screen.Hand.First(c => c.Definition.Id == "planet.andromeda").InstanceId);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-598-zoomed-card.png",
+                () => renderer.Render(menu.Screen, false));
+
+            var discard = HotSeatSession.Start(Scenarios.Find(Scenarios.OverTheHandLimit).CreateGame(), openHands: true);
+            discard.ClickCard(discard.Screen.Hand.First().InstanceId);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-598-discard.png",
+                () => renderer.Render(discard.Screen, false));
+
+            var swap = DeviceLayoutScreenTests.ConfirmingACrowdedPlanetSwap();
+            void Swap()
+            {
+                renderer.OneCommPodAtATime = layout.Layout == ScreenLayout.Portrait;
+                renderer.Render(swap.Screen, false);
+            }
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-598-planet-swap.png", Swap);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 552, 900, "screenshot-598-planet-swap-portrait.png", Swap);
+
+            var tables = HotSeatSession.Start(HoloFloorScreenTests.SevenPlanetGroups().CreateGame(), openHands: true);
+            var traffic = Object.FindFirstObjectByType<SkyTraffic>();
+            void TrafficBehindTax()
+            {
+                renderer.OneCommPodAtATime = false;
+                renderer.Render(tables.Screen, false);
+                traffic.Clear();
+                traffic.Show(new SkyPass(1, new[] { new PlannedShip(ShipKind.Cruiser, 0f, 0f) }, 1, SkyLane.Upper, 0.5f, 0.05f), 12f);
+                traffic.enabled = false;
+                var tax = (RectTransform)renderer.FloorColumns[3].Find("Tax");
+                var ship = traffic.Bodies.Single();
+                // Freeze the pass at the point where the ship crosses the readout.
+                ship.position = tax.TransformPoint(tax.rect.center);
+            }
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-598-sky-traffic.png", TrafficBehindTax);
+        }
+
+
+        [UnityTest]
         public IEnumerator SavesThePortraitMainMenuAt130Percent()
         {
             const int width = 551;

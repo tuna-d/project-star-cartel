@@ -634,7 +634,7 @@ namespace StarCartel.Presentation
         {
             var gold = CardPalette.Crystal;
             var colour = CardPalette.SystemColour(data.System.Value);
-            var pill = Ui.Panel("Tax", column, data.IsComplete ? colour : CardPalette.WithAlpha(gold, 0.1f), roundedSprite);
+            var pill = Ui.Panel("Tax", column, data.IsComplete ? colour : Color.Lerp(Tokens.Colors.Background, gold, 0.1f), roundedSprite);
             pill.raycastTarget = false;
             pill.pixelsPerUnitMultiplier = Tokens.Radius.Control;
             if (!data.IsComplete)
