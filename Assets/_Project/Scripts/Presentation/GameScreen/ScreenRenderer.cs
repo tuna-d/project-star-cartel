@@ -563,7 +563,7 @@ namespace StarCartel.Presentation
         /// Moves the Holo Floor out from under the Payment Ledger while the viewer pays, so its Planets can be picked,
         /// and back once they have paid.
         /// </summary>
-        private (ScreenLayout, bool, bool, int, bool)? _placedFor;
+        private (ScreenLayout, bool, bool, int, bool, bool)? _placedFor;
 
         /// <summary>The height of the status line as last drawn; the Holo Floor's headers keep clear of it (see <see cref="GameAreas.StatusLineDrop"/>).</summary>
         private float _statusLineHeight;
@@ -573,9 +573,10 @@ namespace StarCartel.Presentation
             var device = GetComponent<DeviceLayout>();
             if (device == null || device.Areas == null) return;
             var raised = HandRaisedFor(screen);
-            device.Areas.PlaceForPayment(device.Layout, screen.ViewerPays, screen.TurnTimeLeft.HasValue, _statusLineHeight, raised);
+            var paymentHasPlanets = device.Layout != ScreenLayout.Portrait && screen.ViewerPays && screen.Floor.Count > 0;
+            device.Areas.PlaceForPayment(device.Layout, screen.ViewerPays, screen.TurnTimeLeft.HasValue, _statusLineHeight, raised, paymentHasPlanets);
             // Moving the areas is the only thing that needs the canvas brought up to date, and only when they actually moved.
-            var placement = (device.Layout, screen.ViewerPays, screen.TurnTimeLeft.HasValue, Mathf.RoundToInt(_statusLineHeight), raised);
+            var placement = (device.Layout, screen.ViewerPays, screen.TurnTimeLeft.HasValue, Mathf.RoundToInt(_statusLineHeight), raised, paymentHasPlanets);
             if (_placedFor == placement) return;
             _placedFor = placement;
             Canvas.ForceUpdateCanvases();
