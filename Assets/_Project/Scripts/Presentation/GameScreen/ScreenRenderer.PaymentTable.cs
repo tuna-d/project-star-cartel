@@ -100,7 +100,10 @@ namespace StarCartel.Presentation
             var head = stacks.Count > 0 && layout != ScreenLayout.Portrait ? 0f : PaymentCaptionBand;
             var room = height - head;
             var mostSlots = columns.Count == 0 ? 1 : columns.Max(c => Mathf.Max(1, c.Stack.Count));
-            var stackRow = stacks.Count == 0 ? 0f : columns.Count == 0 ? room : SplitPaymentRows(floor, stacks, columns.Count, mostSlots, layout, width, room);
+            // Keep the Value Stacks sized from the original tray budget. The extra landscape room goes to the Planet Groups.
+            var sharedRoom = layout != ScreenLayout.Portrait && columns.Count > 0 ? room - GameAreas.LandscapePaymentPlanetRoom : room;
+            var stackRow = stacks.Count == 0 ? 0f : columns.Count == 0 ? room
+                : SplitPaymentRows(floor, stacks, columns.Count, mostSlots, layout, width, sharedRoom);
             var planetRow = room - stackRow;
 
             if (stacks.Count > 0)

@@ -85,18 +85,30 @@ namespace StarCartel.Tests
         }
 
         /// <summary>The Payment due scenario with the viewer's Table swapped for a crowded one.</summary>
-        internal static ScreenModel Crowded(IReadOnlyCollection<int> chosen = null)
+        internal static ScreenModel Crowded(IReadOnlyCollection<int> chosen = null) =>
+            CrowdedPayment(Scenarios.Find(Scenarios.PaymentDue), new[] { (5, 2), (4, 1), (3, 3), (2, 4), (1, 5) }, 6, chosen);
+
+        /// <summary>Ten Vault cards and seven Planet Groups while the payer can still respond to the demand.</summary>
+        internal static ScreenModel CrowdedLandscape()
         {
-            var paying = HotSeatSession.Start(Scenarios.Find(Scenarios.PaymentDue).CreateGame(), openHands: true).Screen;
+            var scenario = Scenarios.Find(Scenarios.PaymentDue);
+            var pending = new Scenario(scenario.Name, scenario.Description, scenario.PlayerCount, scenario.Deck,
+                scenario.Script.Take(scenario.Script.Count - 1).ToArray());
+            return CrowdedPayment(pending, new[] { (10, 1), (5, 2), (4, 1), (3, 3), (2, 1), (1, 2) }, 7, null);
+        }
+
+        private static ScreenModel CrowdedPayment(Scenario scenario, (int Value, int Copies)[] stacks, int groupCount,
+            IReadOnlyCollection<int> chosen)
+        {
+            var paying = HotSeatSession.Start(scenario.CreateGame(), openHands: true).Screen;
             var definitions = DeckFactory.CreateDeck();
             CardDefinition Definition(string id) => definitions.First(d => d.Id == id);
             var id = 5000;
             var vault = new List<Card>();
-            // 15 cards: 1 x5, 2 x4, 3 x3, 4 x1, 5 x2, highest first like the Vault.
-            foreach (var (value, copies) in new[] { (5, 2), (4, 1), (3, 3), (2, 4), (1, 5) })
+            foreach (var (value, copies) in stacks)
                 for (var i = 0; i < copies; i++) vault.Add(new Card(id++, Definition($"money.{value}")));
             var groups = new List<PlanetGroup>();
-            foreach (var planet in new[] { "planet.draco", "planet.lyra", "planet.orion", "planet.cygnus", "planet.phoenix", "planet.aquila" })
+            foreach (var planet in new[] { "planet.draco", "planet.lyra", "planet.orion", "planet.cygnus", "planet.phoenix", "planet.aquila", "planet.pegasus" }.Take(groupCount))
             {
                 var definition = Definition(planet);
                 groups.Add(new PlanetGroup(definition.Systems[0], new[] { new Card(id++, definition), new Card(id++, definition) }));
@@ -116,6 +128,55 @@ namespace StarCartel.Tests
         }
 
         private static string LabelOf(RectTransform stack) => stack.Find("Label").GetComponent<TMP_Text>().text;
+
+        [UnityTest]
+        public IEnumerator CrowdedLandscapePayment_GivesPlanetCardsMoreRoomAndClearsTheControls()
+        {
+            var previous = GameLaunch.Settings.TextSize;
+            try
+            {
+                GameLaunch.Settings.TextSize = TextSize.Percent130;
+                yield return Open(false);
+                var screen = CrowdedLandscape();
+                yield return Draw(screen);
+                yield return PlayModeWait.Until(() => !_renderer.PaymentMotionPlaying, "the payment tray to settle");
+
+                Assert.That(screen.Vault, Has.Count.EqualTo(10));
+                Assert.That(_renderer.FloorColumns, Has.Count.EqualTo(7));
+                // At 130% the old tray rendered the same two-card stacks with only two groups at 81.7 px wide.
+                const float minimumCardWidth = 100f;
+                foreach (var column in _renderer.FloorColumns)
+                {
+                    var cards = column.GetComponentsInChildren<CardView>();
+                    for (var i = 0; i < cards.Length; i++)
+                    {
+                        var card = cards[i];
+                        Assert.That(Bounds((RectTransform)card.transform).width, Is.GreaterThanOrEqualTo(minimumCardWidth), card.Definition.Id);
+                        foreach (var path in new[] { "Face/NamePlate", "CashBadge" })
+                        {
+                            var band = (RectTransform)card.transform.Find(path);
+                            Assert.IsTrue(band.gameObject.activeInHierarchy, $"{card.Definition.Id} shows {band.name}.");
+                            if (i + 1 < cards.Length)
+                                Assert.That(Bounds(band).yMin, Is.GreaterThanOrEqualTo(Bounds((RectTransform)cards[i + 1].transform).yMax - 0.5f),
+                                    $"{card.Definition.Id} shows all of {band.name} above the next card.");
+                        }
+                    }
+                }
+
+                var tray = Bounds((RectTransform)_renderer.FloorColumns[0].parent.Find("Table tray"));
+                var controls = _renderer.Ledger.ViewerRow.GetComponentsInChildren<Button>();
+                Assert.That(controls.Select(button => button.name),
+                    Is.SupersetOf(new[] { "AUTO-PICK", "UNDO", "RAISE SHIELDS", "PAY" }));
+                foreach (var button in controls)
+                    Assert.That(Bounds((RectTransform)button.transform).yMin, Is.GreaterThan(tray.yMax), button.name);
+                Assert.That(Bounds((RectTransform)_renderer.HandButton.transform).yMax, Is.LessThan(tray.yMin));
+            }
+            finally
+            {
+                GameLaunch.Settings.TextSize = previous;
+                GameLaunch.ApplyTextSettings();
+            }
+        }
 
         private static IEnumerable<CardView> AllCards(ScreenRenderer renderer) =>
             renderer.PaymentVaultColumn.GetComponentsInChildren<CardView>()

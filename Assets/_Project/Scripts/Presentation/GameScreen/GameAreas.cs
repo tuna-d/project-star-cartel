@@ -174,6 +174,8 @@ namespace StarCartel.Presentation
         private const float LandscapePaymentTableLeft = 330f;
         private const float LandscapePaymentTableRight = 270f;
         private const float LandscapePaymentTableTop = 566f;
+        // Leaves room for the standard Ledger at its full scale.
+        internal const float LandscapePaymentPlanetRoom = 76f;
 
         /// <summary>The foot margin of the HAND button that raises the hand while the viewer pays, at the screen's bottom centre.</summary>
         public const float HandButtonBottom = 12f;
@@ -215,10 +217,10 @@ namespace StarCartel.Presentation
         /// Holo Floor's headers pushes them down (see <see cref="StatusLineDrop"/>): in landscape the Floor moves down whole, in
         /// portrait, which has no room under it, it loses that height from its top.
         /// </summary>
-        public void PlaceForPayment(ScreenLayout layout, bool viewerPays, bool timed = false, float statusLineHeight = 0f, bool handRaised = false)
+        public void PlaceForPayment(ScreenLayout layout, bool viewerPays, bool timed = false, float statusLineHeight = 0f,
+            bool handRaised = false, bool paymentHasPlanets = false)
         {
-            // While the viewer pays, the Floor lies under the Ledger far below the status line (landscape 566 px, portrait 800 px from the
-            // top; the line ends near 400 px even wrapped), so no status line drop applies there.
+            // While the viewer pays, the Floor lies below the Ledger, so no status line drop applies there.
             var portraitPayment = layout == ScreenLayout.Portrait && viewerPays;
             piles.gameObject.SetActive(!portraitPayment);
             endTurn.gameObject.SetActive(!portraitPayment || timed);
@@ -264,8 +266,9 @@ namespace StarCartel.Presentation
                 BottomStretch(hand, LandscapeHandSide, 6f, LandscapeHandSide, HandHeight);
                 return;
             }
-            // The Table lies in one row under the Ledger, between the piles on the left and the Vault icon on the right.
-            Top(table, LandscapePaymentTableLeft, LandscapePaymentTableTop, LandscapePaymentTableRight, LandscapePaymentTableHeight);
+            // Grow the tray upward to give the Planet Groups more room while keeping its foot above HAND.
+            var extra = paymentHasPlanets ? LandscapePaymentPlanetRoom : 0f;
+            Top(table, LandscapePaymentTableLeft, LandscapePaymentTableTop - extra, LandscapePaymentTableRight, LandscapePaymentTableHeight + extra);
             BottomStretch(hand, LandscapeHandSide, handRaised ? RaisedHandBottom : -SunkHandBottom, LandscapeHandSide, HandHeight);
         }
 

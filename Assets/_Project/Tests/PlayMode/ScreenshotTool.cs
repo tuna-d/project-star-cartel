@@ -853,6 +853,32 @@ namespace StarCartel.Tests
             yield return CaptureTable(DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-578-crowded-vault-portrait.png");
         }
 
+        [UnityTest]
+        public IEnumerator SavesCrowdedLandscapePaymentAt130Percent()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            var previousTextSize = GameLaunch.Settings.TextSize;
+            try
+            {
+                GameLaunch.Settings.ReduceMotion = true;
+                GameLaunch.Settings.TextSize = TextSize.Percent130;
+                GameLaunch.ApplyTextSettings();
+                GameLaunch.Setup = new GameSetup(2, seed: 7UL);
+                yield return PlayModeWait.OpenGameScene();
+                Object.FindFirstObjectByType<GameScreen>().enabled = false;
+                var layout = Object.FindFirstObjectByType<DeviceLayout>();
+                var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+                var screen = ValueStackScreenTests.CrowdedLandscape();
+                yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-594-crowded-payment-landscape.png",
+                    () => renderer.Render(screen, false), ready: () => renderer.Ledger?.ViewerRow != null && !renderer.PaymentMotionPlaying);
+            }
+            finally
+            {
+                GameLaunch.Settings.TextSize = previousTextSize;
+                GameLaunch.ApplyTextSettings();
+            }
+        }
+
         /// <summary>A hand of <paramref name="count"/> cards spread over the deck: Planets, Add-ons, actions, taxes and money, so every kind of badge and name plate shows.</summary>
         private static Card[] MixedHand(int count)
         {
