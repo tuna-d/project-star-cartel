@@ -22,7 +22,7 @@ namespace StarCartel.Presentation
         [SerializeField] private RectTransform hand;
 
         /// <summary>The portrait stack, top to bottom: the Comm Pods, the band for the Holo Floor, the row of deck, Played Pile, Vault and End Turn, and the hand.</summary>
-        private const float PortraitCommPodsTop = 16f;
+        public const float PortraitCommPodsTop = 16f;
         private const float PortraitCommPodsHeight = 226f;
 
         /// <summary>The foot of the Comm Pod row in portrait, from the top of the screen.</summary>

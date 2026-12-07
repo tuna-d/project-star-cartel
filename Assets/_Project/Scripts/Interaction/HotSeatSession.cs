@@ -143,6 +143,9 @@ namespace StarCartel.Interaction
         private string _notice;
         private int _endTurnRefusals;
 
+        /// <summary>How many moves the Tutorial Game's coach refused: a move the open step does not accept.</summary>
+        private int _coachRefusals;
+
         /// <summary>The moves of the player at the screen, or null while input is locked.</summary>
         private LegalMoves _moves;
 
@@ -479,7 +482,11 @@ namespace StarCartel.Interaction
             if (Choosable != null) ToggleCard(cardId);
             else if (_picks.Length > 0) PickCard(cardId);
             else if (_step == Step.ChoosingTarget) SelectTarget(_targets.FirstOrDefault(t => t.Cards.Contains(cardId)));
-            else SelectCard(cardId);
+            else
+            {
+                if (!Screen.SelectableCards.Contains(cardId)) RefuseTutorialMove();
+                SelectCard(cardId);
+            }
         }
 
         /// <summary>
@@ -549,7 +556,12 @@ namespace StarCartel.Interaction
                 return;
             }
             if (!zone.HasValue || !Screen.DropZones.TryGetValue(cardId, out var offers)
-                || !offers.Any(o => o.Zone.Equals(zone.Value))) return;
+                || !offers.Any(o => o.Zone.Equals(zone.Value)))
+            {
+                // A card dropped nowhere is only refused when the step does not name it; on a wrong zone it always is.
+                if (zone.HasValue || !Screen.SelectableCards.Contains(cardId)) RefuseTutorialMove();
+                return;
+            }
 
             var inHand = Screen.View.Hand.FirstOrDefault(c => c.InstanceId == cardId);
             var card = inHand ?? Screen.View.Tables[Screen.Viewer].SelectMany(g => g.Cards)
@@ -773,6 +785,18 @@ namespace StarCartel.Interaction
                 _notice = $"Play {Screen.CardsToPlayFirst} more {(Screen.CardsToPlayFirst == 1 ? "card" : "cards")} first: {Screen.HandCount} of {Screen.HandLimit} in hand";
                 Refresh();
             }
+            else RefuseTutorialMove();
+        }
+
+        /// <summary>
+        /// Counts a move the Tutorial Game's open step does not accept, for the screen to shake the coach (see
+        /// <see cref="ScreenModel.CoachRefusals"/>). Nothing outside a Tutorial Game, or while the coach is not showing.
+        /// </summary>
+        private void RefuseTutorialMove()
+        {
+            if (Screen.Coach == null) return;
+            _coachRefusals++;
+            Refresh();
         }
 
         /// <summary>
@@ -970,6 +994,7 @@ namespace StarCartel.Interaction
             if (step != null && !commands.All(step.Allows))
             {
                 _rejection = $"Not now: {step.Coach}";
+                _coachRefusals++;
                 Refresh();
                 return;
             }
@@ -1827,7 +1852,8 @@ namespace StarCartel.Interaction
                 confirmationHint: ConfirmationHintFor(view),
                 raiseShieldsDisabledReason: RaiseShieldsDisabledReason(view, shield, canRaiseShields),
                 playerPaymentOffers: choosing && !hidden ? PlayerPaymentOffers(view) : null,
-                turnRecap: hidden ? null : TurnRecapFor(viewer));
+                turnRecap: hidden ? null : TurnRecapFor(viewer),
+                coachRefusals: _coachRefusals);
 
             EndTurnIfNothingElseLeft();
         }

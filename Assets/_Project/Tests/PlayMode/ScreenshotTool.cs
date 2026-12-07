@@ -1008,6 +1008,32 @@ namespace StarCartel.Tests
             yield return Capture(layout, DevicePlatform.Desktop, 551f, 551, 900, "screenshot-tutorial-paying-tall-window.png", () => Show(paying));
         }
 
+        /// <summary>Saves the Tutorial Game's coach as the portrait strip during step 11's target choice (720 × 1280 and a 552 × 900 window) and at step 8 in landscape.</summary>
+        [UnityTest]
+        public IEnumerator SavesTheTutorialCoachStrip_AndStepEightInLandscape()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = GameSetup.ForTutorialGame("Ada");
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var spy = TutorialWalkthrough.PlayToTheEnd(10);
+            spy.SelectCard(spy.Screen.View.Hand.First(c => c.Definition.Id == "action.spy-satellite").InstanceId);
+            spy.ChoosePlay(0);
+            var eight = TutorialWalkthrough.PlayToTheEnd(7);
+            void Show(HotSeatSession session)
+            {
+                renderer.ReduceMotion = true;
+                renderer.OneCommPodAtATime = layout.Layout == ScreenLayout.Portrait;
+                renderer.Render(session.Screen, false);
+            }
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 720, 1280, "screenshot-597-step11-strip-portrait.png", () => Show(spy));
+            yield return Capture(layout, DevicePlatform.Desktop, 551f, 552, 900, "screenshot-597-step11-strip-tall-window.png", () => Show(spy));
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-597-step8-landscape.png", () => Show(eight));
+        }
+
         [UnityTest]
         public IEnumerator SavesTheTutorialPaymentInATallWindowAt130Percent()
         {

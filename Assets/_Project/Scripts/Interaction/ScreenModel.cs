@@ -421,6 +421,12 @@ namespace StarCartel.Interaction
         public int EndTurnRefusals { get; }
 
         /// <summary>
+        /// How many moves the Tutorial Game's coach has refused so far: a move the open step does not accept (a card, a drop or
+        /// End Turn). Each one raises it, for the screen to shake the coach and flash its instruction; 0 in a real game.
+        /// </summary>
+        public int CoachRefusals { get; }
+
+        /// <summary>
         /// Whether the confirm button is enabled: for the <see cref="Confirmation"/>, "Discard" once the right number of
         /// cards is chosen, or "Pay" once the chosen cards are a payment GameCore accepts.
         /// </summary>
@@ -638,7 +644,8 @@ namespace StarCartel.Interaction
                 confirmationHint: ConfirmationHint,
                 raiseShieldsDisabledReason: RaiseShieldsDisabledReason,
                 playerPaymentOffers: PlayerPaymentOffers,
-                turnRecap: TurnRecap);
+                turnRecap: TurnRecap,
+                coachRefusals: CoachRefusals);
         }
 
         public ScreenModel(
@@ -716,8 +723,10 @@ namespace StarCartel.Interaction
             string raiseShieldsDisabledReason = null,
             IReadOnlyList<PlayerPaymentOffer> playerPaymentOffers = null,
             TurnRecap turnRecap = null,
-            TurnStarted currentTurn = null)
+            TurnStarted currentTurn = null,
+            int coachRefusals = 0)
         {
+            CoachRefusals = coachRefusals;
             TurnRecap = turnRecap;
             CurrentTurn = currentTurn;
             ConfirmationHint = confirmationHint;

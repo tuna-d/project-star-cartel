@@ -288,6 +288,48 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void ARefusedMove_RaisesTheCoachRefusalCount_EachTime()
+        {
+            var (session, _, lyras, orion, money) = Tutorial();
+            Assert.AreEqual(0, session.Screen.CoachRefusals);
+
+            session.DropCard(money.InstanceId, DropZone.Vault);
+            Assert.AreEqual(1, session.Screen.CoachRefusals, "a card the step does not name, dropped");
+            session.DropCard(orion.InstanceId, null);
+            Assert.AreEqual(2, session.Screen.CoachRefusals, "a card the step does not name, dropped nowhere");
+            session.ClickCard(orion.InstanceId);
+            Assert.AreEqual(3, session.Screen.CoachRefusals, "a card the step does not name, clicked");
+            session.EndTurn();
+            Assert.AreEqual(4, session.Screen.CoachRefusals, "End Turn while the step asks for another move");
+            session.DropCard(lyras[0].InstanceId, DropZone.Vault);
+            Assert.AreEqual(5, session.Screen.CoachRefusals, "the step's card on a zone the step does not name");
+        }
+
+        [Test]
+        public void TheStepsOwnMove_IsNotARefusal()
+        {
+            var (session, _, lyras, _, _) = Tutorial();
+
+            session.ClickCard(lyras[0].InstanceId);
+            session.DropCard(lyras[0].InstanceId, null);
+            session.DropCard(lyras[0].InstanceId, DropZone.Table);
+
+            Assert.AreEqual(0, session.Screen.CoachRefusals);
+        }
+
+        [Test]
+        public void ARealGame_CountsNoCoachRefusals()
+        {
+            var session = HotSeatSession.Start(2, 7UL, seats: new[] { Human, AI });
+            session.PlaybackFinished();
+
+            session.EndTurn();
+            session.ClickCard(-1);
+
+            Assert.AreEqual(0, session.Screen.CoachRefusals);
+        }
+
+        [Test]
         public void MainMenuFromPause_LeavesAtOnceWhenTheGameDoesNotWarn_AndAsksOtherwise()
         {
             var warns = new PauseMenu(PlatformCapabilities.Windows);
