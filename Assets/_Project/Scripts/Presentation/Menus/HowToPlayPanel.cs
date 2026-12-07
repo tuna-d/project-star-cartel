@@ -26,7 +26,9 @@ namespace StarCartel.Presentation
         private const float Gap = Tokens.Space.M;
         private const float CloseSize = 56f;
         private const float CardScale = 1.1f;
+        private const float MinCardScale = 0.75f;
         private const float CardGap = Tokens.Space.Xl;
+        private const float CardBottomGap = 32f;
         private const float NavHeight = 60f;
         private const float ArrowWidth = 88f;
         private const float CounterWidth = 200f;
@@ -133,15 +135,27 @@ namespace StarCartel.Presentation
             var titleHeight = title.GetPreferredValues(page.Title, width, Mathf.Infinity).y;
             Ui.Place(title.rectTransform, 0f, 0f, width, titleHeight);
 
+            var points = Ui.Text("Points", content, _style.BodyFont, Tokens.Type.Lead, Tokens.Colors.Text, TextAlignmentOptions.TopLeft,
+                string.Join("\n", page.Points.Select(point => $"•<indent=1em>{point}</indent>")));
+            points.textWrappingMode = TextWrappingModes.Normal;
+            points.paragraphSpacing = 18f;
+            var pointsHeight = points.GetPreferredValues(points.text, width, Mathf.Infinity).y;
             var top = titleHeight + Gap;
             var prefabSize = ((RectTransform)_cardPrefab.transform).sizeDelta;
-            var cardSize = prefabSize * CardScale;
             if (page.Cards.Count > 0)
             {
+                var cardScale = CardScale;
+                if (page.Tab == HowToPlayTab.Reference)
+                {
+                    var widthScale = (width - (page.Cards.Count - 1) * CardGap) / (prefabSize.x * page.Cards.Count);
+                    var heightScale = (viewport.rect.height - top - CardBottomGap - pointsHeight - Gap) / prefabSize.y;
+                    cardScale = Mathf.Clamp(Mathf.Min(widthScale, heightScale), MinCardScale, CardScale);
+                }
+                var cardSize = prefabSize * cardScale;
                 var x = 0f;
                 foreach (var definition in page.Cards)
                 {
-                    if (x > 0f && x + cardSize.x > width)
+                    if (x > 0f && x + cardSize.x > width + 0.01f)
                     {
                         x = 0f;
                         top += cardSize.y + CardGap;
@@ -154,10 +168,10 @@ namespace StarCartel.Presentation
                     group.interactable = false;
                     card.Show(definition, _library != null ? _library.Find(definition.Id) : null);
                     var rect = Ui.Place((RectTransform)card.transform, x, top, prefabSize.x, prefabSize.y);
-                    rect.localScale = new Vector3(CardScale, CardScale, 1f);
+                    rect.localScale = new Vector3(cardScale, cardScale, 1f);
                     x += cardSize.x + CardGap;
                 }
-                top += cardSize.y + 32f;
+                top += cardSize.y + CardBottomGap;
                 if (page.ShowsStarSystemTable)
                 {
                     var tableHeight = 40f + (width < 900f ? 10f : 5f) * 56f;
@@ -166,11 +180,6 @@ namespace StarCartel.Presentation
                 }
             }
 
-            var points = Ui.Text("Points", content, _style.BodyFont, Tokens.Type.Lead, Tokens.Colors.Text, TextAlignmentOptions.TopLeft,
-                string.Join("\n", page.Points.Select(point => $"•<indent=1em>{point}</indent>")));
-            points.textWrappingMode = TextWrappingModes.Normal;
-            points.paragraphSpacing = 18f;
-            var pointsHeight = points.GetPreferredValues(points.text, width, Mathf.Infinity).y;
             Ui.Place(points.rectTransform, 0f, top, width, pointsHeight);
             content.sizeDelta = new Vector2(0f, top + pointsHeight);
             scroll.verticalNormalizedPosition = 1f;

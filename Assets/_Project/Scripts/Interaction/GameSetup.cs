@@ -49,7 +49,7 @@ namespace StarCartel.Interaction
         public IReadOnlyList<Difficulty> AIDifficulties =>
             Enumerable.Range(0, PlayerCount).Where(seat => Seats[seat] == SeatKind.AIPlayer).Select(seat => Difficulties[seat]).ToArray();
 
-        /// <summary>One name per seat, with blank names replaced by the defaults (see <see cref="DefaultNames"/>).</summary>
+        /// <summary>One distinct name per seat, with blank names replaced by the defaults.</summary>
         public IReadOnlyList<string> PlayerNames { get; }
 
         /// <summary>The seed every game of this setup shuffles with, or null to shuffle each one anew.</summary>
@@ -105,8 +105,7 @@ namespace StarCartel.Interaction
             Seats = Enumerable.Range(0, playerCount)
                 .Select(seat => aiPlayersOnly ? SeatKind.AIPlayer : At(seats, seat) ?? DefaultSeat(seat)).ToArray();
             Difficulties = Enumerable.Range(0, playerCount).Select(seat => At(difficulties, seat) ?? AI.Difficulties.Default).ToArray();
-            var defaults = DefaultNames(Seats);
-            PlayerNames = Enumerable.Range(0, playerCount).Select(seat => NameFor(seat, playerNames, defaults)).ToArray();
+            PlayerNames = ResolveNames(Seats, playerNames);
             Seed = seed;
             OpenHands = openHands;
             AutoPlay = autoPlay;
@@ -143,6 +142,31 @@ namespace StarCartel.Interaction
             return seats.Select((kind, seat) => kind == SeatKind.AIPlayer ? AINames[aiSeatsSoFar++] : DefaultName(seat)).ToArray();
         }
 
+        /// <summary>Reserves entered names before assigning defaults and adds a number to resolve collisions.</summary>
+        public static IReadOnlyList<string> ResolveNames(IReadOnlyList<SeatKind> seats, IReadOnlyList<string> names)
+        {
+            var defaults = DefaultNames(seats);
+            var resolved = new string[seats.Count];
+            var used = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            for (var seat = 0; seat < seats.Count; seat++)
+            {
+                var name = At(names, seat)?.Trim();
+                if (!string.IsNullOrEmpty(name) && used.Add(name))
+                    resolved[seat] = name;
+            }
+            for (var seat = 0; seat < seats.Count; seat++)
+            {
+                if (resolved[seat] != null) continue;
+                var preferred = At(names, seat)?.Trim();
+                if (string.IsNullOrEmpty(preferred)) preferred = defaults[seat];
+                var name = preferred;
+                for (var number = 2; !used.Add(name); number++)
+                    name = $"{preferred} {number}";
+                resolved[seat] = name;
+            }
+            return resolved;
+        }
+
         /// <summary>The seed a shuffled game shuffles with: the fixed <see cref="Seed"/>, or else <paramref name="randomSeed"/>.</summary>
         public ulong SeedFor(ulong randomSeed) => Seed ?? randomSeed;
 
@@ -160,12 +184,6 @@ namespace StarCartel.Interaction
             : Scenario != null
             ? HotSeatSession.Start(Scenario, PlayerNames, OpenHands, Seats, randomSeed, Difficulties, TurnTimer)
             : HotSeatSession.Start(PlayerCount, SeedFor(randomSeed), PlayerNames, OpenHands, Seats, Difficulties, TurnTimer, StartingPlayer);
-
-        private static string NameFor(int seat, IReadOnlyList<string> names, IReadOnlyList<string> defaults)
-        {
-            var name = At(names, seat)?.Trim();
-            return string.IsNullOrEmpty(name) ? defaults[seat] : name;
-        }
 
         /// <summary>The menu's choice for <paramref name="seat"/>, or null when it made none.</summary>
         private static string At(IReadOnlyList<string> choices, int seat) => choices != null && seat < choices.Count ? choices[seat] : null;

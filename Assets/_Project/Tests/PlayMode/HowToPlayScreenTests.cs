@@ -22,6 +22,47 @@ namespace StarCartel.Tests
         private Keyboard _keyboard;
 
         [UnityTest]
+        public IEnumerator ReferenceAt552By900_ShowsAllPointsBelowTheCards()
+        {
+            yield return OpenMainMenu();
+            var menu = Object.FindFirstObjectByType<MainMenuScreen>();
+            var canvas = menu.GetComponent<Canvas>();
+            var scaler = canvas.GetComponent<CanvasScaler>();
+            var scale = Mathf.Exp(Mathf.Lerp(Mathf.Log(552f / scaler.referenceResolution.x),
+                Mathf.Log(900f / scaler.referenceResolution.y), scaler.matchWidthOrHeight));
+            canvas.renderMode = RenderMode.WorldSpace;
+            ((RectTransform)canvas.transform).sizeDelta = new Vector2(552f, 900f) / scale;
+            menu.Rebuild();
+            yield return PlayModeWait.Until(() => ButtonLabelled("HOW TO PLAY") != null, "the resized main menu");
+            ButtonLabelled("HOW TO PLAY").onClick.Invoke();
+            yield return PlayModeWait.Until(() => ButtonLabelled("Reference") != null, "the How to Play tabs");
+            ButtonLabelled("Reference").onClick.Invoke();
+            yield return PlayModeWait.Until(() => Shows("Three ways to play a card"), "the Reference page");
+            Canvas.ForceUpdateCanvases();
+
+            var viewport = (RectTransform)GameObject.Find("Page viewport").transform;
+            var points = viewport.GetComponentsInChildren<TMP_Text>().Single(label => label.name == "Points");
+            points.ForceMeshUpdate();
+            Assert.That(points.text.Count(character => character == '•'), Is.EqualTo(4));
+            Assert.That(points.isTextTruncated, Is.False);
+            var text = BoundsIn(viewport, points.rectTransform);
+            Assert.That(text.min.y, Is.GreaterThanOrEqualTo(viewport.rect.yMin - 0.01f), "All bullets fit above the viewport edge.");
+            var cards = viewport.GetComponentsInChildren<CardView>();
+            Assert.That(cards.Length, Is.EqualTo(3));
+            foreach (var card in cards)
+                Assert.That(BoundsIn(viewport, (RectTransform)card.transform).min.y, Is.GreaterThan(text.max.y));
+        }
+
+        private static Bounds BoundsIn(RectTransform viewport, RectTransform element)
+        {
+            var corners = new Vector3[4];
+            element.GetWorldCorners(corners);
+            var bounds = new Bounds(viewport.InverseTransformPoint(corners[0]), Vector3.zero);
+            foreach (var corner in corners) bounds.Encapsulate(viewport.InverseTransformPoint(corner));
+            return bounds;
+        }
+
+        [UnityTest]
         public IEnumerator HowToPlayFromTheMainMenu_HasAnOpaqueSurface()
         {
             yield return OpenMainMenu();
