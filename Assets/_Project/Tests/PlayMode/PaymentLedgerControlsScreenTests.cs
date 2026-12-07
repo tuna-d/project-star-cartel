@@ -17,8 +17,7 @@ namespace StarCartel.Tests
 {
     /// <summary>
     /// The Payment Ledger never lies over the Pause button or the LOG pill, in any window shape: the Tutorial Game's payment step
-    /// (step 7) in a wide window, in a phone's portrait layout and in a tall desktop window (a computer always uses the landscape
-    /// layout, so a window of 551 × 900 is the landscape layout squeezed into a narrow canvas).
+    /// (step 7) in a wide window, in a phone's portrait layout and in a 552 × 900 desktop window using the portrait layout.
     /// </summary>
     public class PaymentLedgerControlsScreenTests : PlayModeInputFixture
     {
@@ -45,7 +44,7 @@ namespace StarCartel.Tests
         private static (DevicePlatform platform, float dp, int width, int height) Window(WindowShape shape) => shape switch
         {
             WindowShape.Wide => (DevicePlatform.Desktop, 800f, 1920, 1080),
-            WindowShape.TallDesktop => (DevicePlatform.Desktop, 551f, 551, 900),
+            WindowShape.TallDesktop => (DevicePlatform.Desktop, 552f, 552, 900),
             _ => (DevicePlatform.Mobile, 360f, 720, 1280),
         };
 

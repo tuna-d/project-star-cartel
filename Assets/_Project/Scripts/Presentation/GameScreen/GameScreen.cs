@@ -136,7 +136,14 @@ namespace StarCartel.Presentation
             screenRenderer.ActionAccepted += () => Act(_session.AcceptAction);
             screenRenderer.ShieldsRaised += () => Act(_session.RaiseShields);
             screenRenderer.TipDismissed += () => Act(_session.DismissTip);
-            screenRenderer.TurnRecapDismissed += () => Act(_session.DismissTurnRecap);
+            // The recap panel is already gone when this fires: the session must hear of it even while events play, or the next
+            // draw (a resize, a Settings round trip) offers it again.
+            screenRenderer.TurnRecapDismissed += () =>
+            {
+                if (eventPlayer.IsPlaying || pauseScreen.IsPaused) _session.DismissTurnRecap();
+                else Act(_session.DismissTurnRecap);
+            };
+            screenRenderer.HandCardPickedUp += () => { if (!pauseScreen.IsPaused) _session.DismissTurnRecap(); };
             screenRenderer.ReceivedPlanetPlaced += onRoguePlanet => Act(() => _session.PlaceReceivedPlanet(onRoguePlanet));
             screenRenderer.HandoffConfirmed += () => Act(_session.ConfirmHandoff);
             screenRenderer.PlayedPileInspected += InspectPlayedPile;

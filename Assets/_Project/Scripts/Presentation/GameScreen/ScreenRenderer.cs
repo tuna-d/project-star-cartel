@@ -205,6 +205,9 @@ namespace StarCartel.Presentation
         /// <summary>A selectable card was clicked, by instance id.</summary>
         public event Action<int> CardClicked;
 
+        /// <summary>The viewer picked up a hand card to drag it.</summary>
+        public event Action HandCardPickedUp;
+
         /// <summary>A card of the viewer's hand, by instance id, was dragged to a new position in it, by index.</summary>
         public event Action<int, int> HandCardMoved;
 
@@ -511,6 +514,9 @@ namespace StarCartel.Presentation
             {
                 var hit = _pointerHits[0].gameObject.transform;
                 if (_playControls.Any(control => hit.IsChildOf(control))) return;
+                // The Turn Recap and the Action Summary card close or turn by their own click; the selection stays.
+                if (_turnRecapView != null && hit.IsChildOf(_turnRecapView.Rect)) return;
+                if (_summaryCard != null && hit.IsChildOf(_summaryCard.Rect)) return;
                 if (_handCards.Values.Any(card => hit.IsChildOf(card))) return;
                 if (_screen.SelectablePlayers.Any(player => _commPods.TryGetValue(player, out var panel)
                     && hit.IsChildOf(panel))) return;
@@ -1397,6 +1403,8 @@ namespace StarCartel.Presentation
                         Lights.ShowLabel(over, cards[from]);
                     }, () =>
                     {
+                        CloseTurnRecap();
+                        HandCardPickedUp?.Invoke();
                         _held = drag;
                         _heldId = id;
                         Lights.LightUp(offers);

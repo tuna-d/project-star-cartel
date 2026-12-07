@@ -12,9 +12,17 @@ namespace StarCartel.Presentation
         private SummaryCardView _summaryCard;
 
         /// <summary>The side card under the LOG pill.</summary>
-        public SummaryCardView SummaryCard => _summaryCard != null ? _summaryCard : _summaryCard = SummaryCardView.Build(
-            (RectTransform)moveLogView.transform,
-            headingFont, bodyFont, boldFont, roundedSprite, CommPodColour, CreateGhost, moveLogView.OpenAt, () => ReduceMotion);
+        public SummaryCardView SummaryCard
+        {
+            get
+            {
+                if (_summaryCard != null) return _summaryCard;
+                _summaryCard = SummaryCardView.Build((RectTransform)moveLogView.transform,
+                    headingFont, bodyFont, boldFont, roundedSprite, CommPodColour, CreateGhost, moveLogView.OpenAt, () => ReduceMotion);
+                _summaryCard.VaultColumn = vaultArea;
+                return _summaryCard;
+            }
+        }
 
         /// <summary>Offers the summaries of the events <paramref name="played"/> has just played to the side card.</summary>
         public void OfferSummaries(ScreenModel played)

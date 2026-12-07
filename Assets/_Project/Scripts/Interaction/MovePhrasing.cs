@@ -30,12 +30,17 @@ namespace StarCartel.Interaction
     {
         private readonly PlayerId? _viewer;
         private readonly IReadOnlyList<string> _names;
+        private readonly Func<PaymentMade, bool> _timedOut;
 
-        /// <summary>Phrases for <paramref name="viewer"/> (null in the Spectator View), naming players by <paramref name="names"/> in seat order.</summary>
-        public MovePhrasing(PlayerId? viewer, IReadOnlyList<string> names)
+        /// <summary>
+        /// Phrases for <paramref name="viewer"/> (null in the Spectator View), naming players by <paramref name="names"/> in seat
+        /// order. A payment <paramref name="timedOut"/> says that the Turn Timer ran out.
+        /// </summary>
+        public MovePhrasing(PlayerId? viewer, IReadOnlyList<string> names, Func<PaymentMade, bool> timedOut = null)
         {
             _viewer = viewer;
             _names = names;
+            _timedOut = timedOut;
         }
 
         // --- the three forms ---
@@ -321,7 +326,8 @@ namespace StarCartel.Interaction
             var others = payment.Cards.Where(c => c.Definition.Kind != CardKind.Money).ToArray();
             var paid = money.Length == 0 ? null : $"paid {Crystals.Format(money.Sum(c => c.Definition.CashValue))}";
             var gave = others.Length == 0 ? null : $"gave {Notifications.Phrases(others.Select(ActionSummaries.Given))}";
-            return $"{payer} {(paid != null && gave != null ? paid + " and " + gave : paid ?? gave)}";
+            var note = _timedOut != null && _timedOut(payment) ? " · " + Notifications.TimedOutNote : "";
+            return $"{payer} {(paid != null && gave != null ? paid + " and " + gave : paid ?? gave)}{note}";
         }
 
         // --- the winner line ---
