@@ -327,6 +327,8 @@ namespace StarCartel.Presentation
 
         /// <summary>The design system's components, made of the fonts and rounded sprite set up in the scene.</summary>
         private UiStyle _style;
+        private TurnStarted _handTurn;
+        private readonly HashSet<PlayerId> _twoRowHands = new HashSet<PlayerId>();
 
         /// <param name="autoPlaying">Whether auto-play is on, which the badge shows.</param>
         public void Render(ScreenModel screen, bool autoPlaying)
@@ -563,7 +565,7 @@ namespace StarCartel.Presentation
         /// Moves the Holo Floor out from under the Payment Ledger while the viewer pays, so its Planets can be picked,
         /// and back once they have paid.
         /// </summary>
-        private (ScreenLayout, bool, bool, int, bool)? _placedFor;
+        private (ScreenLayout, bool, bool, int, bool, bool)? _placedFor;
 
         /// <summary>The height of the status line as last drawn; the Holo Floor's headers keep clear of it (see <see cref="GameAreas.StatusLineDrop"/>).</summary>
         private float _statusLineHeight;
@@ -573,9 +575,10 @@ namespace StarCartel.Presentation
             var device = GetComponent<DeviceLayout>();
             if (device == null || device.Areas == null) return;
             var raised = HandRaisedFor(screen);
-            device.Areas.PlaceForPayment(device.Layout, screen.ViewerPays, screen.TurnTimeLeft.HasValue, _statusLineHeight, raised);
+            var paymentHasPlanets = device.Layout != ScreenLayout.Portrait && screen.ViewerPays && screen.Floor.Count > 0;
+            device.Areas.PlaceForPayment(device.Layout, screen.ViewerPays, screen.TurnTimeLeft.HasValue, _statusLineHeight, raised, paymentHasPlanets);
             // Moving the areas is the only thing that needs the canvas brought up to date, and only when they actually moved.
-            var placement = (device.Layout, screen.ViewerPays, screen.TurnTimeLeft.HasValue, Mathf.RoundToInt(_statusLineHeight), raised);
+            var placement = (device.Layout, screen.ViewerPays, screen.TurnTimeLeft.HasValue, Mathf.RoundToInt(_statusLineHeight), raised, paymentHasPlanets);
             if (_placedFor == placement) return;
             _placedFor = placement;
             Canvas.ForceUpdateCanvases();
@@ -1217,7 +1220,7 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>A Vault or Table card follows the pointer, then returns to its place and reports its drop.</summary>
-        private void EnableAssetDrag(ScreenModel screen, CardView view, Card card)
+        private void EnableAssetDrag(ScreenModel screen, CardView view, Card card, ScrollRect touchScroll = null)
         {
             var rect = (RectTransform)view.transform;
             var home = rect.anchoredPosition;
@@ -1251,18 +1254,18 @@ namespace StarCartel.Presentation
             }, () =>
             {
                 Lights.LightUp(offers);
-            });
+            }, touchScroll);
         }
 
         /// <summary>
         /// The hand is one circular arc: a card <paramref name="dx"/> from the middle of the fan has its centre on a circle
-        /// whose radius makes the tilt at the edge (<paramref name="halfSpan"/> away) FanTiltDegrees, and is tilted to the
+        /// whose radius makes the tilt at the edge (<paramref name="halfSpan"/> away) <paramref name="tiltDegrees"/>, and is tilted to the
         /// circle's tangent there. Returns the tilt in degrees and the centre's depth below the fan's top, downwards.
         /// </summary>
-        internal static (float Angle, float Y) FanArc(float dx, float halfSpan)
+        private static (float Angle, float Y) FanArc(float dx, float halfSpan, float tiltDegrees)
         {
             if (halfSpan <= 0f) return (0f, -FanDip);
-            var radius = halfSpan / Mathf.Sin(FanTiltDegrees * Mathf.Deg2Rad);
+            var radius = halfSpan / Mathf.Sin(tiltDegrees * Mathf.Deg2Rad);
             var sine = Mathf.Clamp(dx / radius, -1f, 1f);
             var drop = radius * (1f - Mathf.Sqrt(1f - sine * sine));
             return (-Mathf.Asin(sine) * Mathf.Rad2Deg, -FanDip + drop);
@@ -1304,7 +1307,15 @@ namespace StarCartel.Presentation
             ClearArea(handArea, held != null ? held.transform : null);
 
             var hand = screen.Hand;
-            var plan = PlanHand(hand.Count, handArea.rect.width, handArea.rect.height, IsPortrait);
+            if (_handTurn != screen.CurrentTurn)
+            {
+                _handTurn = screen.CurrentTurn;
+                _twoRowHands.Clear();
+            }
+            var layout = IsPortrait ? ScreenLayout.Portrait : ScreenLayout.Landscape;
+            if (HandRows.IsTwoRows(hand.Count, layout)) _twoRowHands.Add(screen.Viewer);
+            var plan = PlanHand(hand.Count, handArea.rect.width, handArea.rect.height, IsPortrait,
+                _twoRowHands.Contains(screen.Viewer));
             if (showsToggle) ShowAutoSortToggle(screen, toggleKept);
             ShowHandPipStrip(screen, plan.StripY);
             if (HandRaisedFor(screen)) ShowHandScrim();
@@ -1862,7 +1873,7 @@ namespace StarCartel.Presentation
                     ? screen.SystemTaxOffers.Select(offer => SystemButton(offer.System, offer))
                     : StarSystems.All.Where(s => screen.SelectableSystems.Contains(s.Id)).Select(s => SystemButton(s.Id));
                 if (screen.CanSelectUnassigned) systems = systems.Append(UnassignedButton());
-                ShowBar(screen.CanSelectUnassigned ? "Choose a Star System or unassigned" : "Choose a Star System",
+                ShowBar(screen.TargetText ?? (screen.CanSelectUnassigned ? "Choose a Star System or unassigned" : "Choose a Star System"),
                     systems.Append(CancelButton()).ToArray());
             }
             else if (screen.SelectablePlayers.Count > 0)

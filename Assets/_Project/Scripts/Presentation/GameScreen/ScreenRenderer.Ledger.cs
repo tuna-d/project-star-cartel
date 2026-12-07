@@ -226,7 +226,8 @@ namespace StarCartel.Presentation
             var height = 2f * LedgerPadding + header + LedgerRowGap + LedgerHeaderGap
                 + (viewerRow != null ? viewerHeight + (otherCount > 0 ? LedgerRowGap : 0f) : 0f)
                 + pillLines * LedgerRowHeight + Mathf.Max(0, pillLines - 1) * LedgerRowGap;
-            var top = into != null ? HandoffLedgerTop : portrait ? GameAreas.PortraitLedgerTop : LedgerTop;
+            var portraitTop = viewerRow != null ? GameAreas.PortraitPayingLedgerTop : GameAreas.PortraitLedgerTop;
+            var top = into != null ? HandoffLedgerTop : portrait ? portraitTop : LedgerTop;
             var bottom = into != null ? intoBottom : viewerRow != null ? TopLeft(tableArea).y : TopLeft(handArea).y;
             var room = Mathf.Max(200f, bottom - LedgerBottomGap - top);
             var fit = Mathf.Min(1f, room / height);

@@ -6,8 +6,8 @@ namespace StarCartel.Interaction
 {
     /// <summary>
     /// The Turn Recap, "SINCE YOUR TURN": what the opponents did since the viewer's previous turn, as the screen model carries
-    /// it when a Human Player's turn starts. Up to <see cref="MaxLines"/> lines, oldest first, every opponent move including
-    /// those against the viewer, each phrased by <see cref="MovePhrasing"/> (so it shows only what the viewer may see), and the
+    /// it when a Human Player's turn starts. Up to <see cref="MaxLines"/> lines, prioritizing moves against the viewer and
+    /// showing the selected moves in order, each phrased by <see cref="MovePhrasing"/>, and the
     /// number of moves that did not fit (<see cref="MoreCount"/>).
     /// </summary>
     public sealed class TurnRecap
@@ -27,7 +27,7 @@ namespace StarCartel.Interaction
         /// <summary>The player who made the move of each of <see cref="Lines"/>, for their avatar.</summary>
         public IReadOnlyList<PlayerId> Players { get; }
 
-        /// <summary>How many moves came after the last of <see cref="Lines"/>.</summary>
+        /// <summary>How many opponent moves did not fit in <see cref="Lines"/>.</summary>
         public int MoreCount { get; }
 
         /// <summary>"+2 more · VIEW IN LOG", or null when every move has a line.</summary>
@@ -48,7 +48,12 @@ namespace StarCartel.Interaction
         {
             var theirs = moves.Where(move => move.Player != viewer).ToArray();
             if (theirs.Length == 0) return null;
-            var shown = theirs.Take(MaxLines).ToArray();
+            var shown = theirs.Select((move, index) => (move, index))
+                .OrderByDescending(entry => MovePhrasing.IsAgainst(entry.move, viewer))
+                .Take(MaxLines)
+                .OrderBy(entry => entry.index)
+                .Select(entry => entry.move)
+                .ToArray();
             return new TurnRecap(shown.Select(m => m.RecapLine).ToArray(), shown.Select(m => m.Player).ToArray(),
                 theirs.Length - shown.Length);
         }

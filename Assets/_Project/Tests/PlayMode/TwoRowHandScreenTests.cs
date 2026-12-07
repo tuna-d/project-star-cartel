@@ -32,7 +32,7 @@ namespace StarCartel.Tests
             if (_layout != null) _layout.StopSimulating();
         }
 
-        /// <summary>Opens the game screen on a window of <paramref name="width"/> × <paramref name="height"/> (a phone when <paramref name="portrait"/>).</summary>
+        /// <summary>Opens the game screen at the requested size, using desktop for the narrow window.</summary>
         private IEnumerator Open(bool portrait, int width = 0, int height = 0)
         {
             GameLaunch.Setup = new GameSetup(2, seed: 7UL, openHands: true,
@@ -48,7 +48,8 @@ namespace StarCartel.Tests
             if (height == 0) height = portrait ? 1280 : 1080;
             var layoutVersion = _layout.Version;
             var draws = _renderer.DrawCount;
-            _layout.Simulate(portrait ? DevicePlatform.Mobile : DevicePlatform.Desktop, portrait ? 360f : 800f,
+            var phone = portrait && width != 552;
+            _layout.Simulate(phone ? DevicePlatform.Mobile : DevicePlatform.Desktop, phone ? 360f : 800f,
                 new Vector2Int(width, height), new Rect(0f, 0f, width, height));
             var scaler = _layout.GetComponent<CanvasScaler>();
             var reference = scaler.referenceResolution;
@@ -167,15 +168,98 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator InPortrait_FiveCardsDrawAnArc_AndSixDrawTwoRows()
+        public IEnumerator InPortrait_SmallArcLeavesEveryNamePlateAndCashValueBadgeUncovered(
+            [Values(720, 552)] int width, [Values(4, 5)] int count)
         {
-            yield return Open(true);
-            var five = ScreenWithHand(Cards(5));
-            yield return Draw(five);
-            var arc = HandCards(five).Select(c => Bounds((RectTransform)c.transform)).ToArray();
-            for (var i = 1; i < arc.Length; i++) Assert.Greater(arc[i].xMin, arc[i - 1].xMin);
-            Assert.Greater(arc[0].width, 190f, "A small portrait hand keeps its cards large.");
-            Assert.Greater(arc[1].xMin - arc[0].xMin, arc[0].width * 0.5f, "Each card of the arc shows more than half of itself.");
+            yield return Open(true, width, width == 720 ? 1280 : 900);
+            Assert.AreEqual(ScreenLayout.Portrait, _layout.Layout);
+            var screen = ScreenWithHand(Cards(count));
+            yield return Draw(screen);
+            var cards = HandCards(screen).Select(c => (RectTransform)c.transform).ToArray();
+            Assert.Greater(Mathf.Abs(Mathf.DeltaAngle(0f, cards[0].localEulerAngles.z)), 1f, "The outer card follows the arc.");
+            for (var i = 1; i < cards.Length; i++)
+                Assert.LessOrEqual(Bounds(cards[i - 1]).xMax, Bounds(cards[i]).xMin,
+                    "The tilted cards leave the full-width name plates and Cash Value badges clear.");
+        }
+
+        [UnityTest]
+        public IEnumerator PlayingBelowTheRowThreshold_KeepsTwoRowsUntilTheNextTurn([Values(false, true)] bool portrait)
+        {
+            yield return Open(portrait);
+            var warp = DeckFactory.CreateDeck().First(d => d.Id == "action.warp-jump");
+            var game = Game.Create(2, Enumerable.Repeat(warp, 50).ToArray(), new Pcg32(1));
+            var viewer = game.ActivePlayer;
+            if (!portrait)
+                Assert.IsTrue(game.Execute(new PlayAction(viewer, game.ViewFor(viewer).Hand.First().InstanceId)).Accepted);
+            var session = HotSeatSession.Start(game, openHands: true);
+            session.PlaybackFinished();
+            if (portrait)
+                session.DropCard(session.Screen.Hand[0].InstanceId, DropZone.Vault);
+            session.PlaybackFinished();
+            Assert.AreEqual(portrait ? 6 : 8, session.Screen.HandCount);
+            yield return Draw(session.Screen);
+            Assert.IsTrue(HandCards(session.Screen).All(c => c.transform.localEulerAngles.z == 0f));
+
+            session.DropCard(session.Screen.Hand[0].InstanceId, DropZone.Vault);
+            session.PlaybackFinished();
+            Assert.AreEqual(portrait ? 5 : 7, session.Screen.HandCount);
+            yield return Draw(session.Screen);
+            var afterPlay = HandCards(session.Screen);
+            Assert.IsTrue(afterPlay.All(c => c.transform.localEulerAngles.z == 0f), "The hand still has two rows after the play.");
+            Assert.Greater(Bounds((RectTransform)afterPlay[0].transform).yMax,
+                Bounds((RectTransform)afterPlay.Last().transform).yMax);
+
+            session.EndTurn();
+            session.PlaybackFinished();
+            Assert.AreNotEqual(viewer, session.Screen.Viewer);
+            session.EndTurn();
+            session.PlaybackFinished();
+            Assert.AreEqual(viewer, session.Screen.Viewer);
+            session.DropCard(session.Screen.Hand[0].InstanceId, DropZone.Vault);
+            session.PlaybackFinished();
+            session.DropCard(session.Screen.Hand[0].InstanceId, DropZone.Vault);
+            session.PlaybackFinished();
+            Assert.AreEqual(portrait ? 5 : 7, session.Screen.HandCount);
+            yield return Draw(session.Screen);
+            Assert.Greater(Mathf.Abs(Mathf.DeltaAngle(0f, HandCards(session.Screen)[0].transform.localEulerAngles.z)), 1f,
+                "A small hand starts the new turn in an arc.");
+        }
+
+        [UnityTest]
+        public IEnumerator PortraitHints_StayAboveEveryCard([Values(720, 552)] int width)
+        {
+            yield return Open(true, width, width == 720 ? 1280 : 900);
+            var warp = DeckFactory.CreateDeck().First(d => d.Id == "action.warp-jump");
+            var game = Game.Create(2, Enumerable.Repeat(warp, 50).ToArray(), new Pcg32(1));
+            Assert.IsTrue(game.Execute(new PlayAction(game.ActivePlayer, game.ViewFor(game.ActivePlayer).Hand[0].InstanceId)).Accepted);
+            var session = HotSeatSession.Start(game, openHands: true);
+            session.PlaybackFinished();
+            Assert.IsTrue(session.Screen.EndTurnBlocked);
+            yield return Draw(session.Screen);
+
+            var key = _renderer.GetComponentInChildren<ThrusterKey>();
+            ExecuteEvents.Execute(key.gameObject, new PointerEventData(EventSystem.current), ExecuteEvents.pointerEnterHandler);
+            yield return PlayModeWait.Until(() => key.ShowsLockTip, "the Over the Hand limit hint to show");
+            var tip = key.GetComponentsInChildren<TMPro.TMP_Text>()
+                .Single(t => t.text.StartsWith("Over the Hand limit"));
+            AssertAboveCards((RectTransform)tip.transform.parent, session.Screen);
+            AssertAboveCards((RectTransform)_renderer.HandOf(session.Screen.Viewer).Find("AutoSort"), session.Screen);
+
+            var vsAi = HotSeatSession.Start(2, 7UL, openHands: true,
+                seats: new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer });
+            vsAi.PlaybackFinished();
+            vsAi.EndTurn();
+            vsAi.PlaybackFinished();
+            var waiting = ScreenModels.WithHand(vsAi.Screen, Cards(9));
+            yield return Draw(waiting);
+            var speed = _renderer.GetComponentsInChildren<RectTransform>().Single(t => t.name == ScreenRenderer.SpeedUpHintName);
+            AssertAboveCards(speed, waiting);
+        }
+
+        private void AssertAboveCards(RectTransform control, ScreenModel screen)
+        {
+            var top = HandCards(screen).Max(c => Bounds((RectTransform)c.transform).yMax);
+            Assert.GreaterOrEqual(Bounds(control).yMin, top, $"{control.name} stays above the hand.");
         }
 
         [UnityTest]
@@ -316,13 +400,12 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator InPortrait_AFewCardsDrawALargerArcThanToday()
+        public IEnumerator InPortrait_ASmallArcStaysInsideTheHandArea()
         {
             yield return Open(true);
             var three = ScreenWithHand(Cards(3));
             yield return Draw(three);
             var cards = HandCards(three).Select(c => Bounds((RectTransform)c.transform)).ToArray();
-            Assert.Greater(cards[0].width, 230f, "Three cards are drawn larger than the 200 px of a full card.");
             var hand = Bounds(_renderer.HandOf(three.Viewer));
             Assert.GreaterOrEqual(cards.Min(c => c.yMin), hand.yMin - 1f, "The arc rests inside the hand area.");
             Assert.LessOrEqual(cards.Max(c => c.yMax), hand.yMax, "And does not reach over its top.");

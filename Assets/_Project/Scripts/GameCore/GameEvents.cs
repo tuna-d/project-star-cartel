@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 
 namespace StarCartel.GameCore
 {
@@ -177,17 +178,26 @@ namespace StarCartel.GameCore
         public PlayerId Creditor { get; }
         public IReadOnlyList<Card> Cards { get; }
 
+        /// <summary>The paid cards that came from the payer's Vault, in payment order.</summary>
+        public IReadOnlyList<Card> VaultCards { get; }
+
+        /// <summary>This payment took every card from a previously nonempty Vault.</summary>
+        public bool EmptiedVault { get; }
+
         /// <summary>
         /// Whether the payer paid nothing though their Table held cards: only Rogue Planets, which cannot be used to pay.
         /// </summary>
         public bool HeldOnlyRoguePlanets { get; }
 
-        public PaymentMade(PlayerId payer, PlayerId creditor, IReadOnlyList<Card> cards, bool heldOnlyRoguePlanets = false)
+        public PaymentMade(PlayerId payer, PlayerId creditor, IReadOnlyList<Card> cards, bool heldOnlyRoguePlanets = false,
+            IReadOnlyList<Card> vaultCards = null, bool emptiedVault = false)
         {
             Payer = payer;
             Creditor = creditor;
             Cards = cards;
             HeldOnlyRoguePlanets = heldOnlyRoguePlanets;
+            VaultCards = vaultCards ?? cards.Where(card => card.Definition.Kind == CardKind.Money).ToArray();
+            EmptiedVault = emptiedVault;
         }
     }
 

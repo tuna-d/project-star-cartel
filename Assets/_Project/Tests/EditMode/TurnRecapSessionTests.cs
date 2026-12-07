@@ -49,7 +49,7 @@ namespace StarCartel.Tests
             var recap = session.Screen.TurnRecap;
             Assert.IsNotNull(recap);
             Assert.AreEqual("SINCE YOUR TURN", TurnRecap.Title);
-            Assert.AreEqual(Crystals.ToTmp("Vex · Bounty → you · you paid 5 Cr"), recap.Lines[0]);
+            Assert.AreEqual(Crystals.ToTmp("Vex · Bounty → you · Vault empty, you paid 3 Cr and 2 Cr"), recap.Lines[0]);
             Assert.IsTrue(recap.Lines.All(line => line.StartsWith("Vex · ")), "Only opponents' moves are listed.");
             Assert.AreEqual(0, recap.MoreCount);
         }
@@ -229,6 +229,70 @@ namespace StarCartel.Tests
                 session.DropCard(session.Screen.View.Hand.First(c => c.Definition.Kind == CardKind.Money).InstanceId, DropZone.Vault);
                 session.PlaybackFinished();
             }
+        }
+
+        [TestCase(1)]
+        [TestCase(3)]
+        public void AtAFivePlayerTable_RecapPrioritizesTheOldestMovesAgainstTheViewer(int bountiesPerAttacker)
+        {
+            var bounties = Enumerable.Repeat(Bounty, bountiesPerAttacker).ToArray();
+            var session = HotSeatSession.Start(GameWhere(new CardDefinition[0], new CardDefinition[0],
+                new CardDefinition[0], bounties, bounties), new[] { "Ada", "Vex", "Nyra", "Korr", "Sol" }, openHands: true);
+            session.PlaybackFinished();
+            session.EndTurn();
+            session.PlaybackFinished();
+            for (var i = 0; i < 2; i++)
+            {
+                PlayThreeCardsToTheVault(session);
+                session.EndTurn();
+                session.PlaybackFinished();
+            }
+
+            for (var i = 0; i < 2; i++)
+            {
+                foreach (var card in session.Screen.Hand.Where(c => c.Definition == Bounty).ToArray())
+                {
+                    session.DropCard(card.InstanceId, DropZone.PlayedPile);
+                    session.SelectPlayer(P0);
+                    session.Confirm();
+                    session.PlaybackFinished();
+                }
+                session.EndTurn();
+                session.PlaybackFinished();
+            }
+
+            Assert.AreEqual(P0, session.Screen.Viewer);
+            var recap = session.Screen.TurnRecap;
+            var hit = " · Bounty → you · you had nothing to pay";
+            var banked = Crystals.ToTmp("Vex · put 1 Cr in the Vault");
+            var expected = bountiesPerAttacker == 1
+                ? new[] { banked, banked, banked, "Korr" + hit, "Sol" + hit }
+                : new[] { "Korr" + hit, "Korr" + hit, "Korr" + hit, "Sol" + hit, "Sol" + hit };
+            CollectionAssert.AreEqual(expected, recap.Lines);
+            Assert.AreEqual(6 + 2 * bountiesPerAttacker - 5, recap.MoreCount);
+        }
+
+        [Test]
+        public void RoguePlanetPlacements_AreNamedInTheRecapAndLastMoveTag()
+        {
+            var aquila = new CardDefinition("planet.aquila", CardKind.Planet, 2, new[] { StarSystemId.Aquila });
+            var game = GameWhere(new CardDefinition[0], new[] { aquila, Rogue, Rogue });
+            var session = HotSeatSession.Start(game, Names, openHands: true);
+            session.PlaybackFinished();
+            session.EndTurn();
+            session.PlaybackFinished();
+            session.DropCard(InHand(game, P1, Rogue).InstanceId, DropZone.Table);
+            session.PlaybackFinished();
+            session.DropCard(InHand(game, P1, aquila).InstanceId, DropZone.Table);
+            session.PlaybackFinished();
+            session.DropCard(InHand(game, P1, Rogue).InstanceId, DropZone.OfPlanetGroup(StarSystemId.Aquila));
+            session.PlaybackFinished();
+            session.EndTurn();
+            session.PlaybackFinished();
+
+            CollectionAssert.AreEqual(new[] { "Vex · placed a Rogue Planet, unassigned", "Vex · placed Aquila",
+                "Vex · placed a Rogue Planet in Aquila" }, session.Screen.TurnRecap.Lines);
+            Assert.AreEqual("ROGUE PLANET · AQUILA", session.Screen.Opponents.Single().LastMoveTag);
         }
 
         [Test]
