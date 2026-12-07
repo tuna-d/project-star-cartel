@@ -42,7 +42,7 @@ namespace StarCartel.Interaction
             switch (gameEvent)
             {
                 case PaymentMade payment when payment.Payer == viewer:
-                    return (payment.Creditor, PaymentText(payment, payments.CauseOf(payment), Name(payment.Creditor)), payment.Cards);
+                    return (payment.Creditor, PaymentText(payment, payments.CauseOf(payment), Name(payment.Creditor), payments.IsTimedOut(payment)), payment.Cards);
                 case PlanetStolen stolen when stolen.Victim == viewer:
                     return (stolen.Player, $"{Name(stolen.Player)} stole your {Notifications.PlanetName(stolen.Card.Definition)}.",
                         new[] { stolen.Card });
@@ -61,10 +61,10 @@ namespace StarCartel.Interaction
         }
 
         /// <summary>"Vex charged you 5◆ (Bounty) · Vault empty, you gave Cygnus and Lyra."</summary>
-        private static string PaymentText(PaymentMade payment, PaymentCause cause, string creditor)
+        private static string PaymentText(PaymentMade payment, PaymentCause cause, string creditor, bool timedOut)
         {
             var charged = cause == null ? $"{creditor} charged you" : $"{creditor} charged you {Crystals.Format(cause.Owed)}{CauseName(cause)}";
-            return $"{charged} · {WhatWasGiven(payment, cause)}.";
+            return $"{charged} · {WhatWasGiven(payment, cause)}{(timedOut ? " · " + Notifications.TimedOutNote : "")}.";
         }
 
         /// <summary>" (Bounty)", " (Draco Tax + Double Tax)"; nothing for a demand whose card is not known.</summary>
