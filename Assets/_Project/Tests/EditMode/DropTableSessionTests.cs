@@ -302,17 +302,32 @@ namespace StarCartel.Tests
         [Test]
         public void DroppingADualPlanetOnAnUnassignedRoguePlanet_OpensTheStarSystemChoice()
         {
-            var session = Open(GameWhereP0Placed(new[] { Rogue, CygnusLyra }, (Rogue, null)));
+            var session = Open(GameWhereP0Placed(new[] { Rogue, DracoAndromeda }, (Rogue, null)));
             var rogue = session.Screen.View.UnassignedRoguePlanets[P0].Single().InstanceId;
-            var id = IdOf(session, CygnusLyra);
+            var id = IdOf(session, DracoAndromeda);
 
             CollectionAssert.Contains(OffersOf(session, id), $"UnassignedRoguePlanet({rogue}): Place Dual Planet");
             session.DropCard(id, DropZone.OfUnassignedRoguePlanet(rogue));
 
-            CollectionAssert.AreEquivalent(new[] { StarSystemId.Cygnus, StarSystemId.Lyra }, session.Screen.SelectableSystems);
-            session.SelectSystem(StarSystemId.Lyra);
+            CollectionAssert.AreEquivalent(new[] { StarSystemId.Andromeda, StarSystemId.Draco }, session.Screen.SelectableSystems);
+            Assert.AreEqual("Place on the Unassigned Rogue Planet in:", session.Screen.TargetText);
+            session.SelectSystem(StarSystemId.Draco);
             Assert.IsNull(session.Screen.Confirmation);
-            CollectionAssert.Contains(Groups(session, StarSystemId.Lyra).Single().Cards.Select(c => c.InstanceId), rogue);
+            CollectionAssert.Contains(Groups(session, StarSystemId.Draco).Single().Cards.Select(c => c.InstanceId), rogue);
+        }
+
+        [Test]
+        public void DroppingADualPlanetOnTheHoloFloor_LeavesTheRoguePlanetUnassigned()
+        {
+            var session = Open(GameWhereP0Placed(new[] { Rogue, DracoAndromeda }, (Rogue, null)));
+            var rogue = session.Screen.View.UnassignedRoguePlanets[P0].Single().InstanceId;
+            session.DropCard(IdOf(session, DracoAndromeda), DropZone.Table);
+
+            Assert.IsNull(session.Screen.TargetText, "The Holo Floor uses the usual Star System choice.");
+            session.SelectSystem(StarSystemId.Draco);
+
+            Assert.AreEqual(DracoAndromeda, Groups(session, StarSystemId.Draco).Single().Cards.Single().Definition);
+            Assert.AreEqual(rogue, session.Screen.View.UnassignedRoguePlanets[P0].Single().InstanceId);
         }
 
         [Test]

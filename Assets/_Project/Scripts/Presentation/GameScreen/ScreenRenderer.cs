@@ -1854,7 +1854,7 @@ namespace StarCartel.Presentation
                     ? screen.SystemTaxOffers.Select(offer => SystemButton(offer.System, offer))
                     : StarSystems.All.Where(s => screen.SelectableSystems.Contains(s.Id)).Select(s => SystemButton(s.Id));
                 if (screen.CanSelectUnassigned) systems = systems.Append(UnassignedButton());
-                ShowBar(screen.CanSelectUnassigned ? "Choose a Star System or unassigned" : "Choose a Star System",
+                ShowBar(screen.TargetText ?? (screen.CanSelectUnassigned ? "Choose a Star System or unassigned" : "Choose a Star System"),
                     systems.Append(CancelButton()).ToArray());
             }
             else if (screen.SelectablePlayers.Count > 0)

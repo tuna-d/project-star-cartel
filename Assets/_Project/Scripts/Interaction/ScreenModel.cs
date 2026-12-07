@@ -373,8 +373,8 @@ namespace StarCartel.Interaction
         public IReadOnlyCollection<int> TargetedCards { get; }
 
         /// <summary>
-        /// What clicking one of <see cref="HighlightedCards"/> chooses, such as "Choose a Planet to take"; null unless
-        /// they are being chosen.
+        /// The prompt for <see cref="HighlightedCards"/> or for a Star System choice that joins an Unassigned Rogue Planet.
+        /// Null when neither choice is open.
         /// </summary>
         public string TargetText { get; }
 

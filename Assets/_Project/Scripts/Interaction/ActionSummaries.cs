@@ -88,24 +88,27 @@ namespace StarCartel.Interaction
             if (payment.Cards.Count == 0)
                 return payment.HeldOnlyRoguePlanets ? "you only had Rogue Planets, which can't pay" : "you had nothing to pay with";
 
-            var money = payment.Cards.Where(c => c.Definition.Kind == CardKind.Money).ToArray();
-            var others = payment.Cards.Where(c => c.Definition.Kind != CardKind.Money).ToArray();
             var total = payment.Cards.Sum(c => c.Definition.CashValue);
-
-            string given;
-            if (others.Length == 0) given = $"you paid {Notifications.Phrases(money.Select(c => Crystals.Format(c.Definition.CashValue)))}";
-            else if (money.Length == 0) given = $"you gave {Notifications.Phrases(others.Select(Given))}";
-            else given = $"you paid {Notifications.Phrases(money.Select(c => Crystals.Format(c.Definition.CashValue)))} " +
-                         $"and gave {Notifications.Phrases(others.Select(Given))}";
-
-            // Paying less than owed with Planets only means the Vault was given in full first.
-            if (money.Length == 0 && cause != null && total < cause.Owed) given = "Vault empty, " + given;
+            var given = AssetsGiven(payment, "you");
             if (cause != null && total > cause.Owed) given += $", overpaid by {Crystals.Format(total - cause.Owed)}, no change";
             return given;
         }
 
+        /// <summary>Phrases the Cash from the Vault and any cards handed over from the Table.</summary>
+        internal static string AssetsGiven(PaymentMade payment, string payer)
+        {
+            var tableCards = payment.Cards.Where(card => !payment.VaultCards.Contains(card)).ToArray();
+            var parts = new List<string>();
+            if (payment.VaultCards.Count > 0)
+                parts.Add($"paid {Notifications.Phrases(payment.VaultCards.Select(card => Crystals.Format(card.Definition.CashValue)))}");
+            if (tableCards.Length > 0)
+                parts.Add($"gave {Notifications.Phrases(tableCards.Select(Given))}");
+            var note = payment.EmptiedVault ? "Vault empty, " : "";
+            return $"{note}{payer} {string.Join(" and ", parts)}";
+        }
+
         /// <summary>A card handed over in payment: a Planet by its Star System ("Lyra", "Cygnus / Lyra"), an add-on by its name.</summary>
-        internal static string Given(Card card) =>
+        private static string Given(Card card) =>
             card.Definition.IsPlanet
                 ? string.Join(" / ", card.Definition.Systems.Select(Notifications.System))
                 : Notifications.CardName(card);

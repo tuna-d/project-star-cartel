@@ -45,12 +45,43 @@ namespace StarCartel.Tests
 
             var summary = session.Screen.SummariesToPlay.Single();
             Assert.AreEqual(Crystals.ToTmp("Your Vault 5 Cr → 0 Cr"), summary.BeforeAfter);
-            Assert.AreEqual(Crystals.ToTmp("Vex charged you 5 Cr (Bounty) · you paid 3 Cr and 2 Cr."), summary.Text);
+            Assert.AreEqual(Crystals.ToTmp("Vex charged you 5 Cr (Bounty) · Vault empty, you paid 3 Cr and 2 Cr."), summary.Text);
             Assert.AreEqual(P1, summary.Actor);
             CollectionAssert.AreEquivalent(new[] { Money3, Money2 }, summary.Cards.Select(c => c.Definition));
             session.PlaybackFinished();
             StringAssert.Contains("paid Vex", session.Screen.MoveLog[summary.LogIndex]);
             CollectionAssert.IsEmpty(session.Screen.SummariesToPlay, "Played summaries are not offered again.");
+        }
+
+        [TestCase(false, "Vault empty, ")]
+        [TestCase(true, "")]
+        public void PayingWithABankedActionCard_UsesItsCashValueInTheSummaryAndRecap(bool keepCash, string vaultNote)
+        {
+            var game = GameWhere(new[] { OrbitalColony, Money2, Lyra }, new[] { Bounty });
+            GameAssert.Accepted(game, new PlayToVault(P0, InHand(game, P0, OrbitalColony).InstanceId));
+            if (keepCash)
+                GameAssert.Accepted(game, new PlayToVault(P0, InHand(game, P0, Money2).InstanceId));
+            var lyra = InHand(game, P0, Lyra).InstanceId;
+            GameAssert.Accepted(game, new PlacePlanet(P0, lyra, StarSystemId.Lyra));
+            GameAssert.Accepted(game, new EndTurn(P0));
+            var session = HotSeatSession.Start(game, Names, seats: new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer });
+            UntilAdaIsAskedToPay(session);
+
+            session.ClickCard(session.Screen.Vault.Single(c => c.Definition == OrbitalColony).InstanceId);
+            session.ClickCard(lyra);
+            session.Confirm();
+
+            var payment = Crystals.ToTmp(vaultNote + "you paid 4 Cr and gave Lyra");
+            Assert.AreEqual(Crystals.ToTmp("Vex charged you 5 Cr (Bounty) · ") + payment + ".",
+                session.Screen.SummariesToPlay.Single().Text);
+            for (var i = 0; i < 30; i++)
+            {
+                if (session.Screen.EventsToPlay.Count > 0) session.PlaybackFinished();
+                else if (session.Screen.WaitingOnAI != null) session.StepAI();
+                else break;
+            }
+            Assert.AreEqual("Vex · Bounty → you · " + payment,
+                session.Screen.TurnRecap.Lines.Single(line => line.Contains("Bounty")));
         }
 
         [TestCase(ActionType.SpySatellite, "Your Andromeda 2/3 → 1/3 · Vex's 0/3 → 1/3")]
