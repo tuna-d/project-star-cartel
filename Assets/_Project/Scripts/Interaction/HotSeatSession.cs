@@ -119,8 +119,8 @@ namespace StarCartel.Interaction
         private PlayerId? _timedOutPayer;
 
         /// <summary>
-        /// The Human Player who answered something that was done to them (a payment, a steal or swap let through) and keeps the
-        /// screen while its events play, so their Action Summary shows before the Handoff Screen passes it on; null otherwise.
+        /// The Human Player who let a steal, swap or invasion through and keeps the screen while its events play, so their
+        /// Action Summary shows before the Handoff Screen passes it on; null otherwise.
         /// </summary>
         private PlayerId? _answeredAtScreen;
 
@@ -1076,17 +1076,20 @@ namespace StarCartel.Interaction
         }
 
         /// <summary>
-        /// The Human Player at the screen when <paramref name="events"/> have an Action Summary for them, while the game is
-        /// about to pass the screen to another Human Player: the answer they just gave (letting a steal or swap through,
-        /// paying) happened to them, so they see it play and its summary first, as with an AI Player in the other seats.
-        /// Null otherwise, and in the Spectator View, with open hands, and with the Action Summary setting off.
+        /// The Human Player at the screen when <paramref name="events"/> took a Planet or a Complete System from them (a steal,
+        /// swap or invasion they let through), while the game is about to pass the screen to another Human Player: they see it
+        /// resolve and its Action Summary before the Handoff Screen comes, as with an AI Player in the other seats. Null otherwise,
+        /// and in the Spectator View, with open hands, with the Action Summary setting off and in a Tutorial Game.
         /// </summary>
         private PlayerId? HumanWhoseAnswerIsSummarised(IReadOnlyList<GameEvent> events)
         {
             if (!_actionSummaryOn || _openHands || Spectating || _isTutorialGame || _game.Outcome != null || _atScreen is not { } answerer
                 || IsAI(answerer) || Viewer == answerer)
                 return null;
-            return ActionSummaries.Of(SeenBy(answerer, events), answerer, _names, _payments, 0).Count > 0 ? answerer : (PlayerId?)null;
+            var tookFromThem = events.Any(e => e is PlanetStolen stolen && stolen.Victim == answerer
+                || e is PlanetsSwapped swapped && swapped.Opponent == answerer
+                || e is SystemInvaded invaded && invaded.Victim == answerer);
+            return tookFromThem ? answerer : (PlayerId?)null;
         }
 
         /// <summary><paramref name="events"/> as the viewer may see them; in the Spectator View, as they happened.</summary>
