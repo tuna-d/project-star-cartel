@@ -20,7 +20,7 @@ namespace StarCartel.Tests
     /// so no normal run touches it. Run it on purpose (needs graphics, so no <c>-nographics</c>):
     /// <c>Unity.exe -batchmode -projectPath . -runTests -testPlatform PlayMode -testFilter StarCartel.Tests.ScreenshotTool -testResults Logs/TestResults-Screenshots.xml</c>
     /// or from the Test Runner (PlayMode, "ScreenshotTool", Run Selected). The images land in <c>Logs/screenshot-landscape.png</c>
-    /// (1920x1080) and <c>Logs/screenshot-portrait.png</c> (1080x2340).
+    /// (1920x1080), <c>Logs/screenshot-portrait.png</c> (1080x2340) and <c>Logs/screenshot-desktop-portrait.png</c> (552x900).
     /// </summary>
     [Explicit("Developer tool: saves screenshots of the staged game screen under Logs; run it on purpose.")]
     public class ScreenshotTool : PlayModeInputFixture
@@ -1111,6 +1111,50 @@ namespace StarCartel.Tests
             }
         }
 
+        /// <summary>
+        /// #593: landscape turn start with the Turn Recap beside the LOG pill and the Vault column, then a card's menu after the
+        /// recap closed on the selection, as <c>Logs/screenshot-593-recap-landscape.png</c> and <c>-card-menu-landscape.png</c>.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesTheTurnRecapBesideTheVault_AndTheCardMenuAfterItClosed()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            var names = new[] { "Tuna", "Vex", "Nyra", "Korr", "Zael" };
+            var seats = Enumerable.Range(0, 5).Select(i => i == 0 ? SeatKind.HumanPlayer : SeatKind.AIPlayer).ToArray();
+            GameLaunch.Setup = new GameSetup(5, names, seed: 7UL, seats: seats);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var session = GameLaunch.Setup.Start(7UL);
+            session.PlaybackFinished();
+            var lines = new (int Seat, string Line)[]
+            {
+                (1, $"Vex · Bounty → you · you paid {Crystals.Format(3)}"),
+                (2, "Nyra · Spy Satellite → Korr · took Lyra"),
+                (3, $"Korr · Regional Tax Levy · Draco {Crystals.Format(3)} each"),
+                (4, "Zael · System Invasion → Vex · took Cygnus"),
+                (4, "Zael · drew 2 cards"),
+            };
+            var recap = TurnRecap.Of(lines.Select(l => new PhrasedMove(new PlayerId(l.Seat), new GameEvent[0], "TAG", l.Line)), new PlayerId(0));
+
+            yield return Prepare(layout, DevicePlatform.Desktop, 800f, 1920, 1080);
+            renderer.Render(session.Screen, false);
+            renderer.TurnRecapPanel.Set(recap, names);
+            yield return PlayModeWait.Until(() => renderer.TurnRecapPanel.IsOpen, "the Turn Recap to open");
+            Canvas.ForceUpdateCanvases();
+            Snap(layout, 1920, 1080, "screenshot-593-recap-landscape.png");
+
+            renderer.TurnRecapPanel.Close();
+            session.SelectCard(session.Screen.SelectableCards.First());
+            renderer.Render(session.Screen, false);
+            yield return null;
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+            Snap(layout, 1920, 1080, "screenshot-593-card-menu-landscape.png");
+        }
+
         /// <summary>#581: four Comm Pods with Last Move Tags, one of them acting (its turn has just started, so it has no tag yet).</summary>
         [UnityTest]
         public IEnumerator SavesTheLastMoveTags_OnFourCommPods_InLandscapeAndPortrait()
@@ -1436,6 +1480,7 @@ namespace StarCartel.Tests
 
             yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-landscape.png");
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-portrait.png");
+            yield return Capture(layout, DevicePlatform.Desktop, 552f, 552, 900, "screenshot-desktop-portrait.png");
         }
 
         /// <summary>

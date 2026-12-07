@@ -493,6 +493,7 @@ namespace StarCartel.Interaction
             var inHand = Screen.View.Hand.FirstOrDefault(c => c.InstanceId == cardId);
             if (inHand != null)
             {
+                _recapClosed[Screen.Viewer.Index] = true;
                 _options = MenuFor(inHand, Screen.View);
                 _step = Step.Menu;
             }
@@ -1117,7 +1118,10 @@ namespace StarCartel.Interaction
             return recap;
         }
 
-        /// <summary>The viewer closes the Turn Recap, by a click on it or its ×; it stays closed until their next turn starts.</summary>
+        /// <summary>
+        /// The viewer closes the Turn Recap, by a click on it, its ×, or by picking up a hand card; it stays closed until their next
+        /// turn starts. Takes effect while events play too, so a Redraw or a Settings round trip does not offer it again.
+        /// </summary>
         public void DismissTurnRecap()
         {
             if (Screen.TurnRecap == null) return;

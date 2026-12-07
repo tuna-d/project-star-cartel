@@ -24,7 +24,6 @@ namespace StarCartel.Presentation
         public const string CloseLabel = "×";
 
         private const float Margin = 16f;
-        private const float GapBelowLogPill = 8f;
         private const float Padding = 16f;
         private const float AvatarSize = 28f;
         private const float RowGap = 8f;
@@ -43,6 +42,7 @@ namespace StarCartel.Presentation
 
         private TurnRecap _recap;
         private TurnRecap _drawn;
+        private TurnRecap _closed;
         private IReadOnlyList<string> _names;
 
         /// <summary>Told when the player closes the panel by a click on it or its ×, or by VIEW IN LOG.</summary>
@@ -82,8 +82,10 @@ namespace StarCartel.Presentation
         /// <summary>Offers <paramref name="recap"/> (null for none), named by <paramref name="names"/> in seat order; the same recap again changes nothing.</summary>
         public void Set(TurnRecap recap, IReadOnlyList<string> names)
         {
-            _recap = recap;
             _names = names;
+            // A recap the viewer closed stays closed when the screen is drawn again (a resize, a Settings round trip).
+            if (recap != null && ReferenceEquals(recap, _closed)) recap = null;
+            _recap = recap;
             Sync();
         }
 
@@ -120,6 +122,7 @@ namespace StarCartel.Presentation
 
         private void Dismiss()
         {
+            _closed = _recap;
             _recap = null;
             Hide();
             Dismissed?.Invoke();
@@ -129,8 +132,18 @@ namespace StarCartel.Presentation
         private void Place()
         {
             if (_rect == null || _moveLog == null) return;
-            var y = _moveLog.anchoredPosition.y - _moveLog.rect.height - GapBelowLogPill;
-            _rect.anchoredPosition = new Vector2(-Margin, y);
+            _rect.anchoredPosition = LogPillSide.Position(_moveLog, VaultColumn, Margin);
+        }
+
+        /// <summary>The Vault's area: in landscape the panel stands left of it and the LOG pill.</summary>
+        public RectTransform VaultColumn { get; set; }
+
+        /// <summary>Closes the panel now, as when a hand card is picked up; <see cref="Dismissed"/> is not told.</summary>
+        public void Close()
+        {
+            _closed = _recap;
+            _recap = null;
+            Hide();
         }
 
         /// <summary>The height <paramref name="text"/> needs at <paramref name="width"/>, wrapped; measured once by the caller.</summary>
