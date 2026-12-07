@@ -213,6 +213,7 @@ namespace StarCartel.Interaction
 
         /// <summary>The seconds of the Turn Timer the active player has used this turn.</summary>
         private float _turnTime;
+        private TurnStarted _currentTurn;
         private int _turnTimerExpirations;
 
         /// <summary>The seconds of the Turn Timer used since the last accepted command, by a discard or a decision on another player's turn.</summary>
@@ -343,6 +344,7 @@ namespace StarCartel.Interaction
             if (turnTimerSeconds < 0) throw new ArgumentOutOfRangeException(nameof(turnTimerSeconds), turnTimerSeconds, "The Turn Timer cannot be negative.");
             _turnTimer = turnTimerSeconds;
             _game = game;
+            _currentTurn = new TurnStarted(game.ActivePlayer);
             _names = playerNames ?? Enumerable.Range(0, game.PlayerCount).Select(GameSetup.DefaultName).ToArray();
             if (_names.Count != game.PlayerCount)
                 throw new ArgumentException($"Expected {game.PlayerCount} player names, got {_names.Count}.", nameof(playerNames));
@@ -1039,7 +1041,11 @@ namespace StarCartel.Interaction
         private void Show(IReadOnlyList<GameEvent> events)
         {
             RecordWinningMove(events);
-            foreach (var started in events.OfType<TurnStarted>()) _recapClosed[started.Player.Index] = false;
+            foreach (var started in events.OfType<TurnStarted>())
+            {
+                _currentTurn = started;
+                _recapClosed[started.Player.Index] = false;
+            }
             _payments.Record(events, _game.PendingDecision, ActionsToResolve);
             _playedPileOwners.Record(events);
             for (var i = 0; i < _moveLogs.Length; i++)
@@ -1772,6 +1778,7 @@ namespace StarCartel.Interaction
                 cardsToPlayFirst: cardsToPlayFirst,
                 notice: endTurnBlocked ? _notice : null,
                 endTurnRefusals: _endTurnRefusals,
+                currentTurn: _currentTurn,
                 receivedCards: received,
                 floorOnArrival: hidden ? null : FloorColumn.Of(view, viewer),
                 vaultOnArrival: vault,

@@ -327,6 +327,8 @@ namespace StarCartel.Presentation
 
         /// <summary>The design system's components, made of the fonts and rounded sprite set up in the scene.</summary>
         private UiStyle _style;
+        private TurnStarted _handTurn;
+        private readonly HashSet<PlayerId> _twoRowHands = new HashSet<PlayerId>();
 
         /// <param name="autoPlaying">Whether auto-play is on, which the badge shows.</param>
         public void Render(ScreenModel screen, bool autoPlaying)
@@ -1257,13 +1259,13 @@ namespace StarCartel.Presentation
 
         /// <summary>
         /// The hand is one circular arc: a card <paramref name="dx"/> from the middle of the fan has its centre on a circle
-        /// whose radius makes the tilt at the edge (<paramref name="halfSpan"/> away) FanTiltDegrees, and is tilted to the
+        /// whose radius makes the tilt at the edge (<paramref name="halfSpan"/> away) <paramref name="tiltDegrees"/>, and is tilted to the
         /// circle's tangent there. Returns the tilt in degrees and the centre's depth below the fan's top, downwards.
         /// </summary>
-        internal static (float Angle, float Y) FanArc(float dx, float halfSpan)
+        private static (float Angle, float Y) FanArc(float dx, float halfSpan, float tiltDegrees)
         {
             if (halfSpan <= 0f) return (0f, -FanDip);
-            var radius = halfSpan / Mathf.Sin(FanTiltDegrees * Mathf.Deg2Rad);
+            var radius = halfSpan / Mathf.Sin(tiltDegrees * Mathf.Deg2Rad);
             var sine = Mathf.Clamp(dx / radius, -1f, 1f);
             var drop = radius * (1f - Mathf.Sqrt(1f - sine * sine));
             return (-Mathf.Asin(sine) * Mathf.Rad2Deg, -FanDip + drop);
@@ -1305,7 +1307,15 @@ namespace StarCartel.Presentation
             ClearArea(handArea, held != null ? held.transform : null);
 
             var hand = screen.Hand;
-            var plan = PlanHand(hand.Count, handArea.rect.width, handArea.rect.height, IsPortrait);
+            if (_handTurn != screen.CurrentTurn)
+            {
+                _handTurn = screen.CurrentTurn;
+                _twoRowHands.Clear();
+            }
+            var layout = IsPortrait ? ScreenLayout.Portrait : ScreenLayout.Landscape;
+            if (HandRows.IsTwoRows(hand.Count, layout)) _twoRowHands.Add(screen.Viewer);
+            var plan = PlanHand(hand.Count, handArea.rect.width, handArea.rect.height, IsPortrait,
+                _twoRowHands.Contains(screen.Viewer));
             if (showsToggle) ShowAutoSortToggle(screen, toggleKept);
             ShowHandPipStrip(screen, plan.StripY);
             if (HandRaisedFor(screen)) ShowHandScrim();
