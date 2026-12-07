@@ -60,8 +60,9 @@ namespace StarCartel.Interaction
         public static ScreenLayout ForShape(float width, float height) => height > width ? ScreenLayout.Portrait : ScreenLayout.Landscape;
 
         /// <summary>
-        /// The layout of a game-screen area of this shape: the rule <see cref="Choose"/> applies to a computer's or browser's window,
-        /// so a part of the game screen agrees with the layout the screen was built for.
+        /// The layout a computer's or browser's window of this shape gets: the rule <see cref="Choose"/> applies to it. A part of the
+        /// game screen does not use it on its own: it follows the layout chosen for the device (<c>DeviceLayout.LayoutOf</c>), which
+        /// is the same answer on a computer and keeps a phone's or tablet's rule on a mobile device.
         /// </summary>
         public static ScreenLayout ForGameShape(float width, float height) =>
             width > 0f && height >= width * PortraitMinAspect ? ScreenLayout.Portrait : ScreenLayout.Landscape;

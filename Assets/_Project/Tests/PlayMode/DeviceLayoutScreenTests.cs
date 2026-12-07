@@ -1150,6 +1150,33 @@ namespace StarCartel.Tests
             AssertTheGameIsShown(2);
         }
 
+        /// <summary>
+        /// The parts of the game screen that depend on its layout (the panel under the LOG pill, the planet rim) follow the layout
+        /// the device was given: a mobile device keeps its phone rule even when held in a shape (4:3) a computer's window would
+        /// call landscape, and a narrow computer window of 552 x 900 is portrait for the whole screen.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator PartsOfThePortraitGame_FollowTheChosenLayout_OnA4To3PhoneAndANarrowDesktopWindow([Values(false, true)] bool mobile)
+        {
+            yield return Open();
+            var width = mobile ? 1080 : 552;
+            var height = mobile ? 1440 : 900;
+            yield return SimulateDevice(mobile ? DevicePlatform.Mobile : DevicePlatform.Desktop, mobile ? 360f : 552f, width, height,
+                new Rect(0f, 0f, width, height));
+
+            Assert.AreEqual(ScreenLayout.Portrait, _layout.Layout, "The device's rule picks portrait.");
+            var pill = (RectTransform)Object.FindFirstObjectByType<MoveLogView>().transform;
+            var place = LogPillSide.Position(pill, _renderer.VaultArea, 16f);
+            Assert.AreEqual(-16f, place.x, 0.01f, "The panel hangs under the LOG pill, at the screen's right edge: the portrait placement.");
+            Assert.Less(place.y, pill.anchoredPosition.y, "The panel is under the pill.");
+
+            var horizon = Object.FindFirstObjectByType<PlanetHorizon>();
+            var rim = (RectTransform)horizon.transform.Find("Planet rim");
+            var sprite = rim.GetComponent<Image>().sprite;
+            Assert.AreEqual(PlanetHorizon.RimSize(((RectTransform)horizon.transform).rect.size, sprite, ScreenLayout.Portrait).x, rim.sizeDelta.x, 0.5f,
+                "The planet rim is drawn for the portrait layout.");
+        }
+
         [UnityTest]
         public IEnumerator ResizingAWebWindow_SwitchesTheLayoutLive_AndTheGameKeepsWorking()
         {

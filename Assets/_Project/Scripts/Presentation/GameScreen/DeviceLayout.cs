@@ -54,6 +54,16 @@ namespace StarCartel.Presentation
 
         public GameAreas Areas => areas;
 
+        /// <summary>
+        /// The layout of the game screen that <paramref name="part"/> is a part of, so a part placed for a layout agrees with the one
+        /// <see cref="LayoutRule.Choose"/> picked for the device (a tablet held portrait keeps its rule). A part outside any game screen
+        /// (the splash, a test) goes by the shape of its area, with the rule a computer's window follows.
+        /// </summary>
+        public static ScreenLayout LayoutOf(Component part, float width, float height) =>
+            part != null && part.GetComponentInParent<DeviceLayout>(true) is DeviceLayout device
+                ? device.Layout
+                : LayoutRule.ForGameShape(width, height);
+
         private void Awake() => Refresh();
 
         private void OnDestroy()
