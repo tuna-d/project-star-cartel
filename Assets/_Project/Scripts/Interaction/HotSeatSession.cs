@@ -118,6 +118,12 @@ namespace StarCartel.Interaction
         /// <summary>The player whose payment the Turn Timer is making now, while it is submitted; otherwise null.</summary>
         private PlayerId? _timedOutPayer;
 
+        /// <summary>
+        /// The Human Player who answered something that was done to them (a payment, a steal or swap let through) and keeps the
+        /// screen while its events play, so their Action Summary shows before the Handoff Screen passes it on; null otherwise.
+        /// </summary>
+        private PlayerId? _answeredAtScreen;
+
         /// <summary>The queue of events the screen is still to play, as the viewer may see them; input is locked until it is empty.</summary>
         private IReadOnlyList<GameEvent> _eventsToPlay;
         // An event can wait for a different viewer's Handoff Screen. Keep its line with the event until it is released.
@@ -431,9 +437,11 @@ namespace StarCartel.Interaction
         /// <summary>
         /// The player the screen is for: the Human Player a decision waits on; while it waits on an AI Player, the Human
         /// Player at the screen, or the first one before anyone is; in the Spectator View, the player whose turn it is; the
-        /// first winner once the game is over. While the Handoff Screen is shown, the one it waits for.
+        /// first winner once the game is over. While the Handoff Screen is shown, the one it waits for. While the events
+        /// of their own answer play (<see cref="_answeredAtScreen"/>), the Human Player who gave it.
         /// </summary>
         private PlayerId Viewer => _game.Outcome?.Winners[0]
+            ?? _answeredAtScreen
             ?? (Spectating ? _game.ActivePlayer : WaitingOnAI != null ? _atScreen ?? _firstHuman.Value : Decider);
 
         /// <summary>
@@ -933,6 +941,7 @@ namespace StarCartel.Interaction
             if (_eventsToPlay.Count == 0) return;
             _eventsToPlay = NoEvents;
             _alertsToPlay.Clear();
+            _answeredAtScreen = null;
             Refresh();
         }
 
@@ -1040,6 +1049,8 @@ namespace StarCartel.Interaction
             RecordWinningMove(events);
             foreach (var started in events.OfType<TurnStarted>()) _recapClosed[started.Player.Index] = false;
             _payments.Record(events, _game.PendingDecision, ActionsToResolve);
+            _answeredAtScreen = null;
+            _answeredAtScreen = HumanWhoseAnswerIsSummarised(events);
             _playedPileOwners.Record(events);
             for (var i = 0; i < _moveLogs.Length; i++)
             {
@@ -1055,6 +1066,20 @@ namespace StarCartel.Interaction
             for (var i = 0; i < _unseenEvents.Length; i++)
                 if (hidden || i != Viewer.Index) _unseenEvents[i].AddRange(events);
             if (!hidden) Enqueue(SeenByViewer(events));
+        }
+
+        /// <summary>
+        /// The Human Player at the screen when <paramref name="events"/> have an Action Summary for them, while the game is
+        /// about to pass the screen to another Human Player: the answer they just gave (letting a steal or swap through,
+        /// paying) happened to them, so they see it play and its summary first, as with an AI Player in the other seats.
+        /// Null otherwise, and in the Spectator View, with open hands, and with the Action Summary setting off.
+        /// </summary>
+        private PlayerId? HumanWhoseAnswerIsSummarised(IReadOnlyList<GameEvent> events)
+        {
+            if (!_actionSummaryOn || _openHands || Spectating || _isTutorialGame || _game.Outcome != null || _atScreen is not { } answerer
+                || IsAI(answerer) || Viewer == answerer)
+                return null;
+            return ActionSummaries.Of(SeenBy(answerer, events), answerer, _names, _payments, 0).Count > 0 ? answerer : (PlayerId?)null;
         }
 
         /// <summary><paramref name="events"/> as the viewer may see them; in the Spectator View, as they happened.</summary>
@@ -1684,7 +1709,7 @@ namespace StarCartel.Interaction
             _moves = inputLocked || hidden ? null : OpenMoves(_game.LegalMoves());
             var winningHint = WinningHint.Of(view, viewer, hidden ? NoHandCards : view.Hand, _moves);
             // An AI Player's decision is theirs to answer: the viewer gets no panel for it.
-            var decision = hidden || waitingOnAI != null ? null : view.PendingDecision;
+            var decision = hidden || waitingOnAI != null || _answeredAtScreen != null ? null : view.PendingDecision;
 
             var discard = _moves?.Discard;
             var payment = PaymentToMake;
@@ -1705,7 +1730,7 @@ namespace StarCartel.Interaction
                 : (IReadOnlyCollection<StarSystemId>)NoSystems;
             var canSelectUnassigned = choosing && _targets.Any(t => t.Unassigned);
             var moveLog = PlayedMoveLog(viewer, hidden);
-            _timed = Timed(hidden);
+            _timed = Timed(hidden || _answeredAtScreen != null);
             var tip = TipToShow(view, viewer, hidden, playing, shieldsWindow, payment != null);
 
             var ledgersToPlay = hidden ? null : _payments.LedgersOf(_eventsToPlay);

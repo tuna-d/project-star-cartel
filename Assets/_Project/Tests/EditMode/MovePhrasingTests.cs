@@ -88,6 +88,37 @@ namespace StarCartel.Tests
                 TagOf(new ActionPlayed(P2, invasion), new ShieldDecisionRequired(P1, invasionAction)));
         }
 
+        /// <summary>The events GameCore emits when P1 (Vex) plays <paramref name="action"/> against P0's Andromeda and P0 lets it through, in two steps: the play, then the answer.</summary>
+        private static (GameEvent[] Played, GameEvent[] LetThrough) ARealActionLetThrough(CardDefinition action)
+        {
+            var game = GameWhere(new[] { Andromeda, Andromeda }, new[] { action, Draco });
+            var first = InHand(game, P0, Andromeda).InstanceId;
+            GameAssert.Accepted(game, new PlacePlanet(P0, first, StarSystemId.Andromeda));
+            GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, Andromeda).InstanceId, StarSystemId.Andromeda));
+            GameAssert.Accepted(game, new EndTurn(P0));
+            var given = InHand(game, P1, Draco).InstanceId;
+            GameAssert.Accepted(game, new PlacePlanet(P1, given, StarSystemId.Draco));
+            var actionId = InHand(game, P1, action).InstanceId;
+            var play = action == SpySatellite ? new PlaySpySatellite(P1, actionId, first) : (Command)new PlayPlanetSwap(P1, actionId, given, first);
+            var played = game.Execute(play).Events.ToArray();
+            var letThrough = game.Execute(new DeclineShields(P0)).Events.ToArray();
+            return (played, letThrough);
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void ATagKeepsItsTarget_WhenTheAnswerIsPlayedAfterTheAction(bool spy)
+        {
+            var (played, letThrough) = ARealActionLetThrough(spy ? SpySatellite : PlanetSwap);
+            var expected = spy ? "SPY SATELLITE → YOU" : "PLANET SWAP → YOU";
+
+            var afterPlay = Viewer().LastMoveTags(played)[P1];
+            var afterAnswer = Viewer().LastMoveTags(played.Concat(letThrough))[P1];
+
+            Assert.AreEqual(expected, afterPlay);
+            Assert.AreEqual(expected, afterAnswer, "The events: " + string.Join(", ", played.Concat(letThrough).Select(e => e.GetType().Name)));
+        }
+
         [Test]
         public void APlanetPlacedInAStarSystem_IsTaggedWithTheStarSystem()
         {

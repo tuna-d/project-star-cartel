@@ -86,6 +86,103 @@ namespace StarCartel.Tests
             Assert.AreEqual(expected, session.Screen.SummariesToPlay.Single().BeforeAfter);
         }
 
+        /// <summary>Ada (P0) holds two Andromeda planets on her table; Vex (P1, an AI Player) holds the <paramref name="actionCard"/> and a Draco, on Vex's turn.</summary>
+        private static HotSeatSession AdaWithPlanetsAgainstVexWithAnAction(CardDefinition actionCard)
+        {
+            var game = GameWhere(new[] { Andromeda, Andromeda }, new[] { actionCard, Draco });
+            GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, Andromeda).InstanceId, StarSystemId.Andromeda));
+            GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, Andromeda).InstanceId, StarSystemId.Andromeda));
+            GameAssert.Accepted(game, new EndTurn(P0));
+            GameAssert.Accepted(game, new PlacePlanet(P1, InHand(game, P1, Draco).InstanceId, StarSystemId.Draco));
+            return HotSeatSession.Start(game, Names, seats: new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer });
+        }
+
+        /// <summary>Lets Vex decide, finishing the playback of what it plays, until Ada is asked to let an action through.</summary>
+        private static void UntilAdaIsAskedToLetItThrough(HotSeatSession session)
+        {
+            for (var i = 0; i < 20 && !session.Screen.CanAcceptAction; i++)
+            {
+                if (session.Screen.EventsToPlay.Count > 0) session.PlaybackFinished();
+                else session.StepAI();
+            }
+            Assert.IsTrue(session.Screen.CanAcceptAction, "Vex was expected to play the action against Ada.");
+            if (session.Screen.EventsToPlay.Count > 0) session.PlaybackFinished();
+        }
+
+        [Test]
+        public void ASteal_LetThroughAfterTheAIPlayedIt_HasItsSummary()
+        {
+            var session = AdaWithPlanetsAgainstVexWithAnAction(SpySatellite);
+            UntilAdaIsAskedToLetItThrough(session);
+
+            session.AcceptAction();
+
+            var summary = session.Screen.SummariesToPlay.Single();
+            Assert.AreEqual(P1, summary.Actor);
+            StringAssert.Contains("stole your", summary.Text);
+        }
+
+        [Test]
+        public void ASteal_AgainstAViewerWhoSitsSecond_LetThroughAfterTheAIPlayedIt_HasItsSummary()
+        {
+            var game = GameWhere(new[] { SpySatellite, Draco }, new[] { Andromeda, Andromeda });
+            GameAssert.Accepted(game, new EndTurn(P0));
+            GameAssert.Accepted(game, new PlacePlanet(P1, InHand(game, P1, Andromeda).InstanceId, StarSystemId.Andromeda));
+            GameAssert.Accepted(game, new PlacePlanet(P1, InHand(game, P1, Andromeda).InstanceId, StarSystemId.Andromeda));
+            GameAssert.Accepted(game, new EndTurn(P1));
+            var session = HotSeatSession.Start(game, new[] { "Vex", "Ada" }, seats: new[] { SeatKind.AIPlayer, SeatKind.HumanPlayer });
+            UntilAdaIsAskedToLetItThrough(session);
+
+            session.AcceptAction();
+
+            var summary = session.Screen.SummariesToPlay.Single();
+            Assert.AreEqual(P0, summary.Actor);
+            StringAssert.Contains("stole your", summary.Text);
+        }
+
+        /// <summary>A hot-seat game of two Human Players: Ada (P0) holds two Andromeda Planets, Vex (P1) played the action card against the first on their turn, and Ada is at the screen to answer it.</summary>
+        private static HotSeatSession HotSeatWhereVexPlayedAnActionAgainstAda(ActionType action)
+        {
+            var actionCard = action == ActionType.SpySatellite ? SpySatellite : PlanetSwap;
+            var game = GameWhere(new[] { Andromeda, Andromeda }, new[] { actionCard, Draco });
+            var first = InHand(game, P0, Andromeda).InstanceId;
+            GameAssert.Accepted(game, new PlacePlanet(P0, first, StarSystemId.Andromeda));
+            GameAssert.Accepted(game, new PlacePlanet(P0, InHand(game, P0, Andromeda).InstanceId, StarSystemId.Andromeda));
+            GameAssert.Accepted(game, new EndTurn(P0));
+            var given = InHand(game, P1, Draco).InstanceId;
+            GameAssert.Accepted(game, new PlacePlanet(P1, given, StarSystemId.Draco));
+            var actionId = InHand(game, P1, actionCard).InstanceId;
+            GameAssert.Accepted(game, action == ActionType.SpySatellite
+                ? new PlaySpySatellite(P1, actionId, first)
+                : (Command)new PlayPlanetSwap(P1, actionId, given, first));
+            var session = HotSeatSession.Start(game, Names, seats: new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer });
+            session.ConfirmHandoff();
+            session.PlaybackFinished();
+            Assert.IsTrue(session.Screen.CanAcceptAction, "Ada is asked whether to let the action through.");
+            return session;
+        }
+
+        [TestCase(ActionType.SpySatellite, "stole your", "Your Andromeda 2/3 → 1/3 · Vex's 0/3 → 1/3")]
+        [TestCase(ActionType.PlanetSwap, "swapped your", "Your Andromeda 2/3 → 1/3 · Your Draco 0/2 → 1/2")]
+        public void InHotSeat_AnActionLetThrough_IsSummarisedOnTheVictimsScreenBeforeThePassing(ActionType action, string text, string beforeAfter)
+        {
+            var session = HotSeatWhereVexPlayedAnActionAgainstAda(action);
+
+            session.AcceptAction();
+
+            Assert.IsFalse(session.Screen.ShowsHandoffScreen, "Ada watches the action resolve before the screen is passed on.");
+            Assert.AreEqual(P0, session.Screen.Viewer);
+            var summary = session.Screen.SummariesToPlay.Single();
+            Assert.AreEqual(P1, summary.Actor);
+            StringAssert.Contains(text, summary.Text);
+            Assert.AreEqual(beforeAfter, summary.BeforeAfter);
+
+            session.PlaybackFinished();
+
+            Assert.IsTrue(session.Screen.ShowsHandoffScreen, "Once it has played, the screen is passed on to Vex.");
+            Assert.AreEqual(P1, session.Screen.Viewer);
+        }
+
         /// <summary>Plays out Vex's Bounty and pays it with the whole Vault.</summary>
         private static void AdaPaysTheBounty(HotSeatSession session)
         {

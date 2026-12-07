@@ -19,11 +19,13 @@ namespace StarCartel.Tests
     {
         private Mouse _mouse;
         private bool _reduceMotion;
+        private bool _actionSummaryOn;
 
         [SetUp]
         public void RememberSettings()
         {
             _reduceMotion = GameLaunch.Settings.ReduceMotion;
+            _actionSummaryOn = GameLaunch.Settings.ActionSummaryOn;
         }
 
         [TearDown]
@@ -31,6 +33,7 @@ namespace StarCartel.Tests
         {
             GameLaunch.Setup = null;
             GameLaunch.Settings.ReduceMotion = _reduceMotion;
+            GameLaunch.Settings.ActionSummaryOn = _actionSummaryOn;
         }
 
         private static ActionSummary Summary(string text, int logIndex, int cards = 2, string beforeAfter = null)
@@ -232,6 +235,56 @@ namespace StarCartel.Tests
             Assert.AreEqual(actionSummaryOn, Renderer.SummaryCard.IsOpen);
             Assert.AreEqual(actionSummaryOn, Renderer.SummaryCard.Shown != null);
         }
+
+        /// <summary>Ada (P0, the Human Player) holds two Andromeda Planets she places before ending her turn; Vex (P1, an AI Player) holds the <paramref name="action"/> and a Draco Planet.</summary>
+        private static Scenario VexActsAgainstAda(ActionType action)
+        {
+            var deck = DeckFactory.CreateDeck().ToList();
+            var andromedas = deck.Where(c => c.Id == "planet.andromeda").Take(2).ToArray();
+            var actionCard = deck.First(c => c.ActionType == action);
+            var draco = deck.First(c => c.Id == "planet.draco");
+            foreach (var card in andromedas.Append(actionCard).Append(draco)) deck.Remove(card);
+            deck.Insert(0, andromedas[0]);
+            deck.Insert(1, actionCard);
+            deck.Insert(2, andromedas[1]);
+            deck.Insert(3, draco);
+            return new Scenario("Vex acts against Ada", "Vex plays an action against Ada.", 2, deck, new System.Func<Game, Command>[]
+            {
+                game => new PlacePlanet(new PlayerId(0), game.ViewFor(new PlayerId(0)).Hand.First(c => c.Definition.Id == "planet.andromeda").InstanceId, StarSystemId.Andromeda),
+                game => new PlacePlanet(new PlayerId(0), game.ViewFor(new PlayerId(0)).Hand.First(c => c.Definition.Id == "planet.andromeda").InstanceId, StarSystemId.Andromeda),
+                game => new EndTurn(new PlayerId(0)),
+            });
+        }
+
+        [UnityTest]
+        public IEnumerator ASteal_LetThroughByTheViewer_ShowsItsSummaryCard([Values(false, true)] bool tips, [Values(false, true)] bool reduceMotion)
+        {
+            GameLaunch.Settings.ReduceMotion = reduceMotion;
+            GameLaunch.Settings.ActionSummaryOn = true;
+            var tipsWereOn = GameLaunch.Settings.Tips.On;
+            GameLaunch.Settings.Tips.On = tips;
+            GameLaunch.Setup = new GameSetup(VexActsAgainstAda(ActionType.SpySatellite), new[] { "Ada", "Vex" },
+                seats: new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer });
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return null;
+            yield return null;
+            yield return PlayModeWait.Until(() => LetItThroughButton() != null, "the Shields Window to ask Ada");
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+            yield return PlayModeWait.Until(() => !playback.IsPlaying, "the playback to end");
+
+            LetItThroughButton().onClick.Invoke();
+
+            yield return PlayModeWait.Until(() => Renderer.SummaryCard.IsOpen, "the Action Summary of the steal to slide in");
+            var shown = Renderer.SummaryCard.Shown;
+            StringAssert.Contains("stole your", shown.Text);
+            yield return new WaitForSecondsRealtime(3f);
+            Assert.AreSame(shown, Renderer.SummaryCard.Shown, "The summary holds its five seconds.");
+            Assert.IsTrue(Renderer.SummaryCard.IsOpen);
+            GameLaunch.Settings.Tips.On = tipsWereOn;
+        }
+
+        private static Button LetItThroughButton() => Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
+            .FirstOrDefault(b => b.isActiveAndEnabled && b.interactable && b.LabelText() == "LET IT THROUGH");
 
         private static Button ViewInLogButton() => Renderer.SummaryCard.Rect.GetComponentsInChildren<Button>()
             .First(b => b.isActiveAndEnabled && b.LabelText() == SummaryCardView.ViewInLogLabel);
