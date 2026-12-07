@@ -854,7 +854,18 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator SavesCrowdedLandscapePaymentAt130Percent()
+        public IEnumerator SavesCrowdedLandscapePaymentAt130Percent() =>
+            SaveCrowdedPaymentAt130Percent(DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-594-crowded-payment-landscape.png");
+
+        [UnityTest]
+        public IEnumerator SavesCrowdedPortraitPaymentAt130Percent([Values(false, true)] bool narrowDesktop)
+        {
+            return narrowDesktop
+                ? SaveCrowdedPaymentAt130Percent(DevicePlatform.Desktop, 552f, 552, 900, "screenshot-595-crowded-payment-552x900.png")
+                : SaveCrowdedPaymentAt130Percent(DevicePlatform.Mobile, 360f, 720, 1280, "screenshot-595-crowded-payment-720x1280.png");
+        }
+
+        private IEnumerator SaveCrowdedPaymentAt130Percent(DevicePlatform platform, float dp, int width, int height, string filename)
         {
             _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
             var previousTextSize = GameLaunch.Settings.TextSize;
@@ -869,7 +880,7 @@ namespace StarCartel.Tests
                 var layout = Object.FindFirstObjectByType<DeviceLayout>();
                 var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
                 var screen = ValueStackScreenTests.CrowdedLandscape();
-                yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-594-crowded-payment-landscape.png",
+                yield return Capture(layout, platform, dp, width, height, filename,
                     () => renderer.Render(screen, false), ready: () => renderer.Ledger?.ViewerRow != null && !renderer.PaymentMotionPlaying);
             }
             finally

@@ -1218,7 +1218,7 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>A Vault or Table card follows the pointer, then returns to its place and reports its drop.</summary>
-        private void EnableAssetDrag(ScreenModel screen, CardView view, Card card)
+        private void EnableAssetDrag(ScreenModel screen, CardView view, Card card, ScrollRect touchScroll = null)
         {
             var rect = (RectTransform)view.transform;
             var home = rect.anchoredPosition;
@@ -1252,7 +1252,7 @@ namespace StarCartel.Presentation
             }, () =>
             {
                 Lights.LightUp(offers);
-            });
+            }, touchScroll);
         }
 
         /// <summary>

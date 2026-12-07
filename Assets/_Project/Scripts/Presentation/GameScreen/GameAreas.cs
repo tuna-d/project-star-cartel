@@ -61,8 +61,7 @@ namespace StarCartel.Presentation
         public const float PortraitHandTopShare = 0.75f, PortraitHandTopOffset = -572f;
 
         /// <summary>
-        /// The share the hand area takes while the viewer has raised it with the HAND button: its bottom lies higher, so its top is capped
-        /// to stay under the Payment Ledger's foot on the shortest phone (<see cref="PortraitLedgerTop"/> plus the Ledger's height is 784 px from the top of 1280).
+        /// The share the hand area takes while the viewer has raised it with the HAND button.
         /// </summary>
         private const float PortraitRaisedHandShare = 0.36f;
 
@@ -196,8 +195,11 @@ namespace StarCartel.Presentation
         private static float LandscapePaymentTableHeight =>
             DeviceLayout.LandscapeReference.y - LandscapePaymentTableTop - (HandButtonBottom + HandButtonHeight + HandButtonGap);
 
-        /// <summary>The Table in portrait while the viewer pays: from under the Ledger down to above the Vault icon in the corner.</summary>
-        private const float PortraitPaymentTableTop = PortraitLedgerTop + 380f + 16f;
+        /// <summary>The paying viewer's Ledger starts below the top row of controls, in the space normally used by the Comm Pods.</summary>
+        internal const float PortraitPayingLedgerTop = 80f;
+
+        /// <summary>The Table in portrait while the viewer pays: from under the Ledger down to the bottom controls.</summary>
+        private const float PortraitPaymentTableTop = PortraitPayingLedgerTop + 380f + 16f;
         private static readonly Vector2 PortraitPaymentVaultSize = new Vector2(112f, 104f);
         private static float PortraitPaymentTableBottom => HandButtonBottom + HandButtonHeight + HandButtonGap;
 
@@ -223,6 +225,15 @@ namespace StarCartel.Presentation
             // While the viewer pays, the Floor lies below the Ledger, so no status line drop applies there.
             var portraitPayment = layout == ScreenLayout.Portrait && viewerPays;
             piles.gameObject.SetActive(!portraitPayment);
+            opponents.gameObject.SetActive(!portraitPayment);
+            middle.gameObject.SetActive(!portraitPayment);
+            vault.gameObject.SetActive(!portraitPayment);
+            if (layout == ScreenLayout.Portrait)
+            {
+                var controlsTop = portraitPayment ? PortraitCommPodsTop : PortraitPauseTop;
+                Ui.Place(pause, ControlsMargin, controlsTop, PauseSize, PauseSize);
+                TopRight(moveLog, ControlsMargin, controlsTop, MoveLogWidth, MoveLogHeight);
+            }
             endTurn.gameObject.SetActive(!portraitPayment || timed);
             if (portraitPayment && timed)
                 Bottom(endTurn, new Vector2(1f, 0f), new Vector2(-16f, 140f), new Vector2(152f, 120f));
@@ -232,8 +243,7 @@ namespace StarCartel.Presentation
             {
                 if (viewerPays)
                 {
-                    // The Table lies under the Ledger down to the foot of the screen, the Vault icon small in its corner (a
-                    // last row of four columns would be the only one to meet it); the hand sinks off the screen.
+                    // The Table lies between the Ledger and the bottom controls; the hand sinks off the screen.
                     table.anchorMin = Vector2.zero;
                     table.anchorMax = Vector2.one;
                     table.pivot = new Vector2(0.5f, 0.5f);

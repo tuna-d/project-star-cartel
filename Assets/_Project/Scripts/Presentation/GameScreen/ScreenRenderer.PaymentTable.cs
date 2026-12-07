@@ -50,6 +50,9 @@ namespace StarCartel.Presentation
     {
         private const float PaymentCardScaleLandscape = 0.85f;
         private const float PaymentCardScalePortrait = 0.65f;
+        private const float PortraitPaymentStackMinScale = 0.50f;
+        private const float PortraitPaymentPlanetMinScale = 0.60f;
+        private const float PaymentScrollbarWidth = 8f;
 
         /// <summary>The caption's band above the columns (card pixels).</summary>
         private const float PaymentCaptionBand = 34f;
@@ -69,6 +72,8 @@ namespace StarCartel.Presentation
 
         private readonly List<RectTransform> _paymentStacks = new List<RectTransform>();
         private RectTransform _paymentVaultColumn;
+        private ScrollRect _paymentPlanetScroll;
+        private (PlayerId Viewer, int Demand) _paymentPlanetScrollFor;
 
         /// <summary>The Value Stacks of the Vault laid out under the Payment Ledger, from the highest Cash Value; empty while the viewer does not pay.</summary>
         public IReadOnlyList<RectTransform> PaymentVaultStacks => _paymentStacks;
@@ -77,7 +82,7 @@ namespace StarCartel.Presentation
         public RectTransform PaymentVaultColumn => _paymentVaultColumn != null ? _paymentVaultColumn : null;
 
         /// <summary>Lays the viewer's whole Table out in <paramref name="floor"/> for them to pick the cards they pay with.</summary>
-        private void ShowPaymentTable(ScreenModel screen, RectTransform floor, ScreenLayout layout)
+        private void ShowPaymentTable(ScreenModel screen, RectTransform floor, ScreenLayout layout, float scrollOffset)
         {
             var width = tableArea.rect.width;
             var height = tableArea.rect.height;
@@ -101,29 +106,96 @@ namespace StarCartel.Presentation
             var room = height - head;
             var mostSlots = columns.Count == 0 ? 1 : columns.Max(c => Mathf.Max(1, c.Stack.Count));
             // Keep the Value Stacks sized from the original tray budget. The extra landscape room goes to the Planet Groups.
-            var sharedRoom = layout != ScreenLayout.Portrait && columns.Count > 0 ? room - GameAreas.LandscapePaymentPlanetRoom : room;
-            var stackRow = stacks.Count == 0 ? 0f : columns.Count == 0 ? room
-                : SplitPaymentRows(floor, stacks, columns.Count, mostSlots, layout, width, sharedRoom);
-            var planetRow = room - stackRow;
+            var portrait = layout == ScreenLayout.Portrait;
+            var stackRow = 0f;
 
             if (stacks.Count > 0)
             {
+                var fontSize = (portrait ? FloorLabelHeightPortrait : FloorLabelHeightLandscape) * FloorNameTypeShare;
+                var pickedLine = Mathf.Ceil(MeasuredHeight(boldFont, fontSize, floor, "99 picked"));
+                if (columns.Count == 0) stackRow = room;
+                else if (portrait)
+                {
+                    var depth = Mathf.Min(stacks.Max(s => s.Count) - 1, PaymentStackDepth);
+                    stackRow = 2f * FloorPadding + FloorLabelHeightPortrait + FloorLabelGap + ChosenLift + pickedLine
+                        + PortraitPaymentStackMinScale * (CardHeight + depth * PaymentStackStep);
+                }
+                else
+                    stackRow = SplitPaymentRows(stacks, columns.Count, mostSlots, layout, width,
+                        room - GameAreas.LandscapePaymentPlanetRoom, pickedLine);
+
                 var held = Ui.Text("Vault total", floor, boldFont, Tokens.Type.Caption, CardPalette.Crystal, TextAlignmentOptions.Right,
                     "VAULT " + Crystals.Format(stacks.Sum(s => s.CashValue * s.Count)));
                 held.characterSpacing = 3f;
                 held.raycastTarget = false;
                 Ui.Place(held.rectTransform, 2f * FloorPadding + 4f, FloorPadding, width - 4f * FloorPadding, PaymentCaptionBand - FloorPadding);
-                _paymentVaultColumn = ShowVaultStacks(screen, floor, stacks, layout, width, head, stackRow);
+                _paymentVaultColumn = ShowVaultStacks(screen, floor, stacks, layout, width, head, stackRow, pickedLine);
             }
             if (columns.Count == 0) return;
-            var geometry = FloorGeometry.ForPayment(layout, columns.Count, mostSlots, width, planetRow);
+            var planetTop = head + stackRow;
+            var planetRoom = height - planetTop;
+            var minimumScale = portrait ? PortraitPaymentPlanetMinScale : 0f;
+            var geometry = FloorGeometry.ForPayment(layout, columns.Count, mostSlots, width, planetRoom, minimumScale);
+            var rowCount = PaymentTableGrid.CellOf(0, columns.Count, layout).Rows;
+            var contentHeight = geometry.RowTop(rowCount - 1) + geometry.RowHeight + FloorPadding;
+            if (portrait && contentHeight > planetRoom + 0.01f)
+            {
+                var viewportWidth = width - 2f * PaymentScrollbarWidth;
+                geometry = FloorGeometry.ForPayment(layout, columns.Count, mostSlots, viewportWidth, planetRoom, minimumScale);
+                contentHeight = geometry.RowTop(rowCount - 1) + geometry.RowHeight + FloorPadding;
+                floor = ShowPaymentPlanetScroll(screen, floor, planetTop, width, viewportWidth, planetRoom, contentHeight, scrollOffset);
+                width = viewportWidth;
+                planetTop = 0f;
+            }
             for (var i = 0; i < columns.Count; i++)
             {
                 var cell = PaymentTableGrid.CellOf(i, columns.Count, layout);
                 var centreX = width / 2f + (cell.Column - (cell.Columns - 1) / 2f) * geometry.Pitch;
-                var top = head + stackRow + geometry.RowTop(cell.Row);
+                var top = planetTop + geometry.RowTop(cell.Row);
                 _floorColumns.Add(ShowColumn(screen, floor, columns[i], geometry, centreX, top, paying: true));
             }
+        }
+
+        /// <summary>Keep the same cards in view when picking or returning a card redraws the current payment.</summary>
+        private float PaymentPlanetScrollOffset(ScreenModel screen)
+        {
+            var scroll = _paymentPlanetScroll;
+            _paymentPlanetScroll = null;
+            if (scroll == null || !scroll.isActiveAndEnabled || !screen.ViewerPays
+                || _paymentPlanetScrollFor != (screen.Viewer, screen.Ledger.DemandId)) return 0f;
+            return scroll.content.anchoredPosition.y;
+        }
+
+        private RectTransform ShowPaymentPlanetScroll(ScreenModel screen, RectTransform floor, float top, float width,
+            float viewportWidth, float height, float contentHeight, float scrollOffset)
+        {
+            var image = Ui.Panel("Planet viewport", floor, Color.clear);
+            image.raycastTarget = true;
+            var viewport = Ui.Place(image.rectTransform, 0f, top, viewportWidth, height);
+            viewport.gameObject.AddComponent<RectMask2D>();
+            var content = Ui.Place(Ui.Rect("Planet contents", viewport), 0f,
+                -Mathf.Clamp(scrollOffset, 0f, contentHeight - height), viewportWidth, contentHeight);
+
+            var track = Ui.Panel("Planet scrollbar", floor, Tokens.Colors.SurfaceRaised);
+            track.raycastTarget = true;
+            Ui.Place(track.rectTransform, width - PaymentScrollbarWidth - FloorPadding / 2f, top, PaymentScrollbarWidth, height);
+            var handle = Ui.Panel("Handle", track.transform, Tokens.Colors.Accent);
+            Ui.Stretch(handle.rectTransform);
+            var bar = track.gameObject.AddComponent<Scrollbar>();
+            bar.handleRect = handle.rectTransform;
+            bar.targetGraphic = handle;
+            bar.direction = Scrollbar.Direction.BottomToTop;
+
+            var scroll = viewport.gameObject.AddComponent<ScrollRect>();
+            scroll.viewport = viewport;
+            scroll.content = content;
+            scroll.horizontal = false;
+            scroll.movementType = ScrollRect.MovementType.Clamped;
+            scroll.scrollSensitivity = 40f;
+            scroll.verticalScrollbar = bar;
+            _paymentPlanetScroll = scroll;
+            _paymentPlanetScrollFor = (screen.Viewer, screen.Ledger.DemandId);
+            return content;
         }
 
         /// <summary>
@@ -134,7 +206,7 @@ namespace StarCartel.Presentation
         /// All stacks share one scale and stay in one row, in portrait too. Returns the row, "Column Vault".
         /// </summary>
         private RectTransform ShowVaultStacks(ScreenModel screen, RectTransform floor, IReadOnlyList<VaultStack> stacks, ScreenLayout layout,
-            float width, float top, float rowHeight)
+            float width, float top, float rowHeight, float pickedLine)
         {
             var portrait = layout == ScreenLayout.Portrait;
             var labelHeight = portrait ? FloorLabelHeightPortrait : FloorLabelHeightLandscape;
@@ -142,9 +214,7 @@ namespace StarCartel.Presentation
             var count = stacks.Count;
             var deepest = Mathf.Min(stacks.Max(s => s.Count) - 1, PaymentStackDepth);
 
-            // The room under a stack for "N picked" is as tall as that text at the type scale.
             var fontSize = labelHeight * FloorNameTypeShare;
-            var pickedLine = Mathf.Ceil(MeasuredHeight(boldFont, fontSize, floor, "99 picked"));
             var scale = StackScale(stacks, layout, width, rowHeight, pickedLine);
             var cardWidth = CardWidth * scale;
             var gap = count > 1 ? Mathf.Clamp((width - 2f * FloorPadding - count * cardWidth) / (count - 1), FloorMinColumnGap, cardWidth / 3f) : 0f;
@@ -223,11 +293,8 @@ namespace StarCartel.Presentation
         /// Planet card <see cref="PaymentPlanetOverStack"/> times the size of a stack's, so that neither row is squeezed to nothing by the other
         /// and the Planet Groups never shrink with the Vault. Found by bisection: more room for the stacks only ever grows them and shrinks the Planets.
         /// </summary>
-        private float SplitPaymentRows(RectTransform floor, IReadOnlyList<VaultStack> stacks, int columns, int mostSlots, ScreenLayout layout, float width, float room)
+        private static float SplitPaymentRows(IReadOnlyList<VaultStack> stacks, int columns, int mostSlots, ScreenLayout layout, float width, float room, float pickedLine)
         {
-            var portrait = layout == ScreenLayout.Portrait;
-            var fontSize = (portrait ? FloorLabelHeightPortrait : FloorLabelHeightLandscape) * FloorNameTypeShare;
-            var pickedLine = Mathf.Ceil(MeasuredHeight(boldFont, fontSize, floor, "99 picked"));
             float Gap(float stackRow) => StackScale(stacks, layout, width, stackRow, pickedLine) * PaymentPlanetOverStack
                 - FloorGeometry.ForPayment(layout, columns, mostSlots, width, room - stackRow).Scale;
             float low = 0f, high = room;
@@ -313,7 +380,7 @@ namespace StarCartel.Presentation
             }
             else if (!screen.SelectableCards.Contains(id)) Dim(view.gameObject);
             if (!screen.SelectableCards.Contains(id)) return;
-            EnableAssetDrag(screen, view, card);
+            EnableAssetDrag(screen, view, card, view.GetComponentInParent<ScrollRect>());
             if (!screen.ChosenCards.Contains(id))
                 view.gameObject.AddComponent<PaymentCardHover>().Init("+" + Crystals.Format(card.Definition.CashValue), boldFont, CardPalette.Crystal, CardWidth, CardHeight, roomAbove);
         }

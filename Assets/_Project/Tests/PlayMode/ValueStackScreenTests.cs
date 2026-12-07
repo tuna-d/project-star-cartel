@@ -9,6 +9,7 @@ using StarCartel.Presentation;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem.UI;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
 using Object = UnityEngine.Object;
@@ -39,7 +40,7 @@ namespace StarCartel.Tests
             if (_layout != null) _layout.StopSimulating();
         }
 
-        private IEnumerator Open(bool portrait)
+        private IEnumerator Open(bool portrait, bool narrowDesktop = false, int portraitHeight = 1560)
         {
             GameLaunch.Settings.ReduceMotion = true;
             GameLaunch.Setup = new GameSetup(2, seed: 7UL);
@@ -48,12 +49,12 @@ namespace StarCartel.Tests
             _renderer = Object.FindFirstObjectByType<ScreenRenderer>();
             var canvas = _layout.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.WorldSpace;
-            var width = portrait ? 720 : 1920;
+            var width = narrowDesktop ? 552 : portrait ? 720 : 1920;
             // A phone as tall as today's are (1080 x 2340, as the screenshot tool draws it): two rows of Planet Groups under the stacks need the room.
-            var height = portrait ? 1560 : 1080;
+            var height = narrowDesktop ? 900 : portrait ? portraitHeight : 1080;
             var layoutVersion = _layout.Version;
             var draws = _renderer.DrawCount;
-            _layout.Simulate(portrait ? DevicePlatform.Mobile : DevicePlatform.Desktop, portrait ? 360f : 800f,
+            _layout.Simulate(portrait && !narrowDesktop ? DevicePlatform.Mobile : DevicePlatform.Desktop, portrait ? 360f : 800f,
                 new Vector2Int(width, height), new Rect(0f, 0f, width, height));
             var scaler = _layout.GetComponent<CanvasScaler>();
             var reference = scaler.referenceResolution;
@@ -128,6 +129,88 @@ namespace StarCartel.Tests
         }
 
         private static string LabelOf(RectTransform stack) => stack.Find("Label").GetComponent<TMP_Text>().text;
+
+        [UnityTest]
+        public IEnumerator CrowdedPortraitPayment_ScrollsReadablePlanetsBelowFixedStacks([Values(false, true)] bool narrowDesktop)
+        {
+            var previous = GameLaunch.Settings.TextSize;
+            try
+            {
+                GameLaunch.Settings.TextSize = TextSize.Percent130;
+                GameLaunch.ApplyTextSettings();
+                yield return Open(portrait: true, narrowDesktop: narrowDesktop, portraitHeight: 1280);
+                var screen = CrowdedLandscape();
+                yield return Draw(screen);
+                yield return PlayModeWait.Until(() => !_renderer.PaymentMotionPlaying, "the payment tray to settle");
+                Assert.That(_renderer.FloorColumns, Has.Count.EqualTo(7));
+                Assert.That(screen.Vault, Has.Count.EqualTo(10));
+                foreach (var stack in _renderer.PaymentVaultStacks)
+                {
+                    Assert.That(Bounds(stack).width, Is.GreaterThanOrEqualTo(99.9f));
+                    Assert.IsNull(OnScreenText.WhyUnreadable(stack.Find("Label").GetComponent<TMP_Text>(), CanvasRect));
+                }
+                foreach (var column in _renderer.FloorColumns)
+                {
+                    var cards = column.GetComponentsInChildren<CardView>();
+                    for (var i = 0; i < cards.Length; i++)
+                    {
+                        var card = cards[i];
+                        Assert.That(Bounds((RectTransform)card.transform).width, Is.GreaterThanOrEqualTo(119.9f), card.name);
+                        foreach (var path in new[] { "Face/NamePlate", "CashBadge" })
+                        {
+                            var band = (RectTransform)card.transform.Find(path);
+                            Assert.IsTrue(band.gameObject.activeInHierarchy, card.name);
+                            if (i + 1 < cards.Length)
+                                Assert.That(Bounds(band).yMin, Is.GreaterThanOrEqualTo(Bounds((RectTransform)cards[i + 1].transform).yMax - 0.5f));
+                        }
+                    }
+                }
+
+                var scroll = _renderer.FloorColumns[0].GetComponentInParent<ScrollRect>();
+                Assert.IsNotNull(scroll);
+                Assert.IsTrue(scroll.verticalScrollbar.gameObject.activeInHierarchy);
+                Assert.That(Bounds(scroll.viewport).height, Is.GreaterThan(168f), "A full minimum-size Planet card fits in the viewport.");
+                var stackBounds = Bounds(_renderer.PaymentVaultColumn);
+                var lastColumn = _renderer.FloorColumns.Last();
+                var before = Bounds(lastColumn);
+                var firstCard = _renderer.FloorColumns[0].GetComponentInChildren<CardView>();
+                var drag = new ExtendedPointerEventData(EventSystem.current) { pointerId = 1, pointerType = UIPointerType.Touch };
+                var dragTarget = ExecuteEvents.GetEventHandler<IDragHandler>(firstCard.gameObject);
+                ExecuteEvents.Execute(dragTarget, drag, ExecuteEvents.initializePotentialDrag);
+                ExecuteEvents.Execute(dragTarget, drag, ExecuteEvents.beginDragHandler);
+                drag.position += Vector2.up * 60f;
+                ExecuteEvents.Execute(dragTarget, drag, ExecuteEvents.dragHandler);
+                ExecuteEvents.Execute(dragTarget, drag, ExecuteEvents.endDragHandler);
+                Assert.That(Bounds(lastColumn).yMin, Is.GreaterThan(before.yMin), "A swipe beginning on a Planet scrolls its section.");
+                scroll.verticalNormalizedPosition = 1f;
+                ExecuteEvents.ExecuteHierarchy(lastColumn.gameObject,
+                    new PointerEventData(EventSystem.current) { scrollDelta = new Vector2(0f, -100f) }, ExecuteEvents.scrollHandler);
+                Canvas.ForceUpdateCanvases();
+                Assert.That(Bounds(lastColumn).yMin, Is.GreaterThan(before.yMin));
+                Assert.AreEqual(stackBounds, Bounds(_renderer.PaymentVaultColumn));
+
+                var target = lastColumn.GetComponentsInChildren<CardView>().Last();
+                var id = screen.Floor.Last().Stack.Last().InstanceId;
+                Assert.IsTrue(Bounds(scroll.viewport).Contains(Bounds((RectTransform)target.transform).center));
+                target.GetComponent<CardPointer>().OnPointerClick(new PointerEventData(EventSystem.current));
+                Assert.That(_clicked, Is.EqualTo(new[] { id }));
+                yield return Draw(ScreenModels.WithTable(screen, screen.View, screen.Vault, screen.Floor, screen.SelectableCards.ToArray(), new[] { id }));
+                var picked = _renderer.FindCard(id);
+                scroll = picked.GetComponentInParent<ScrollRect>();
+                Assert.IsNotNull(picked.transform.Find("Chosen check"));
+                Assert.IsTrue(Bounds(scroll.viewport).Contains(Bounds((RectTransform)picked.transform).center));
+                picked.GetComponent<CardPointer>().OnPointerClick(new PointerEventData(EventSystem.current));
+                Assert.That(_clicked, Is.EqualTo(new[] { id, id }));
+
+                yield return Draw(HotSeatSession.Start(Scenarios.Find(Scenarios.PaymentDue).CreateGame(), openHands: true).Screen);
+                Assert.IsFalse(_renderer.PaymentVaultColumn.parent.GetComponentsInChildren<Scrollbar>().Any(bar => bar.isActiveAndEnabled));
+            }
+            finally
+            {
+                GameLaunch.Settings.TextSize = previous;
+                GameLaunch.ApplyTextSettings();
+            }
+        }
 
         [UnityTest]
         public IEnumerator CrowdedLandscapePayment_GivesPlanetCardsMoreRoomAndClearsTheControls()
@@ -237,12 +320,13 @@ namespace StarCartel.Tests
         public IEnumerator ThePlanetRow_IsScaledByItsOwnRow_NeverByTheVault_AndNoPlanetOverlapsAStack([Values(false, true)] bool portrait)
         {
             yield return Open(portrait);
-            yield return Draw(Crowded());
+            var screen = Crowded();
+            yield return Draw(screen);
 
             var planet = _renderer.FloorColumns.SelectMany(c => c.GetComponentsInChildren<CardView>()).First();
             var planetScale = Bounds((RectTransform)planet.transform).width / 200f;
             // The old tray, with the 15 Vault cards cascading in a column of their own: that column set the scale of every column.
-            var tray = Bounds((RectTransform)_renderer.FloorColumns[0].parent.Find("Table tray"));
+            var tray = Bounds(_renderer.TableOf(screen.Viewer));
             var today = ScreenRenderer.VaultColumnTrayScale(portrait ? ScreenLayout.Portrait : ScreenLayout.Landscape, 6, 15, tray.width, tray.height);
             Assert.Greater(planetScale, today * 1.25f, "The Planet Groups are clearly larger than the crowded Vault would leave them.");
             // The tray is only 454 px tall in landscape (1080 p), so these are close to what its height allows; they were 0.33 and 0.25 before the caption shared the stacks' label line.

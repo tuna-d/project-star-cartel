@@ -101,6 +101,7 @@ namespace StarCartel.Presentation
             {
                 if (view == null || !view.transform.IsChildOf(_floor)) continue;
                 var rect = (RectTransform)view.transform;
+                if (!InPaymentViewport(rect)) continue;
                 plan.Origins[id] = (rect.TransformPoint(rect.rect.center), rect.lossyScale);
             }
             var layer = MotionLayer();
@@ -213,7 +214,7 @@ namespace StarCartel.Presentation
                 var (card, view) = cards[i];
                 var delay = OpenCardsStart + i * OpenCardStagger;
                 var landed = delay;
-                if (plan.Origins.TryGetValue(card.InstanceId, out var origin))
+                if (plan.Origins.TryGetValue(card.InstanceId, out var origin) && InPaymentViewport((RectTransform)view.transform))
                 {
                     Fly(card, view, origin.Centre, origin.Scale, delay, OpenFlight, Ease.OutBack, fadeIn: false);
                     landed = delay + OpenFlight * BadgePopShare;
@@ -227,6 +228,15 @@ namespace StarCartel.Presentation
             }
             var headers = OpenCardsStart + count * OpenCardStagger + OpenHeadersGap;
             foreach (var header in Headers()) Fade(header, 0f, 1f, headers, HeaderFade, restore: 1f);
+        }
+
+        /// <summary>Cards clipped by the tray stay there. A flight copy would bypass the viewport mask.</summary>
+        private bool InPaymentViewport(RectTransform card)
+        {
+            if (_paymentPlanetScroll == null || !card.IsChildOf(_paymentPlanetScroll.content)) return true;
+            var viewport = _paymentPlanetScroll.viewport;
+            var bounds = Ui.BoundsIn(viewport, card);
+            return bounds.yMin >= viewport.rect.yMin && bounds.yMax <= viewport.rect.yMax;
         }
 
         private void PlayClosing(ScreenModel screen, PaymentMotionPlan plan)
