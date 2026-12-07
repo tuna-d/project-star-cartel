@@ -178,7 +178,10 @@ namespace StarCartel.GameCore
         public PlayerId Creditor { get; }
         public IReadOnlyList<Card> Cards { get; }
 
-        /// <summary>The paid cards that came from the payer's Vault, in payment order.</summary>
+        /// <summary>
+        /// The paid cards that came from the payer's Vault (money and banked Action Cards alike), in payment order. When the event is
+        /// built without them, every paid card that is not a Planet or an add-on counts: those are the cards a Vault holds.
+        /// </summary>
         public IReadOnlyList<Card> VaultCards { get; }
 
         /// <summary>This payment took every card from a previously nonempty Vault.</summary>
@@ -196,7 +199,7 @@ namespace StarCartel.GameCore
             Creditor = creditor;
             Cards = cards;
             HeldOnlyRoguePlanets = heldOnlyRoguePlanets;
-            VaultCards = vaultCards ?? cards.Where(card => card.Definition.Kind == CardKind.Money).ToArray();
+            VaultCards = vaultCards ?? cards.Where(card => !card.Definition.IsPlanet && !card.Definition.IsAddOn).ToArray();
             EmptiedVault = emptiedVault;
         }
     }

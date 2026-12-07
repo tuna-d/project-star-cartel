@@ -88,6 +88,35 @@ namespace StarCartel.Tests
                 TagOf(new ActionPlayed(P2, invasion), new ShieldDecisionRequired(P1, invasionAction)));
         }
 
+        [Test]
+        public void ATagKeepsItsTarget_WhenOnlyTheCardPlayHasPlayedAndTheShieldDecisionIsStillToPlay()
+        {
+            var swap = C(PlanetSwap);
+            var events = new GameEvent[]
+            {
+                new ActionPlayed(P1, swap),
+                new ShieldDecisionRequired(P0, TargetedAction.AgainstPlanet(P1, P0, swap, C(Lyra), C(Orion))),
+            };
+
+            Assert.AreEqual("PLANET SWAP → YOU", Viewer().LastMoveTags(events, 1)[P1]);
+        }
+
+        [Test]
+        public void AMoveThatHasNotPlayedYet_ShowsNoTag_AndTheTagBeforeItStays()
+        {
+            var vault = new CardPlayedToVault(P1, C(Money3));
+            var swap = C(PlanetSwap);
+            var events = new GameEvent[]
+            {
+                vault,
+                new ActionPlayed(P1, swap),
+                new ShieldDecisionRequired(P0, TargetedAction.AgainstPlanet(P1, P0, swap, C(Lyra), C(Orion))),
+            };
+
+            Assert.AreEqual(Tmp("VAULT +3 Cr"), Viewer().LastMoveTags(events, 1)[P1]);
+            Assert.AreEqual("PLANET SWAP → YOU", Viewer().LastMoveTags(events, 2)[P1]);
+        }
+
         /// <summary>The events GameCore emits when P1 (Vex) plays <paramref name="action"/> against P0's Andromeda and P0 lets it through, in two steps: the play, then the answer.</summary>
         private static (GameEvent[] Played, GameEvent[] LetThrough) ARealActionLetThrough(CardDefinition action)
         {

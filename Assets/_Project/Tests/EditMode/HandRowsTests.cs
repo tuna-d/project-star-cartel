@@ -17,6 +17,17 @@ namespace StarCartel.Tests
             Assert.AreEqual(twoRows, HandRows.IsTwoRows(count, layout));
         }
 
+        [TestCase(ScreenLayout.Landscape, 5, 8, true)]
+        [TestCase(ScreenLayout.Landscape, 7, 8, true)]
+        [TestCase(ScreenLayout.Landscape, 7, 7, false)]
+        [TestCase(ScreenLayout.Landscape, 9, 5, true)]
+        [TestCase(ScreenLayout.Portrait, 4, 6, true)]
+        [TestCase(ScreenLayout.Portrait, 5, 5, false)]
+        public void AHandThatWasTwoRowsThisTurn_StaysInTwoRowsWhateverItsCountNow(ScreenLayout layout, int count, int largestThisTurn, bool twoRows)
+        {
+            Assert.AreEqual(twoRows, HandRows.IsTwoRows(count, largestThisTurn, layout));
+        }
+
         [TestCase(6, 3, 3)]
         [TestCase(8, 4, 4)]
         [TestCase(9, 4, 5)]

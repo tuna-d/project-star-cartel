@@ -21,7 +21,7 @@ namespace StarCartel.Presentation
         public static Vector2 Position(RectTransform moveLog, RectTransform vault, float margin)
         {
             var parent = (RectTransform)moveLog.parent;
-            var landscape = LayoutRule.ForShape(parent.rect.width, parent.rect.height) == ScreenLayout.Landscape;
+            var landscape = LayoutRule.ForGameShape(parent.rect.width, parent.rect.height) == ScreenLayout.Landscape;
             if (!landscape) return new Vector2(-margin, moveLog.anchoredPosition.y - moveLog.rect.height - GapBelowLogPill);
 
             var left = LeftEdgeIn(parent, moveLog);

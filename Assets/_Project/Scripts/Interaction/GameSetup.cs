@@ -142,7 +142,10 @@ namespace StarCartel.Interaction
             return seats.Select((kind, seat) => kind == SeatKind.AIPlayer ? AINames[aiSeatsSoFar++] : DefaultName(seat)).ToArray();
         }
 
-        /// <summary>Reserves entered names before assigning defaults and adds a number to resolve collisions.</summary>
+        /// <summary>
+        /// Reserves entered names before assigning defaults. A default that collides is replaced by the next unused themed name;
+        /// a typed name that repeats another gets a number.
+        /// </summary>
         public static IReadOnlyList<string> ResolveNames(IReadOnlyList<SeatKind> seats, IReadOnlyList<string> names)
         {
             var defaults = DefaultNames(seats);
@@ -157,8 +160,13 @@ namespace StarCartel.Interaction
             for (var seat = 0; seat < seats.Count; seat++)
             {
                 if (resolved[seat] != null) continue;
-                var preferred = At(names, seat)?.Trim();
-                if (string.IsNullOrEmpty(preferred)) preferred = defaults[seat];
+                var typed = At(names, seat)?.Trim();
+                var typedByTheHuman = !string.IsNullOrEmpty(typed);
+                var preferred = typedByTheHuman ? typed : defaults[seat];
+                // A themed default another seat already holds is replaced by the next themed name nobody holds; a number is only
+                // for a typed name that repeats another, or when the themed names have run out.
+                if (!typedByTheHuman && seats[seat] == SeatKind.AIPlayer && used.Contains(preferred))
+                    preferred = AINames.FirstOrDefault(themed => !used.Contains(themed)) ?? preferred;
                 var name = preferred;
                 for (var number = 2; !used.Add(name); number++)
                     name = $"{preferred} {number}";

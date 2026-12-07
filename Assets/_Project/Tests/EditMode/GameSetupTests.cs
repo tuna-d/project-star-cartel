@@ -323,5 +323,73 @@ namespace StarCartel.Tests
 
         /// <summary>The Card Definition ids of the first player's opening hand.</summary>
         private static string[] Hand(HotSeatSession session) => session.Screen.View.Hand.Select(c => c.Definition.Id).ToArray();
+
+        private static readonly SeatKind[] HumanThenAIs = { SeatKind.HumanPlayer, SeatKind.AIPlayer, SeatKind.AIPlayer, SeatKind.AIPlayer };
+
+        [Test]
+        public void ResolveNames_GivesEverySeatItsDefault_WhenNoNameIsTyped()
+        {
+            CollectionAssert.AreEqual(new[] { "Player 1", "Vex", "Nyra", "Korr" }, GameSetup.ResolveNames(HumanThenAIs, null));
+        }
+
+        [Test]
+        public void ResolveNames_KeepsATypedName_AndTrimsIt()
+        {
+            var names = GameSetup.ResolveNames(HumanThenAIs, new[] { "  Sam  ", null, "", "Rex" });
+
+            CollectionAssert.AreEqual(new[] { "Sam", "Vex", "Nyra", "Rex" }, names);
+        }
+
+        [Test]
+        public void ResolveNames_AnAISeatWhoseDefaultAHumanTyped_TakesTheNextUnusedThemedName_NotANumber()
+        {
+            var names = GameSetup.ResolveNames(HumanThenAIs, new[] { "Vex", null, null, null });
+
+            CollectionAssert.AreEqual(new[] { "Vex", "Nyra", "Korr", "Zael" }, names);
+        }
+
+        [Test]
+        public void ResolveNames_TheThemedNamesAreComparedWithoutRegardToCase()
+        {
+            var names = GameSetup.ResolveNames(HumanThenAIs, new[] { "nYRA", null, null, null });
+
+            CollectionAssert.AreEqual(new[] { "nYRA", "Vex", "Korr", "Zael" }, names);
+        }
+
+        [Test]
+        public void ResolveNames_AnAISeatIsNotRenamedByAnotherAISeatsTypedName_WhenItsDefaultIsStillFree()
+        {
+            var names = GameSetup.ResolveNames(HumanThenAIs, new[] { null, null, "Korr", null });
+
+            CollectionAssert.AreEqual(new[] { "Player 1", "Vex", "Korr", "Nyra" }, names);
+        }
+
+        [Test]
+        public void ResolveNames_TwoTypedNamesTheSame_GetANumberOnTheSecond()
+        {
+            var names = GameSetup.ResolveNames(new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer, SeatKind.HumanPlayer },
+                new[] { "Sam", "sam", "Sam" });
+
+            CollectionAssert.AreEqual(new[] { "Sam", "sam 2", "Sam 3" }, names);
+        }
+
+        [Test]
+        public void ResolveNames_ATypedNameOnAnAISeatThatRepeatsAnother_GetsANumber_NotAThemedName()
+        {
+            var names = GameSetup.ResolveNames(new[] { SeatKind.HumanPlayer, SeatKind.AIPlayer }, new[] { "Rex", "Rex" });
+
+            CollectionAssert.AreEqual(new[] { "Rex", "Rex 2" }, names);
+        }
+
+        [Test]
+        public void ResolveNames_ATypedNameTakenFromAnAISeatsDefaultInAFullGame_KeepsEveryNameDistinct()
+        {
+            var seats = new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer, SeatKind.AIPlayer, SeatKind.AIPlayer, SeatKind.AIPlayer };
+
+            var names = GameSetup.ResolveNames(seats, new[] { "Vex", "Nyra", null, null, null });
+
+            CollectionAssert.AreEqual(new[] { "Vex", "Nyra", "Korr", "Zael", "Orrin" }, names);
+            Assert.AreEqual(names.Count, names.Select(name => name.ToLowerInvariant()).Distinct().Count());
+        }
     }
 }

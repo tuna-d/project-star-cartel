@@ -327,8 +327,6 @@ namespace StarCartel.Presentation
 
         /// <summary>The design system's components, made of the fonts and rounded sprite set up in the scene.</summary>
         private UiStyle _style;
-        private TurnStarted _handTurn;
-        private readonly HashSet<PlayerId> _twoRowHands = new HashSet<PlayerId>();
 
         /// <param name="autoPlaying">Whether auto-play is on, which the badge shows.</param>
         public void Render(ScreenModel screen, bool autoPlaying)
@@ -1307,15 +1305,9 @@ namespace StarCartel.Presentation
             ClearArea(handArea, held != null ? held.transform : null);
 
             var hand = screen.Hand;
-            if (_handTurn != screen.CurrentTurn)
-            {
-                _handTurn = screen.CurrentTurn;
-                _twoRowHands.Clear();
-            }
             var layout = IsPortrait ? ScreenLayout.Portrait : ScreenLayout.Landscape;
-            if (HandRows.IsTwoRows(hand.Count, layout)) _twoRowHands.Add(screen.Viewer);
             var plan = PlanHand(hand.Count, handArea.rect.width, handArea.rect.height, IsPortrait,
-                _twoRowHands.Contains(screen.Viewer));
+                HandRows.IsTwoRows(hand.Count, screen.HandPeakThisTurn, layout));
             if (showsToggle) ShowAutoSortToggle(screen, toggleKept);
             ShowHandPipStrip(screen, plan.StripY);
             if (HandRaisedFor(screen)) ShowHandScrim();

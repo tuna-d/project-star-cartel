@@ -45,6 +45,34 @@ namespace StarCartel.Presentation
             button.onClick.AddListener(() => TipDismissed?.Invoke());
         }
 
+        /// <summary>The most lines a strip's words take, at the smallest size.</summary>
+        private const int StripMostLines = 2;
+
+        /// <summary>The smallest type size a strip's one line shrinks to before its words take a second line.</summary>
+        private static float StripMinFontSize => Tokens.Type.Interface(11f);
+
+        /// <summary>
+        /// A strip is one line: its text shrinks from the body size to the smallest readable size until it fits <paramref name="width"/>.
+        /// Words still too long at that size take at most a second line (the heading stays on the first), never a third.
+        /// </summary>
+        private static void FitStripText(TMP_Text text, float width)
+        {
+            var largest = text.fontSize;
+            var needed = text.GetPreferredValues(text.text, float.PositiveInfinity, float.PositiveInfinity).x;
+            var fitting = needed <= width ? largest : largest * width / needed;
+            var smallest = Mathf.Min(largest, StripMinFontSize);
+            if (fitting >= smallest)
+            {
+                text.fontSize = Mathf.Max(smallest, Mathf.Floor(fitting * 10f) / 10f);
+                text.textWrappingMode = TextWrappingModes.NoWrap;
+                return;
+            }
+            // Two lines at the smallest size; what still does not fit is cut with an ellipsis rather than made a third line.
+            text.fontSize = smallest;
+            text.overflowMode = TextOverflowModes.Ellipsis;
+            text.maxVisibleLines = StripMostLines;
+        }
+
         /// <summary>
         /// A glass note with an accent heading, <paramref name="body"/> (with Crystal gems), and an optional close mark.
         /// </summary>
@@ -82,7 +110,9 @@ namespace StarCartel.Presentation
                 strip ? $"<b><color=#{ColorUtility.ToHtmlStringRGB(Tokens.Colors.Accent)}>{headingText}</color></b>  {Crystals.ToTmp(body)}" : Crystals.ToTmp(body));
             text.textWrappingMode = TextWrappingModes.Normal;
             text.raycastTarget = false;
+            if (strip) FitStripText(text, textWidth);
             var bodyHeight = Mathf.Ceil(text.GetPreferredValues(text.text, textWidth, float.PositiveInfinity).y);
+            if (strip) bodyHeight = Mathf.Min(bodyHeight, Mathf.Ceil(StripMostLines * text.GetPreferredValues("X", float.PositiveInfinity, float.PositiveInfinity).y));
 
             // A note taller than the room it has to stand in (a long coach step in portrait, between the Pause row and the Vault) trims its padding.
             var headingTop = strip ? TightPad : 14f;

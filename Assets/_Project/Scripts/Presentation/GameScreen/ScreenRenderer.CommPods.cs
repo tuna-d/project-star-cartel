@@ -493,16 +493,14 @@ namespace StarCartel.Presentation
             text.overflowMode = TextOverflowModes.Ellipsis;
             text.raycastTarget = false;
             Ui.Stretch(text.rectTransform);
-            if (portrait)
-            {
-                // The pill's padding is all the height the tag has inside the pill, so a long tag or a larger Text Size shrinks the words.
-                text.enableAutoSizing = true;
-                text.fontSizeMin = Tokens.Type.Interface(7f);
-                text.fontSizeMax = Tokens.Type.Scaled(size);
-            }
+            // A tag longer than its room shrinks its words before it is cut, so the target at its end ("→ YOU") stays; in portrait the
+            // pill's padding is all the height the tag has inside the pill, so a long tag or a larger Text Size shrinks the words too.
+            text.enableAutoSizing = true;
+            text.fontSizeMin = Tokens.Type.Interface(7f);
+            text.fontSizeMax = Tokens.Type.Scaled(size);
 
             // In landscape the tag is as large as its text at the type scale (the miniature floor below keeps clear of the same
-            // height); a tag longer than the room is cut with an ellipsis.
+            // height); a tag still longer than the room at the smallest size is cut with an ellipsis.
             var room = portrait ? Mathf.Min(width - 8f, PortraitLastMoveTagMaxWidth) : pillWidth - CommPodTextLeft - LastMoveTagInset;
             var preferred = text.GetPreferredValues(text.text);
             var tagWidth = Mathf.Min(room, Mathf.Ceil(preferred.x) + 2f * LastMoveTagPaddingX);

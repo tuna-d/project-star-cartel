@@ -402,6 +402,12 @@ namespace StarCartel.Tests
             var text = string.Concat(strip.GetComponentsInChildren<TMPro.TMP_Text>().Select(t => t.text));
             StringAssert.Contains("STEP 11 OF 12", text);
             StringAssert.Contains("Spy Satellite", text);
+            var words = strip.Find("Body").GetComponent<TMPro.TMP_Text>();
+            words.ForceMeshUpdate();
+            Assert.AreEqual(1, strip.GetComponentsInChildren<TMPro.TMP_Text>().Count(t => !string.IsNullOrEmpty(t.text)), "The heading and the instruction share one line of text.");
+            Assert.LessOrEqual(words.textInfo.lineCount, 2, "A strip never takes more than two lines.");
+            Assert.GreaterOrEqual(words.fontSize, Tokens.Type.Interface(11f), "The strip's words stay readable.");
+            Assert.Less(area.height, 2f * words.fontSize * 2f + 24f, "The strip is a compact band, not a note.");
 
             session.Cancel();
             renderer.Render(session.Screen, false);

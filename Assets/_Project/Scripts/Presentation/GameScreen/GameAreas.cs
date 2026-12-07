@@ -173,8 +173,14 @@ namespace StarCartel.Presentation
         private const float LandscapePaymentTableLeft = 330f;
         private const float LandscapePaymentTableRight = 270f;
         private const float LandscapePaymentTableTop = 566f;
-        // Leaves room for the standard Ledger at its full scale.
-        internal const float LandscapePaymentPlanetRoom = 76f;
+
+        /// <summary>
+        /// How far higher than <see cref="LandscapePaymentTableTop"/> the tray starts when the Table holds Planets, so the Planet row gets the
+        /// room. The paying viewer's compact Ledger (ScreenRenderer's <c>LedgerCompactHeader</c>) draws about 247 px tall at 130 % Text Size with
+        /// a Raise Shields reason line, and the tray starts under it: the Ledger shrinks to the room it is given, as far as 0.89 (its buttons
+        /// stay at least 38 px tall). The Value Stacks row keeps its size; the whole gain is the Planet row's.
+        /// </summary>
+        internal const float LandscapePaymentPlanetRoom = 90f;
 
         /// <summary>The foot margin of the HAND button that raises the hand while the viewer pays, at the screen's bottom centre.</summary>
         public const float HandButtonBottom = 12f;
@@ -198,8 +204,14 @@ namespace StarCartel.Presentation
         /// <summary>The paying viewer's Ledger starts below the top row of controls, in the space normally used by the Comm Pods.</summary>
         internal const float PortraitPayingLedgerTop = 80f;
 
+        /// <summary>
+        /// The room the paying viewer's Ledger has in portrait, and the air under it. The Ledger draws at its natural size and shrinks
+        /// to fit this room when its rows and the Text Size need more (<c>ScreenRenderer.BuildLedger</c>), so the Table tray under it never moves.
+        /// </summary>
+        private const float PortraitPayingLedgerRoom = 380f, PortraitPayingLedgerGap = 16f;
+
         /// <summary>The Table in portrait while the viewer pays: from under the Ledger down to the bottom controls.</summary>
-        private const float PortraitPaymentTableTop = PortraitPayingLedgerTop + 380f + 16f;
+        private const float PortraitPaymentTableTop = PortraitPayingLedgerTop + PortraitPayingLedgerRoom + PortraitPayingLedgerGap;
         private static readonly Vector2 PortraitPaymentVaultSize = new Vector2(112f, 104f);
         private static float PortraitPaymentTableBottom => HandButtonBottom + HandButtonHeight + HandButtonGap;
 

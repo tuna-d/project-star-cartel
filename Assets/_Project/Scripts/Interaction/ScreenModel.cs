@@ -168,8 +168,11 @@ namespace StarCartel.Interaction
         /// <summary>The viewer's hand count, hidden along with the hand during Handoff.</summary>
         public int HandCount => Hand.Count;
 
-        /// <summary>The current turn, shared by every snapshot of that turn even when the viewer changes.</summary>
-        public TurnStarted CurrentTurn { get; }
+        /// <summary>
+        /// The most cards the viewer's hand held since this turn started (the turn of whoever is active), for <see cref="HandRows.IsTwoRows(int, int, ScreenLayout)"/>
+        /// to keep a crowded hand in two rows until the turn ends.
+        /// </summary>
+        public int HandPeakThisTurn { get; }
 
         /// <summary>The number of cards a player may keep at the end of their turn.</summary>
         public int HandLimit => CoreInfo.MaxHandSizeAtTurnEnd;
@@ -626,7 +629,7 @@ namespace StarCartel.Interaction
                 cardsToPlayFirst: CardsToPlayFirst,
                 notice: Notice,
                 endTurnRefusals: EndTurnRefusals,
-                currentTurn: CurrentTurn,
+                handPeakThisTurn: HandPeakThisTurn,
                 receivedCards: ReceivedCards,
                 floorOnArrival: floor ?? FloorOnArrival,
                 vaultOnArrival: vault ?? VaultOnArrival,
@@ -723,12 +726,12 @@ namespace StarCartel.Interaction
             string raiseShieldsDisabledReason = null,
             IReadOnlyList<PlayerPaymentOffer> playerPaymentOffers = null,
             TurnRecap turnRecap = null,
-            TurnStarted currentTurn = null,
+            int handPeakThisTurn = 0,
             int coachRefusals = 0)
         {
             CoachRefusals = coachRefusals;
             TurnRecap = turnRecap;
-            CurrentTurn = currentTurn;
+            HandPeakThisTurn = handPeakThisTurn;
             ConfirmationHint = confirmationHint;
             SystemTaxOffers = systemTaxOffers ?? new SystemTaxOffer[0];
             PlayerPaymentOffers = playerPaymentOffers ?? Array.Empty<PlayerPaymentOffer>();

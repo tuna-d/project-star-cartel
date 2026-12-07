@@ -56,11 +56,19 @@ namespace StarCartel.Interaction
         /// The Last Move Tag each player shows after <paramref name="events"/>: that of their latest move, until their next turn
         /// starts. A player without an entry has not moved since their turn started.
         /// </summary>
-        public IReadOnlyDictionary<PlayerId, string> LastMoveTags(IEnumerable<GameEvent> events)
+        public IReadOnlyDictionary<PlayerId, string> LastMoveTags(IEnumerable<GameEvent> events) => LastMoveTags(events, int.MaxValue);
+
+        /// <summary>
+        /// The Last Move Tags after the first <paramref name="played"/> of <paramref name="events"/> have played on the screen. A move
+        /// that has played shows the target its whole move put to it, even when the events that carry the target (the answer) are among
+        /// those still to play: the target was chosen when the card was played.
+        /// </summary>
+        public IReadOnlyDictionary<PlayerId, string> LastMoveTags(IEnumerable<GameEvent> events, int played)
         {
             var tags = new Dictionary<PlayerId, string>();
             foreach (var segment in Segments(events))
             {
+                if (segment.Start >= played) break;
                 if (segment.Move != null) tags[segment.Move.Player] = Phrase(segment.Move).Tag;
                 else tags.Remove(segment.TurnStarted.Value);
             }
@@ -134,10 +142,14 @@ namespace StarCartel.Interaction
             public Move Move { get; }
             public PlayerId? TurnStarted { get; }
 
-            public Segment(Move move, PlayerId? turnStarted)
+            /// <summary>The position, among the events given, of the event that opened the move or started the turn.</summary>
+            public int Start { get; }
+
+            public Segment(Move move, PlayerId? turnStarted, int start)
             {
                 Move = move;
                 TurnStarted = turnStarted;
+                Start = start;
             }
         }
 
@@ -145,13 +157,15 @@ namespace StarCartel.Interaction
         {
             var segments = new List<Segment>();
             Move current = null;
+            var position = -1;
             foreach (var raw in events)
             {
+                position++;
                 var gameEvent = _viewer is PlayerId viewer ? raw.SeenBy(viewer) : raw;
                 if (gameEvent is TurnStarted started)
                 {
                     current = null;
-                    segments.Add(new Segment(null, started.Player));
+                    segments.Add(new Segment(null, started.Player, position));
                 }
                 else if (gameEvent is TurnEnded)
                 {
@@ -161,7 +175,7 @@ namespace StarCartel.Interaction
                 {
                     current = new Move { Player = player };
                     current.Events.Add(gameEvent);
-                    segments.Add(new Segment(current, null));
+                    segments.Add(new Segment(current, null, position));
                 }
                 else
                 {
@@ -287,15 +301,25 @@ namespace StarCartel.Interaction
 
         /// <summary>Whether the move targeted the viewer or took a payment, Planet or Complete System from them.</summary>
         internal static bool IsAgainst(PhrasedMove move, PlayerId viewer) =>
-            move.Events.Any(gameEvent => gameEvent switch
+            move.Events.Any(gameEvent => gameEvent is PaymentRequired required
+                ? required.Payer == viewer
+                : TakenFrom(gameEvent) == viewer || ActionIn(gameEvent)?.Target == viewer);
+
+        /// <summary>The player an event takes something from: the payer of a payment, the victim of a steal, a swap or an invasion; null for any other event.</summary>
+        internal static PlayerId? TakenFrom(GameEvent gameEvent) =>
+            gameEvent is PaymentMade paid ? paid.Payer : PlanetTakenFrom(gameEvent);
+
+        /// <summary>The player whose Planet or Complete System an event takes: the victim of a steal, a swap or an invasion; null for any other event.</summary>
+        internal static PlayerId? PlanetTakenFrom(GameEvent gameEvent)
+        {
+            switch (gameEvent)
             {
-                PaymentRequired required => required.Payer == viewer,
-                PaymentMade paid => paid.Payer == viewer,
-                PlanetStolen stolen => stolen.Victim == viewer,
-                PlanetsSwapped swapped => swapped.Opponent == viewer,
-                SystemInvaded invaded => invaded.Victim == viewer,
-                _ => ActionIn(gameEvent)?.Target == viewer
-            });
+                case PlanetStolen stolen: return stolen.Victim;
+                case PlanetsSwapped swapped: return swapped.Opponent;
+                case SystemInvaded invaded: return invaded.Victim;
+                default: return null;
+            }
+        }
 
         /// <summary>
         /// What came of <paramref name="action"/> against its one target, so far: blocked by shields, what was paid, what was
@@ -337,8 +361,7 @@ namespace StarCartel.Interaction
             var payer = Who(payment.Payer, false);
             if (payment.Cards.Count == 0) return $"{payer} had nothing to pay";
 
-            var note = _timedOut != null && _timedOut(payment) ? " · " + Notifications.TimedOutNote : "";
-            return ActionSummaries.AssetsGiven(payment, payer) + note;
+            return ActionSummaries.AssetsGiven(payment, payer) + Notifications.TimedOutSuffix(_timedOut != null && _timedOut(payment));
         }
 
         // --- the winner line ---

@@ -70,7 +70,7 @@ namespace StarCartel.Presentation
             public SkyView(Rect rect)
             {
                 Rect = rect;
-                Portrait = LayoutRule.ForShape(rect.width, rect.height) == ScreenLayout.Portrait;
+                Portrait = LayoutRule.ForGameShape(rect.width, rect.height) == ScreenLayout.Portrait;
                 Scale = Portrait ? PortraitShipScale * rect.width / DeviceLayout.PortraitReference.x : rect.height / DeviceLayout.LandscapeReference.y;
             }
         }

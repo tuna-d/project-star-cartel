@@ -1,3 +1,5 @@
+using System;
+
 namespace StarCartel.Interaction
 {
     /// <summary>
@@ -25,6 +27,14 @@ namespace StarCartel.Interaction
 
         /// <summary>Whether a hand of <paramref name="count"/> cards is shown in two rows on <paramref name="layout"/>.</summary>
         public static bool IsTwoRows(int count, ScreenLayout layout) => count >= CrowdedFrom(layout);
+
+        /// <summary>
+        /// Whether a hand of <paramref name="count"/> cards is shown in two rows on <paramref name="layout"/>, when its largest size this
+        /// turn was <paramref name="largestThisTurn"/>: a hand that has been two rows stays two rows until the turn ends, so the cards
+        /// do not jump into an arc under the player's hand as they play them.
+        /// </summary>
+        public static bool IsTwoRows(int count, int largestThisTurn, ScreenLayout layout) =>
+            IsTwoRows(Math.Max(count, largestThisTurn), layout);
 
         /// <summary>How many cards the back row holds: half, rounded down.</summary>
         public static int BackCount(int count) => count / 2;

@@ -39,20 +39,24 @@ namespace StarCartel.Interaction
         {
             string Name(PlayerId player) => names[player.Index];
 
+            // Only what happened to the viewer: a payment or a Planet taken from them, or their shields stopping an action.
+            if (MovePhrasing.TakenFrom(gameEvent) != viewer && !(gameEvent is ActionCancelled shielded && shielded.Action.Target == viewer))
+                return null;
+
             switch (gameEvent)
             {
-                case PaymentMade payment when payment.Payer == viewer:
+                case PaymentMade payment:
                     return (payment.Creditor, PaymentText(payment, payments.CauseOf(payment), Name(payment.Creditor), payments.IsTimedOut(payment)), payment.Cards);
-                case PlanetStolen stolen when stolen.Victim == viewer:
+                case PlanetStolen stolen:
                     return (stolen.Player, $"{Name(stolen.Player)} stole your {Notifications.PlanetName(stolen.Card.Definition)}.",
                         new[] { stolen.Card });
-                case PlanetsSwapped swapped when swapped.Opponent == viewer:
+                case PlanetsSwapped swapped:
                     return (swapped.Player, $"{Name(swapped.Player)} swapped your {Notifications.PlanetName(swapped.Taken.Definition)} " +
                                             $"for their {Notifications.PlanetName(swapped.Given.Definition)}.", new[] { swapped.Taken, swapped.Given });
-                case SystemInvaded invaded when invaded.Victim == viewer:
+                case SystemInvaded invaded:
                     return (invaded.Player, $"{Name(invaded.Player)} invaded your Complete System {Notifications.System(invaded.Group.System)}.",
                         invaded.Group.Cards.Concat(invaded.Group.AddOns).ToArray());
-                case ActionCancelled cancelled when cancelled.Action.Target == viewer:
+                case ActionCancelled cancelled:
                     return (cancelled.Action.Player,
                         $"Your shields stopped {Name(cancelled.Action.Player)}'s {Notifications.CardName(cancelled.Action.Card)}.", cancelled.Shields);
                 default:
@@ -64,7 +68,7 @@ namespace StarCartel.Interaction
         private static string PaymentText(PaymentMade payment, PaymentCause cause, string creditor, bool timedOut)
         {
             var charged = cause == null ? $"{creditor} charged you" : $"{creditor} charged you {Crystals.Format(cause.Owed)}{CauseName(cause)}";
-            return $"{charged} · {WhatWasGiven(payment, cause)}{(timedOut ? " · " + Notifications.TimedOutNote : "")}.";
+            return $"{charged} · {WhatWasGiven(payment, cause)}{Notifications.TimedOutSuffix(timedOut)}.";
         }
 
         /// <summary>" (Bounty)", " (Draco Tax + Double Tax)"; nothing for a demand whose card is not known.</summary>

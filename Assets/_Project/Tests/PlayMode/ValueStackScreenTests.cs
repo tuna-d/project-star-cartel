@@ -212,6 +212,51 @@ namespace StarCartel.Tests
             }
         }
 
+
+        [UnityTest]
+        public IEnumerator CrowdedLandscapePayment_GivesThePlanetRowMuchMoreHeightThanTheTrayHadWithoutPlanets_AndLeavesTheLedgerWhole()
+        {
+            var previous = GameLaunch.Settings.TextSize;
+            try
+            {
+                GameLaunch.Settings.TextSize = TextSize.Percent130;
+                GameLaunch.ApplyTextSettings();
+                yield return Open(false);
+                var screen = CrowdedLandscape();
+                yield return Draw(screen);
+                yield return PlayModeWait.Until(() => !_renderer.PaymentMotionPlaying, "the payment tray to settle");
+
+                var tray = Bounds(_renderer.TableOf(screen.Viewer));
+                var stackRow = Bounds(_renderer.PaymentVaultColumn).height;
+                var planetRow = tray.height - stackRow;
+
+                // The tray as the layout gives it to a Table without Planets, which is what it was before the Planet Groups got more room.
+                var areas = _layout.Areas;
+                areas.PlaceForPayment(ScreenLayout.Landscape, true, paymentHasPlanets: false);
+                Canvas.ForceUpdateCanvases();
+                var trayWithoutPlanets = Bounds(_renderer.TableOf(screen.Viewer));
+                var baselinePlanetRow = trayWithoutPlanets.height - stackRow;
+                areas.PlaceForPayment(ScreenLayout.Landscape, true, paymentHasPlanets: true);
+                Canvas.ForceUpdateCanvases();
+
+                Assert.That(planetRow, Is.GreaterThanOrEqualTo(1.3f * baselinePlanetRow),
+                    $"The Planet row is {planetRow} px; a tray without the extra room leaves it {baselinePlanetRow} px.");
+
+                // The room comes from the middle of the screen, not from the Ledger's controls: the Ledger keeps its full size.
+                var ledger = _renderer.Ledger;
+                Assert.That(ledger.Root.localScale.x, Is.GreaterThanOrEqualTo(0.99f), "The Ledger is not shrunk to make room.");
+                foreach (var button in ledger.ViewerRow.GetComponentsInChildren<Button>())
+                    Assert.That(Bounds((RectTransform)button.transform).height, Is.GreaterThanOrEqualTo(43.9f), button.name);
+                Assert.That(Bounds(ledger.Root).yMin, Is.GreaterThanOrEqualTo(tray.yMax), "The Ledger ends above the tray.");
+                Assert.That(Bounds((RectTransform)_renderer.HandButton.transform).yMax, Is.LessThan(tray.yMin));
+            }
+            finally
+            {
+                GameLaunch.Settings.TextSize = previous;
+                GameLaunch.ApplyTextSettings();
+            }
+        }
+
         [UnityTest]
         public IEnumerator CrowdedLandscapePayment_GivesPlanetCardsMoreRoomAndClearsTheControls()
         {

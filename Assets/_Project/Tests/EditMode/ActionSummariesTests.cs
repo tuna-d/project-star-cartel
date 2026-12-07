@@ -119,6 +119,16 @@ namespace StarCartel.Tests
         }
 
         [Test]
+        public void APaymentBuiltWithoutItsVaultCards_CountsABankedActionCardAsPaidFromTheVault_NotAsGiven()
+        {
+            var banked = C(Bounty);
+            var planet = C(Draco);
+            var payment = new PaymentMade(P1, P0, new[] { banked, planet });
+
+            CollectionAssert.AreEqual(new[] { banked }, payment.VaultCards);
+        }
+
+        [Test]
         public void AGalacticGala_NamesTheGala()
         {
             var events = new GameEvent[]

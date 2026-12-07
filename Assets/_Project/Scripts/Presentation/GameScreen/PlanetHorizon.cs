@@ -80,7 +80,7 @@ namespace StarCartel.Presentation
         {
             // The planet keeps its picture's shape and sits centred on the bottom edge, so its curve is symmetric. It stands at
             // the share of the height that the hand rests on, and grows evenly (never stretches) if that would leave a side edge in view.
-            var share = LayoutRule.ForShape(screen.x, screen.y) == ScreenLayout.Portrait ? PortraitRimShare : LandscapeRimShare;
+            var share = LayoutRule.ForGameShape(screen.x, screen.y) == ScreenLayout.Portrait ? PortraitRimShare : LandscapeRimShare;
             var aspect = sprite.rect.width / sprite.rect.height;
             var width = Mathf.Max(screen.y * share * aspect, screen.x);
             return new Vector2(width, width / aspect);
