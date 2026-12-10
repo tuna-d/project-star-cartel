@@ -50,7 +50,7 @@ namespace StarCartel.Interaction
         /// Recap line. A player's own moves are included; the Turn Recap leaves the viewer's out by <see cref="PhrasedMove.Player"/>.
         /// </summary>
         public IReadOnlyList<PhrasedMove> MovesOf(IEnumerable<GameEvent> events) =>
-            Segments(events).Select(s => Phrase(s.Move)).ToArray();
+            Segments(events).Where(s => s.Move != null).Select(s => Phrase(s.Move)).ToArray();
 
         /// <summary>The moves and reshuffles to consider for the Turn Recap, in event order.</summary>
         internal IEnumerable<PhrasedMove> RecapEntries(IEnumerable<GameEvent> events)

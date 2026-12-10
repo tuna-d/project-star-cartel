@@ -380,7 +380,8 @@ namespace StarCartel.Tests
         {
             var jump = C(WarpJump);
 
-            Assert.AreEqual("Nyra · drew 2 cards", LineOf(new ActionPlayed(P2, jump), new CardsDrawn(P2, new[] { C(Money1), C(Money2) })));
+            Assert.AreEqual("Nyra · drew 2 cards", LineOf(new ActionPlayed(P2, jump), new DrawPileReshuffled(3),
+                new CardsDrawn(P2, new[] { C(Money1), C(Money2) })));
             Assert.AreEqual("Nyra · drew 1 card", LineOf(new ActionPlayed(P2, jump), new CardsDrawn(P2, new[] { C(Money1) })));
             Assert.AreEqual("Nyra · played Warp Jump", LineOf(new ActionPlayed(P2, jump)), "Nothing was left to draw.");
         }
