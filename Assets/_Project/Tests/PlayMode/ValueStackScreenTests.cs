@@ -17,10 +17,10 @@ using Object = UnityEngine.Object;
 namespace StarCartel.Tests
 {
     /// <summary>
-    /// While the viewer pays from a crowded Vault the Table lies in two rows: the Vault as Value Stacks on top (at most one per
-    /// Cash Value, highest first, labelled "N◆ ×count", with "N picked" under a stack that has any) and the Planet Groups under
-    /// them at a scale of their own. A click on a stack picks its top unpicked card, a click on a picked card puts it back, and
-    /// hovering a stack lifts a card with "+N◆". Portrait keeps the stacks in one row.
+    /// The Payment Sheet's Vault and Planets while the viewer pays from a crowded Vault: the Vault as Value Stacks (at most one per
+    /// Cash Value, highest first, each labelled "N◆ ×count" over its own pile of cards) and the Planet Groups in a grid under their Group
+    /// Headers at a scale of their own. A touch on a card picks it, a touch on a picked card puts it back. Portrait keeps the stacks in a
+    /// row over a scrolling grid (its layout is ticket #606's; the tests here only hold it to being readable).
     /// </summary>
     public class ValueStackScreenTests : PlayModeInputFixture
     {
@@ -128,10 +128,14 @@ namespace StarCartel.Tests
             return ScreenModels.WithTable(paying, crowded, vault, floor, selectable, chosen?.ToArray() ?? new int[0]);
         }
 
-        private static string LabelOf(RectTransform stack) => stack.Find("Label").GetComponent<TMP_Text>().text;
+        private static string LabelOf(SheetStackView stack) => stack.Label.text;
+
+        private IEnumerable<CardView> SheetCards() => _renderer.Sheet.Root.GetComponentsInChildren<CardView>();
+
+        private CardView CardOnSheet(int id) => SheetCards().Single(c => c.name.EndsWith("#" + id));
 
         [UnityTest]
-        public IEnumerator CrowdedPortraitPayment_ScrollsReadablePlanetsBelowFixedStacks([Values(false, true)] bool narrowDesktop)
+        public IEnumerator CrowdedPortraitPayment_DrawsAReadableSheet([Values(false, true)] bool narrowDesktop)
         {
             var previous = GameLaunch.Settings.TextSize;
             try
@@ -141,116 +145,27 @@ namespace StarCartel.Tests
                 yield return Open(portrait: true, narrowDesktop: narrowDesktop, portraitHeight: 1280);
                 var screen = CrowdedLandscape();
                 yield return Draw(screen);
-                yield return PlayModeWait.Until(() => !_renderer.PaymentMotionPlaying, "the payment tray to settle");
-                Assert.That(_renderer.FloorColumns, Has.Count.EqualTo(7));
+                var sheet = _renderer.Sheet;
+                Assert.IsNotNull(sheet, "The viewer pays on the Payment Sheet.");
+                Assert.That(sheet.Groups, Has.Count.EqualTo(7));
                 Assert.That(screen.Vault, Has.Count.EqualTo(10));
-                foreach (var stack in _renderer.PaymentVaultStacks)
-                {
-                    Assert.That(Bounds(stack).width, Is.GreaterThanOrEqualTo(99.9f));
-                    Assert.IsNull(OnScreenText.WhyUnreadable(stack.Find("Label").GetComponent<TMP_Text>(), CanvasRect));
-                }
-                foreach (var column in _renderer.FloorColumns)
-                {
-                    var cards = column.GetComponentsInChildren<CardView>();
-                    for (var i = 0; i < cards.Length; i++)
-                    {
-                        var card = cards[i];
-                        Assert.That(Bounds((RectTransform)card.transform).width, Is.GreaterThanOrEqualTo(119.9f), card.name);
-                        foreach (var path in new[] { "Face/NamePlate", "CashBadge" })
-                        {
-                            var band = (RectTransform)card.transform.Find(path);
-                            Assert.IsTrue(band.gameObject.activeInHierarchy, card.name);
-                            if (i + 1 < cards.Length)
-                                Assert.That(Bounds(band).yMin, Is.GreaterThanOrEqualTo(Bounds((RectTransform)cards[i + 1].transform).yMax - 0.5f));
-                        }
-                    }
-                }
+                CollectionAssert.IsEmpty(SheetTestSupport.UnreadableTexts(_renderer, CanvasRect), "Every text of the sheet is readable.");
+                foreach (var stack in sheet.Stacks)
+                    Assert.IsNull(OnScreenText.WhyUnreadable(stack.Label, CanvasRect), stack.Label.text);
+                foreach (var card in SheetCards())
+                    Assert.That(Bounds((RectTransform)card.transform).width, Is.GreaterThanOrEqualTo(60f), card.name + " is drawn at a readable size.");
+                Assert.AreEqual(sheet.Model.Picked.Count, 0);
 
-                var scroll = _renderer.FloorColumns[0].GetComponentInParent<ScrollRect>();
-                Assert.IsNotNull(scroll);
-                Assert.IsTrue(scroll.verticalScrollbar.gameObject.activeInHierarchy);
-                Assert.That(Bounds(scroll.viewport).height, Is.GreaterThan(168f), "A full minimum-size Planet card fits in the viewport.");
-                var stackBounds = Bounds(_renderer.PaymentVaultColumn);
-                var lastColumn = _renderer.FloorColumns.Last();
-                var before = Bounds(lastColumn);
-                var firstCard = _renderer.FloorColumns[0].GetComponentInChildren<CardView>();
-                var drag = new ExtendedPointerEventData(EventSystem.current) { pointerId = 1, pointerType = UIPointerType.Touch };
-                var dragTarget = ExecuteEvents.GetEventHandler<IDragHandler>(firstCard.gameObject);
-                ExecuteEvents.Execute(dragTarget, drag, ExecuteEvents.initializePotentialDrag);
-                ExecuteEvents.Execute(dragTarget, drag, ExecuteEvents.beginDragHandler);
-                drag.position += Vector2.up * 60f;
-                ExecuteEvents.Execute(dragTarget, drag, ExecuteEvents.dragHandler);
-                ExecuteEvents.Execute(dragTarget, drag, ExecuteEvents.endDragHandler);
-                Assert.That(Bounds(lastColumn).yMin, Is.GreaterThan(before.yMin), "A swipe beginning on a Planet scrolls its section.");
-                scroll.verticalNormalizedPosition = 1f;
-                ExecuteEvents.ExecuteHierarchy(lastColumn.gameObject,
-                    new PointerEventData(EventSystem.current) { scrollDelta = new Vector2(0f, -100f) }, ExecuteEvents.scrollHandler);
-                Canvas.ForceUpdateCanvases();
-                Assert.That(Bounds(lastColumn).yMin, Is.GreaterThan(before.yMin));
-                Assert.AreEqual(stackBounds, Bounds(_renderer.PaymentVaultColumn));
-
-                var target = lastColumn.GetComponentsInChildren<CardView>().Last();
+                // Touching a card in the grid picks it; touching it once it is picked puts it back.
                 var id = screen.Floor.Last().Stack.Last().InstanceId;
-                Assert.IsTrue(Bounds(scroll.viewport).Contains(Bounds((RectTransform)target.transform).center));
+                var target = CardOnSheet(id);
                 target.GetComponent<CardPointer>().OnPointerClick(new PointerEventData(EventSystem.current));
                 Assert.That(_clicked, Is.EqualTo(new[] { id }));
                 yield return Draw(ScreenModels.WithTable(screen, screen.View, screen.Vault, screen.Floor, screen.SelectableCards.ToArray(), new[] { id }));
-                var picked = _renderer.FindCard(id);
-                scroll = picked.GetComponentInParent<ScrollRect>();
+                var picked = CardOnSheet(id);
                 Assert.IsNotNull(picked.transform.Find("Chosen check"));
-                Assert.IsTrue(Bounds(scroll.viewport).Contains(Bounds((RectTransform)picked.transform).center));
                 picked.GetComponent<CardPointer>().OnPointerClick(new PointerEventData(EventSystem.current));
                 Assert.That(_clicked, Is.EqualTo(new[] { id, id }));
-
-                yield return Draw(HotSeatSession.Start(Scenarios.Find(Scenarios.PaymentDue).CreateGame(), openHands: true).Screen);
-                Assert.IsFalse(_renderer.PaymentVaultColumn.parent.GetComponentsInChildren<Scrollbar>().Any(bar => bar.isActiveAndEnabled));
-            }
-            finally
-            {
-                GameLaunch.Settings.TextSize = previous;
-                GameLaunch.ApplyTextSettings();
-            }
-        }
-
-
-        [UnityTest]
-        public IEnumerator CrowdedLandscapePayment_GivesThePlanetRowMuchMoreHeightThanTheTrayHadWithoutPlanets_AndLeavesTheLedgerWhole()
-        {
-            var previous = GameLaunch.Settings.TextSize;
-            try
-            {
-                GameLaunch.Settings.TextSize = TextSize.Percent130;
-                GameLaunch.ApplyTextSettings();
-                yield return Open(false);
-                var screen = CrowdedLandscape();
-                yield return Draw(screen);
-                yield return PlayModeWait.Until(() => !_renderer.PaymentMotionPlaying, "the payment tray to settle");
-
-                var tray = Bounds(_renderer.TableOf(screen.Viewer));
-                var stackRow = Bounds(_renderer.PaymentVaultColumn).height;
-                var planetRow = tray.height - stackRow;
-
-                // The tray as the layout gives it to a Table without Planets, which is what it was before the Planet Groups got more room.
-                var areas = _layout.Areas;
-                areas.PlaceForPayment(ScreenLayout.Landscape, true, paymentHasPlanets: false);
-                Canvas.ForceUpdateCanvases();
-                var trayWithoutPlanets = Bounds(_renderer.TableOf(screen.Viewer));
-                var baselinePlanetRow = trayWithoutPlanets.height - stackRow;
-                areas.PlaceForPayment(ScreenLayout.Landscape, true, paymentHasPlanets: true);
-                Canvas.ForceUpdateCanvases();
-
-                Assert.That(planetRow, Is.GreaterThanOrEqualTo(1.3f * baselinePlanetRow),
-                    $"The Planet row is {planetRow} px; a tray without the extra room leaves it {baselinePlanetRow} px.");
-
-                // The extra room comes from the compact header and the tighter Ledger rows; at this Text Size the Ledger still shrinks a little
-                // to fit its room, but its controls keep at least 88 % of their size.
-                var ledger = _renderer.Ledger;
-                const float leastLedgerScale = 0.88f;
-                Assert.That(ledger.Root.localScale.x, Is.GreaterThanOrEqualTo(leastLedgerScale), "The Ledger is shrunk only a little to make room.");
-                foreach (var button in ledger.ViewerRow.GetComponentsInChildren<Button>())
-                    Assert.That(Bounds((RectTransform)button.transform).height, Is.GreaterThanOrEqualTo(leastLedgerScale * 44f - 0.1f), button.name);
-                Assert.That(Bounds(ledger.Root).yMin, Is.GreaterThanOrEqualTo(tray.yMax), "The Ledger ends above the tray.");
-                Assert.That(Bounds((RectTransform)_renderer.HandButton.transform).yMax, Is.LessThan(tray.yMin));
             }
             finally
             {
@@ -260,46 +175,76 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator CrowdedLandscapePayment_GivesPlanetCardsMoreRoomAndClearsTheControls()
+        public IEnumerator CrowdedLandscapePayment_At1920x1080And130PercentText_KeepsEveryTextAndControlReadable()
         {
             var previous = GameLaunch.Settings.TextSize;
             try
             {
                 GameLaunch.Settings.TextSize = TextSize.Percent130;
+                GameLaunch.ApplyTextSettings();
                 yield return Open(false);
                 var screen = CrowdedLandscape();
                 yield return Draw(screen);
-                yield return PlayModeWait.Until(() => !_renderer.PaymentMotionPlaying, "the payment tray to settle");
+                var sheet = _renderer.Sheet;
 
+                Assert.IsNotNull(sheet, "The viewer pays on the Payment Sheet.");
                 Assert.That(screen.Vault, Has.Count.EqualTo(10));
-                Assert.That(_renderer.FloorColumns, Has.Count.EqualTo(7));
-                // At 130% the old tray rendered the same two-card stacks with only two groups at 81.7 px wide.
-                const float minimumCardWidth = 100f;
-                foreach (var column in _renderer.FloorColumns)
+                Assert.That(sheet.Groups, Has.Count.EqualTo(7));
+                var root = Bounds(sheet.Root);
+                Assert.That(CanvasRect.rect.Contains(root.min) && CanvasRect.rect.Contains(root.max), "The sheet lies on the screen.");
+                CollectionAssert.IsEmpty(SheetTestSupport.UnreadableTexts(_renderer, CanvasRect), "Every text of the sheet is readable.");
+
+                // Every Value Stack's label lies over its own pile, readable.
+                foreach (var stack in sheet.Stacks)
                 {
-                    var cards = column.GetComponentsInChildren<CardView>();
+                    var label = Bounds(stack.Label.rectTransform);
+                    foreach (var id in stack.Cards)
+                    {
+                        var card = Bounds((RectTransform)CardOnSheet(id).transform);
+                        Assert.That(label.yMin, Is.GreaterThanOrEqualTo(card.yMax - 0.5f), $"{stack.Label.text} lies over its own pile.");
+                        Assert.That(card.xMin, Is.GreaterThanOrEqualTo(label.xMin - 0.5f), $"{stack.Label.text} starts where its pile does.");
+                    }
+                }
+
+                // The Planet Groups: Group Headers over readable cards, and the cards keep room to read their names and values.
+                const float minimumCardWidth = 90f;
+                foreach (var group in sheet.Groups)
+                {
+                    Assert.IsNotNull(group.Header, "Each column lies under a header.");
+                    var cards = group.Cards.Select(CardOnSheet).ToArray();
                     for (var i = 0; i < cards.Length; i++)
                     {
                         var card = cards[i];
-                        Assert.That(Bounds((RectTransform)card.transform).width, Is.GreaterThanOrEqualTo(minimumCardWidth), card.Definition.Id);
+                        Assert.That(Bounds((RectTransform)card.transform).width, Is.GreaterThanOrEqualTo(minimumCardWidth), card.name);
                         foreach (var path in new[] { "Face/NamePlate", "CashBadge" })
                         {
                             var band = (RectTransform)card.transform.Find(path);
-                            Assert.IsTrue(band.gameObject.activeInHierarchy, $"{card.Definition.Id} shows {band.name}.");
+                            Assert.IsTrue(band.gameObject.activeInHierarchy, $"{card.name} shows {band.name}.");
                             if (i + 1 < cards.Length)
                                 Assert.That(Bounds(band).yMin, Is.GreaterThanOrEqualTo(Bounds((RectTransform)cards[i + 1].transform).yMax - 0.5f),
-                                    $"{card.Definition.Id} shows all of {band.name} above the next card.");
+                                    $"{card.name} shows all of {band.name} above the next card.");
                         }
                     }
                 }
 
-                var tray = Bounds((RectTransform)_renderer.FloorColumns[0].parent.Find("Table tray"));
-                var controls = _renderer.Ledger.ViewerRow.GetComponentsInChildren<Button>();
-                Assert.That(controls.Select(button => button.name),
-                    Is.SupersetOf(new[] { "AUTO-PICK", "UNDO", "RAISE SHIELDS", "PAY" }));
+                // The footer's controls all show, lie in the footer and do not lie on each other.
+                var footer = Bounds(sheet.Footer);
+                var controls = new[] { sheet.Undo, sheet.AutoPick, sheet.RaiseShields, sheet.Pay }.Where(b => b != null).ToArray();
+                Assert.That(controls, Has.Length.EqualTo(4), "UNDO, AUTO-PICK, RAISE SHIELDS and PAY.");
+                for (var i = 0; i < controls.Length; i++)
+                {
+                    var bounds = Bounds((RectTransform)controls[i].transform);
+                    Assert.That(footer.Contains(bounds.min) && footer.Contains(bounds.max), $"{controls[i].LabelText()} lies in the footer.");
+                    var label = controls[i].GetComponentInChildren<TMP_Text>();
+                    label.ForceMeshUpdate();
+                    Assert.IsFalse(label.isTextTruncated, $"{controls[i].LabelText()} shows its whole name.");
+                    for (var j = i + 1; j < controls.Length; j++)
+                        Assert.IsFalse(bounds.Overlaps(Bounds((RectTransform)controls[j].transform)), $"{controls[i].LabelText()} and {controls[j].LabelText()} do not overlap.");
+                }
+                var hand = Bounds((RectTransform)_renderer.HandButton.transform);
                 foreach (var button in controls)
-                    Assert.That(Bounds((RectTransform)button.transform).yMin, Is.GreaterThan(tray.yMax), button.name);
-                Assert.That(Bounds((RectTransform)_renderer.HandButton.transform).yMax, Is.LessThan(tray.yMin));
+                    Assert.IsFalse(hand.Overlaps(Bounds((RectTransform)button.transform)), $"{button.LabelText()} does not lie under the HAND button.");
+                Assert.That(footer.Contains(hand.min) && footer.Contains(hand.max), "The HAND button lies in the footer.");
             }
             finally
             {
@@ -308,27 +253,25 @@ namespace StarCartel.Tests
             }
         }
 
-        private static IEnumerable<CardView> AllCards(ScreenRenderer renderer) =>
-            renderer.PaymentVaultColumn.GetComponentsInChildren<CardView>()
-                .Concat(renderer.FloorColumns.SelectMany(c => c.GetComponentsInChildren<CardView>()));
-
         [UnityTest]
-        public IEnumerator PayingFromACrowdedVault_ShowsOneStackPerCashValue_HighestFirst_InOneRowOverThePlanets([Values(false, true)] bool portrait)
+        public IEnumerator PayingFromACrowdedVault_ShowsOneStackPerCashValue_HighestFirst([Values(false, true)] bool portrait)
         {
             yield return Open(portrait);
             var screen = Crowded();
             yield return Draw(screen);
 
-            var stacks = _renderer.PaymentVaultStacks;
-            CollectionAssert.AreEqual(new[] { "Stack 5", "Stack 4", "Stack 3", "Stack 2", "Stack 1" }, stacks.Select(s => s.name));
+            var stacks = _renderer.Sheet.Stacks;
+            CollectionAssert.AreEqual(new[] { 5, 4, 3, 2, 1 }, screen.VaultStacks.Select(s => s.CashValue));
             CollectionAssert.AreEqual(new[] { 2, 1, 3, 4, 5 }, screen.VaultStacks.Select(s => s.Count));
+            CollectionAssert.AreEqual(screen.VaultStacks.Select(s => s.Label), stacks.Select(LabelOf), "Highest value first, each labelled value and count.");
             Assert.LessOrEqual(stacks.Count, 6, "At most one stack per Cash Value, so never more than six.");
-            var bounds = stacks.Select(Bounds).ToArray();
-            for (var i = 1; i < bounds.Length; i++) Assert.Less(bounds[i - 1].xMax, bounds[i].xMin + 1f, "The stacks lie side by side, highest value first.");
-            Assert.AreEqual(bounds[0].yMax, bounds.Max(b => b.yMax), 1f);
-            Assert.IsTrue(bounds.All(b => Mathf.Abs(b.yMax - bounds[0].yMax) < 1f), "The stacks share one row.");
-            foreach (var column in _renderer.FloorColumns)
-                Assert.GreaterOrEqual(bounds.Min(b => b.yMin), Bounds(column).yMax - 1f, $"The stacks lie over {column.name}.");
+            // Reading order (left to right, then down) is highest value first.
+            var cells = stacks.Select(s => Bounds(s.Pile)).ToArray();
+            for (var i = 1; i < cells.Length; i++)
+                Assert.IsTrue(cells[i].yMax < cells[i - 1].yMax - 1f || cells[i].xMin > cells[i - 1].xMin + 1f, "The stacks follow each other in reading order.");
+            foreach (var group in _renderer.Sheet.Groups)
+                foreach (var cell in cells)
+                    Assert.IsFalse(cell.Overlaps(Bounds(group.Column)), "A Planet column never lies over a Value Stack.");
         }
 
         [UnityTest]
@@ -339,89 +282,68 @@ namespace StarCartel.Tests
             yield return Draw(screen);
 
             var canvas = CanvasRect.rect;
+            var stacks = _renderer.Sheet.Stacks;
             for (var i = 0; i < screen.VaultStacks.Count; i++)
             {
                 var data = screen.VaultStacks[i];
-                var stack = _renderer.PaymentVaultStacks[i];
+                var stack = stacks[i];
                 Assert.AreEqual($"{Crystals.Format(data.CashValue)} \u00D7{data.Count}", LabelOf(stack));
-                var label = Bounds((RectTransform)stack.Find("Label"));
-                var top = _renderer.FindCard(data.TopUnpicked.InstanceId);
+                var label = Bounds(stack.Label.rectTransform);
+                var top = CardOnSheet(data.TopUnpicked.InstanceId);
                 var topBounds = Bounds((RectTransform)top.transform);
-                Assert.IsTrue(canvas.Contains(topBounds.min) && canvas.Contains(topBounds.max), $"The top card of {stack.name} is on screen.");
-                Assert.IsTrue(canvas.Contains(label.min) && canvas.Contains(label.max), $"The label of {stack.name} is on screen.");
-                Assert.AreEqual(stack.GetComponentsInChildren<CardView>().Last(), top, "The top card is the last drawn, so nothing covers it in its stack.");
-                foreach (var other in _renderer.PaymentVaultStacks.Where(s => s != stack))
+                Assert.IsTrue(canvas.Contains(topBounds.min) && canvas.Contains(topBounds.max), $"The top card of {stack.Label.text} is on screen.");
+                Assert.IsTrue(canvas.Contains(label.min) && canvas.Contains(label.max), $"The label of {stack.Label.text} is on screen.");
+                Assert.AreEqual(stack.Pile.GetComponentsInChildren<CardView>().Last(), top, "The top card is the last drawn, so nothing covers it in its stack.");
+                foreach (var other in stacks.Where(s => s != stack))
                 {
-                    Assert.IsFalse(Bounds(other).Overlaps(topBounds), $"{other.name} does not cover the top card of {stack.name}.");
-                    Assert.IsFalse(Bounds(other).Overlaps(label), $"{other.name} does not cover the label of {stack.name}.");
-                }
-                foreach (var planet in _renderer.FloorColumns.SelectMany(c => c.GetComponentsInChildren<CardView>()))
-                {
-                    Assert.IsFalse(Bounds((RectTransform)planet.transform).Overlaps(topBounds), $"{planet.name} does not cover the top card of {stack.name}.");
-                    Assert.IsFalse(Bounds((RectTransform)planet.transform).Overlaps(label), $"{planet.name} does not cover the label of {stack.name}.");
+                    Assert.IsFalse(Bounds(other.Pile).Overlaps(topBounds), $"{other.Label.text} does not cover the top card of {stack.Label.text}.");
+                    Assert.IsFalse(Bounds(other.Pile).Overlaps(label), $"{other.Label.text} does not cover the label of {stack.Label.text}.");
                 }
             }
         }
 
         [UnityTest]
-        public IEnumerator ThePlanetRow_IsScaledByItsOwnRow_NeverByTheVault_AndNoPlanetOverlapsAStack([Values(false, true)] bool portrait)
+        public IEnumerator ThePlanetGrid_IsScaledByItsOwnGrid_NeverByTheVault_AndNoPlanetOverlapsAStack([Values(false, true)] bool portrait)
         {
             yield return Open(portrait);
             var screen = Crowded();
             yield return Draw(screen);
 
-            var planet = _renderer.FloorColumns.SelectMany(c => c.GetComponentsInChildren<CardView>()).First();
+            var sheet = _renderer.Sheet;
+            var planet = CardOnSheet(sheet.Groups.First().Cards.First());
             var planetScale = Bounds((RectTransform)planet.transform).width / 200f;
-            // The old tray, with the 15 Vault cards cascading in a column of their own: that column set the scale of every column.
-            var tray = Bounds(_renderer.TableOf(screen.Viewer));
-            var today = ScreenRenderer.VaultColumnTrayScale(portrait ? ScreenLayout.Portrait : ScreenLayout.Landscape, 6, 15, tray.width, tray.height);
-            Assert.Greater(planetScale, today * 1.25f, "The Planet Groups are clearly larger than the crowded Vault would leave them.");
-            // The tray is only 454 px tall in landscape (1080 p), so these are close to what its height allows; they were 0.33 and 0.25 before the caption shared the stacks' label line.
-            Assert.GreaterOrEqual(planetScale, portrait ? 0.33f : 0.37f, "The Planet Groups are drawn at a readable size.");
-            var stackScale = Bounds((RectTransform)_renderer.PaymentVaultStacks[0].GetComponentInChildren<CardView>().transform).width / 200f;
-            Assert.GreaterOrEqual(stackScale, portrait ? 0.27f : 0.29f, "The Value Stacks are drawn at a readable size.");
-            foreach (var card in _renderer.FloorColumns.SelectMany(c => c.GetComponentsInChildren<CardView>()))
-            foreach (var stack in _renderer.PaymentVaultStacks)
-                Assert.IsFalse(Bounds((RectTransform)card.transform).Overlaps(Bounds(stack)), $"{card.name} does not overlap {stack.name}.");
+            Assert.GreaterOrEqual(planetScale, 0.4f, "The Planet Groups are drawn at a readable size.");
+            var stackScale = Bounds((RectTransform)CardOnSheet(sheet.Stacks[0].Cards[0]).transform).width / 200f;
+            Assert.GreaterOrEqual(stackScale, 0.25f, "The Value Stacks are drawn at a readable size.");
+            foreach (var group in sheet.Groups)
+            foreach (var id in group.Cards)
+            foreach (var stack in sheet.Stacks)
+                Assert.IsFalse(Bounds((RectTransform)CardOnSheet(id).transform).Overlaps(Bounds(stack.Pile)), $"Card {id} does not overlap {stack.Label.text}.");
         }
 
         [UnityTest]
-        public IEnumerator AClickOnAStack_PicksItsTopUnpickedCard_AndAClickOnAPickedCardPutsItBack()
+        public IEnumerator ATouchOnACard_PicksIt_AndATouchOnAPickedCardPutsItBack()
         {
             yield return Open(false);
             var screen = Crowded();
             yield return Draw(screen);
             var ones = screen.VaultStacks.Single(s => s.CashValue == 1);
 
-            // Any unpicked card of the stack picks the stack's top one.
-            Tap(_renderer.FindCard(ones.Cards.First().InstanceId));
-            CollectionAssert.AreEqual(new[] { ones.TopUnpicked.InstanceId }, _clicked);
+            // A card is picked where it lies: the touch names that very card.
+            Tap(CardOnSheet(ones.Cards.First().InstanceId));
+            CollectionAssert.AreEqual(new[] { ones.Cards.First().InstanceId }, _clicked);
 
             var picked = ones.Cards.Take(2).Select(c => c.InstanceId).ToArray();
             yield return Draw(Crowded(picked));
-            var stack = _renderer.PaymentVaultStacks.Single(s => s.name == "Stack 1");
-            Assert.AreEqual("2 picked", stack.Find("Picked").GetComponent<TMP_Text>().text, "The picked count shows under the stack.");
-            Assert.IsNull(_renderer.PaymentVaultStacks.Single(s => s.name == "Stack 5").Find("Picked"), "A stack with nothing picked shows no count.");
+            foreach (var id in picked)
+            {
+                Assert.IsNotNull(CardOnSheet(id).transform.Find("Chosen check"), "A picked card is checked where it lies.");
+                Assert.IsNotNull(CardOnSheet(id).GetComponent<Outline>(), "A picked card glows.");
+            }
+            Assert.AreEqual(picked.Length, SheetTestSupport.PickedCards(_renderer).Length, "Only the picked cards are checked.");
             _clicked.Clear();
-            Tap(_renderer.FindCard(picked[0]));
+            Tap(CardOnSheet(picked[0]));
             CollectionAssert.AreEqual(new[] { picked[0] }, _clicked, "A picked card puts itself back.");
-        }
-
-        [UnityTest]
-        public IEnumerator HoveringAStack_LiftsACardAndShowsItsValue()
-        {
-            yield return Open(false);
-            var screen = Crowded();
-            yield return Draw(screen);
-            var five = screen.VaultStacks.Single(s => s.CashValue == 5);
-            var top = _renderer.FindCard(five.TopUnpicked.InstanceId);
-            var rect = (RectTransform)top.transform;
-            var rest = rect.anchoredPosition.y;
-
-            ExecuteEvents.Execute(top.gameObject, new PointerEventData(EventSystem.current), ExecuteEvents.pointerEnterHandler);
-            yield return PlayModeWait.Until(() => rect.anchoredPosition.y > rest + 0.5f
-                && top.GetComponentsInChildren<TMP_Text>().Any(t => t.name == "Hover value"), "the stack's top card to lift and show its value");
-            Assert.AreEqual("+" + Crystals.Format(5), top.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Hover value").text);
         }
 
         [Test]

@@ -958,7 +958,7 @@ namespace StarCartel.Tests
                 {
                     yield return Prepare(layout, platform, dp, width, height);
                     renderer.Render(screen, false);
-                    yield return new WaitUntil(() => !renderer.PaymentMotionPlaying);
+                    yield return new WaitUntil(() => renderer.Sheet != null || renderer.Ledger != null);
                     Canvas.ForceUpdateCanvases();
                     Snap(layout, width, height, fileName);
                 }
@@ -985,7 +985,7 @@ namespace StarCartel.Tests
             {
                 yield return Prepare(layout, platform, dp, width, height);
                 renderer.Render(screen, false);
-                yield return new WaitUntil(() => !renderer.PaymentMotionPlaying);
+                yield return new WaitUntil(() => renderer.Sheet != null || renderer.Ledger != null);
                 Canvas.ForceUpdateCanvases();
                 Snap(layout, width, height, fileName);
             }
@@ -1021,7 +1021,7 @@ namespace StarCartel.Tests
                 var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
                 var screen = ValueStackScreenTests.CrowdedLandscape();
                 yield return Capture(layout, platform, dp, width, height, filename,
-                    () => renderer.Render(screen, false), ready: () => renderer.Ledger?.ViewerRow != null && !renderer.PaymentMotionPlaying);
+                    () => renderer.Render(screen, false), ready: () => renderer.Sheet != null);
             }
             finally
             {
@@ -1780,7 +1780,7 @@ namespace StarCartel.Tests
             var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PaymentDue), new[] { "Nyra", "TUNA-D" }, openHands: true);
             session.ClickCard(session.Screen.View.Tables[session.Screen.Viewer].SelectMany(g => g.Cards).First(c => c.Definition.Id == "planet.draco").InstanceId);
             void Redraw() => renderer.Render(session.Screen, false);
-            bool Ready() => renderer.Ledger?.ViewerRow != null && !renderer.PaymentMotionPlaying;
+            bool Ready() => renderer.Sheet != null;
 
             yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-payment-table-landscape.png", Redraw, ready: Ready);
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-payment-table-portrait.png", Redraw, ready: Ready);
@@ -1812,7 +1812,7 @@ namespace StarCartel.Tests
             Assert.IsTrue(session.Screen.CanRaiseShields);
 
             void Redraw() => renderer.Render(session.Screen, false);
-            bool Ready() => renderer.Ledger?.ViewerRow != null && !renderer.PaymentMotionPlaying;
+            bool Ready() => renderer.Sheet != null;
             yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-577-auto-pick-landscape.png", Redraw, ready: Ready);
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-577-auto-pick-portrait.png", Redraw, ready: Ready);
         }
@@ -1863,99 +1863,6 @@ namespace StarCartel.Tests
                 renderer.LowerRaisedHand();
             });
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-570-raised-portrait.png", Raised);
-        }
-
-        /// <summary>
-        /// Saves the payment Table with the pointer on the first card of the Draco column, 0.04 s into the Accordion (a little over halfway of its way: the curve starts fast), as
-        /// <c>Logs/screenshot-accordion-landscape.png</c> and <c>-portrait.png</c>.
-        /// </summary>
-        [UnityTest]
-        public IEnumerator SavesTheAccordionMidReveal_InLandscapeAndPortrait()
-        {
-            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
-            GameLaunch.Settings.ReduceMotion = false;
-            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.PaymentDue));
-            SceneManager.LoadScene(GameLaunch.GameScene);
-            yield return null;
-            yield return null;
-            Object.FindFirstObjectByType<GameScreen>().enabled = false;
-            var layout = Object.FindFirstObjectByType<DeviceLayout>();
-            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
-            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PaymentDue).CreateGame(), openHands: true);
-
-            foreach (var (platform, dp, width, height, name) in new[]
-            {
-                (DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-accordion-landscape.png"),
-                (DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-accordion-portrait.png"),
-            })
-            {
-                yield return Prepare(layout, platform, dp, width, height);
-                renderer.Render(session.Screen, false);
-                yield return new WaitUntil(() => !renderer.PaymentMotionPlaying);
-                yield return new WaitForSecondsRealtime(0.3f);
-                var column = renderer.FloorColumns.First(c => c.name == "Column Draco");
-                var first = column.GetComponentsInChildren<CardView>()[0];
-                UnityEngine.EventSystems.ExecuteEvents.Execute(first.gameObject, new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current),
-                    UnityEngine.EventSystems.ExecuteEvents.pointerEnterHandler);
-                yield return new WaitForSecondsRealtime(0.04f);
-                Canvas.ForceUpdateCanvases();
-                Snap(layout, width, height, name);
-                UnityEngine.EventSystems.ExecuteEvents.Execute(first.gameObject, new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current),
-                    UnityEngine.EventSystems.ExecuteEvents.pointerExitHandler);
-            }
-        }
-
-        /// <summary>
-        /// Saves the Table switching to its layout under the Payment Ledger as frames,
-        /// <c>Logs/screenshot-payment-motion-landscape-1.png</c> to <c>-5.png</c> (and <c>-portrait-</c>): the same Bounty payment
-        /// drawn from the quiet screen and sampled 0.15, 0.45, 0.8, 1.15 and 1.8 s later (motion on). <c>-close-</c> frames show the way back.
-        /// </summary>
-        [UnityTest]
-        public IEnumerator SavesThePaymentTableMotion_AsFrames()
-        {
-            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
-            GameLaunch.Settings.ReduceMotion = false;
-            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.PaymentDue));
-            SceneManager.LoadScene(GameLaunch.GameScene);
-            yield return null;
-            yield return null;
-            Object.FindFirstObjectByType<GameScreen>().enabled = false;
-            var layout = Object.FindFirstObjectByType<DeviceLayout>();
-            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
-            renderer.ReduceMotion = false;
-
-            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PaymentDue).CreateGame(), openHands: true,
-                seats: new[] { SeatKind.AIPlayer, SeatKind.HumanPlayer });
-            var paying = session.Screen;
-            foreach (var id in session.Screen.SelectableCards.ToArray())
-            {
-                session.ClickCard(id);
-                if (session.Screen.CanConfirm) break;
-            }
-            session.Confirm();
-            session.PlaybackFinished();
-            var paid = session.Screen;
-            var times = new[] { 0.15f, 0.45f, 0.8f, 1.15f, 1.8f };
-            foreach (var (platform, dp, width, height, name) in new[]
-                { (DevicePlatform.Desktop, 800f, 1920, 1080, "landscape"), (DevicePlatform.Mobile, 360f, 1080, 2340, "portrait") })
-            {
-                yield return Prepare(layout, platform, dp, width, height);
-                renderer.Render(paid, false);
-                yield return null;
-                for (var phase = 0; phase < 2; phase++)
-                {
-                    var opening = phase == 0;
-                    renderer.Render(opening ? paying : paid, false);
-                    var started = Time.unscaledTime;
-                    for (var frame = 0; frame < times.Length; frame++)
-                    {
-                        while (Time.unscaledTime - started < times[frame]) yield return null;
-                        Canvas.ForceUpdateCanvases();
-                        Snap(layout, width, height, $"screenshot-payment-motion-{(opening ? "" : "close-")}{name}-{frame + 1}.png");
-                    }
-                    for (var waited = 0f; renderer.PaymentMotionPlaying && waited < 4f; waited += Time.unscaledDeltaTime) yield return null;
-                }
-            }
         }
 
         /// <summary>
@@ -2531,7 +2438,7 @@ namespace StarCartel.Tests
             var paying = HotSeatSession.Start(pending, new[] { "Nyra", "TUNA-D" }, openHands: true);
             paying.ClickCard(paying.Screen.View.Tables[paying.Screen.Viewer].SelectMany(g => g.Cards)
                 .First(c => c.Definition.Id == "planet.draco").InstanceId);
-            bool LedgerReady() => renderer.Ledger?.ViewerRow != null && !renderer.PaymentMotionPlaying;
+            bool LedgerReady() => renderer.Sheet != null;
 
             foreach (var (platform, dp, width, height, suffix) in new[]
             {
