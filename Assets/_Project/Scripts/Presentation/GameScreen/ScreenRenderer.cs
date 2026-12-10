@@ -711,7 +711,8 @@ namespace StarCartel.Presentation
                 PlaceForPayment(screen);
             }
             FitHudBand();
-            endTurnButton.interactable = screen.CanEndTurn || screen.EndTurnBlocked;
+            // In the Tutorial Game a press END TURN refuses is still answered: the coach shakes (the key itself stays quiet).
+            endTurnButton.interactable = screen.CanEndTurn || screen.EndTurnBlocked || AnswersRefusals(screen);
             endTurnButton.GetComponent<ThrusterKey>().Show(screen, ReduceMotion);
         }
 
@@ -1333,7 +1334,7 @@ namespace StarCartel.Presentation
                     card = held.GetComponent<CardView>();
                     _cards[id] = card;
                 }
-                else card = AddCard(handArea, hand[i], pivot.x, pivot.y, plan.Scale, ClickFor(screen, hand[i]));
+                else card = AddCard(handArea, hand[i], pivot.x, pivot.y, plan.Scale, ClickFor(screen, hand[i]) ?? RefusalClick(screen, id));
                 _handCards[id] = (RectTransform)card.transform;
                 cards[i] = (RectTransform)card.transform;
                 if (keeps)
@@ -1383,6 +1384,12 @@ namespace StarCartel.Presentation
                             // A Raise Shields played from a raised hand lowers it.
                             if (screen.HandAnswersOnly) _raisedHandDemand = null;
                             CardDropped?.Invoke(id, offer.Zone);
+                        }
+                        else if (AnswersRefusals(screen))
+                        {
+                            // The Tutorial Game answers a drop on no offered zone: the card goes home at once and the session refuses it.
+                            SettleHand(drag, cards, positions, from, flying: false);
+                            CardDropped?.Invoke(id, UnofferedZoneAt(screen, dropped.ScreenPoint));
                         }
                         else SettleHand(drag, cards, positions, from, flying: !ReduceMotion);
                     }, dragged =>
@@ -1665,6 +1672,31 @@ namespace StarCartel.Presentation
             else Ui.Place(tag.rectTransform, 16f, (CardHeight - 48f) / 2f, CardWidth - 32f, 48f);
             var label = Ui.Text("Label", tag.transform, headingFont, Tokens.Type.Label, Tokens.Colors.Background, TextAlignmentOptions.Center, text);
             Ui.Stretch(label.rectTransform);
+        }
+
+        /// <summary>Whether a move the open step refuses is reported to the session, which counts it for the coach: the Tutorial Game while its coach shows and input is open.</summary>
+        private static bool AnswersRefusals(ScreenModel screen) => screen.Coach != null && !screen.InputLocked;
+
+        /// <summary>The click of a dimmed hand card in the Tutorial Game: reported, so the coach answers it; otherwise nothing.</summary>
+        private Action RefusalClick(ScreenModel screen, int id) => AnswersRefusals(screen) ? () => CardClicked?.Invoke(id) : (Action)null;
+
+        /// <summary>
+        /// Where a hand card let go at <paramref name="screenPoint"/> landed among the Drop Zones the card is not offered (the Vault, the Table,
+        /// the Played Pile, a Planet Group), or null when on none of them. The session answers a drop on a zone the card is not offered, in
+        /// the Tutorial Game, with a refusal.
+        /// </summary>
+        private DropZone? UnofferedZoneAt(ScreenModel screen, Vector2 screenPoint)
+        {
+            var zones = new List<DropZone> { DropZone.Vault, DropZone.PlayedPile };
+            zones.AddRange(_groupDropAreas.Keys);
+            zones.Add(DropZone.OfUnassignedRoguePlanet(0));
+            zones.Add(DropZone.Table);
+            foreach (var zone in zones)
+            {
+                var area = DropAreaOf(zone);
+                if (area != null && Lights.Contains(area, screenPoint)) return zone;
+            }
+            return null;
         }
 
         /// <summary>What clicking <paramref name="card"/> does: report it when it is selectable, otherwise nothing.</summary>
