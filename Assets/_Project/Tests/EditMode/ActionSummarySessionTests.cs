@@ -209,9 +209,106 @@ namespace StarCartel.Tests
             Assert.AreEqual(beforeAfter, summary.BeforeAfter);
 
             session.PlaybackFinished();
+            session.CloseActionSummary();
 
-            Assert.IsTrue(session.Screen.ShowsHandoffScreen, "Once it has played, the screen is passed on to Vex.");
+            Assert.IsTrue(session.Screen.ShowsHandoffScreen, "Once its summary is closed, the screen is passed on to Vex.");
             Assert.AreEqual(P1, session.Screen.Viewer);
+        }
+
+        /// <summary>
+        /// The hot-seat bug of QA N-04: the session kept the screen only while the events played, and the screen offered the
+        /// summary and reported the playback done in one go, so the Handoff Screen replaced it (and cleared the card) before
+        /// anyone could read it. The screen now stays Ada's until she closes the summary.
+        /// </summary>
+        [TestCase(ActionType.SpySatellite)]
+        [TestCase(ActionType.PlanetSwap)]
+        public void InHotSeat_TheVictimKeepsTheScreenUntilTheSummaryIsClosed(ActionType action)
+        {
+            var session = HotSeatWhereVexPlayedAnActionAgainstAda(action);
+
+            session.AcceptAction();
+            Assert.IsTrue(session.Screen.HoldsForActionSummary, "The summary holds the screen from the moment it is offered.");
+
+            session.PlaybackFinished();
+
+            Assert.IsFalse(session.Screen.ShowsHandoffScreen, "The summary has not been closed yet.");
+            Assert.AreEqual(P0, session.Screen.Viewer);
+            Assert.IsTrue(session.Screen.HoldsForActionSummary);
+            Assert.IsTrue(session.Screen.InputLocked, "Ada looks at the summary; nothing is hers to play, and Vex's decision is not hers.");
+            Assert.AreEqual(DecisionPanel.None, session.Screen.Panel);
+            CollectionAssert.IsEmpty(session.Screen.PlayOptions);
+            session.ConfirmHandoff();
+            session.EndTurn();
+            session.TimePassed(60f);
+            Assert.AreEqual(P0, session.Screen.Viewer, "Nothing but closing the summary passes the screen on.");
+
+            session.CloseActionSummary();
+
+            Assert.IsTrue(session.Screen.ShowsHandoffScreen);
+            Assert.AreEqual(P1, session.Screen.Viewer);
+            Assert.IsFalse(session.Screen.HoldsForActionSummary);
+            session.ConfirmHandoff();
+            Assert.IsFalse(session.Screen.ShowsHandoffScreen, "Vex takes the screen as usual.");
+            session.PlaybackFinished();
+            Assert.IsTrue(session.Screen.MoveLog.Any(line => line.Contains("Andromeda")), "Vex sees what happened.");
+        }
+
+        [Test]
+        public void InHotSeat_CloseActionSummary_IsIgnoredWhileNoSummaryHoldsTheScreen()
+        {
+            var session = HotSeatWhereVexPlayedAnActionAgainstAda(ActionType.SpySatellite);
+
+            session.CloseActionSummary();
+
+            Assert.AreEqual(P0, session.Screen.Viewer);
+            Assert.IsTrue(session.Screen.CanAcceptAction, "Ada is still asked.");
+            Assert.IsFalse(session.Screen.HoldsForActionSummary);
+        }
+
+        [Test]
+        public void InHotSeat_WithActionSummaryOff_TheScreenPassesOnAtOnce()
+        {
+            var session = HotSeatWhereVexPlayedAnActionAgainstAda(ActionType.SpySatellite);
+            session.ActionSummaryOn = false;
+
+            session.AcceptAction();
+            session.PlaybackFinished();
+
+            Assert.IsFalse(session.Screen.HoldsForActionSummary);
+            Assert.IsTrue(session.Screen.ShowsHandoffScreen);
+        }
+
+        [Test]
+        public void AgainstAnAIPlayer_TheSummaryDoesNotHoldTheScreen()
+        {
+            var session = AdaWithPlanetsAgainstVexWithAnAction(SpySatellite);
+            UntilAdaIsAskedToLetItThrough(session);
+
+            session.AcceptAction();
+            session.PlaybackFinished();
+
+            Assert.IsFalse(session.Screen.HoldsForActionSummary);
+            Assert.IsFalse(session.Screen.InputLocked && session.Screen.WaitingOnAI == null);
+        }
+
+        [Test]
+        public void AnActionSummary_ClosesWhenAPaymentOrAChoiceOpens()
+        {
+            var steal = AdaWithPlanetsAgainstVexWithAnAction(SpySatellite);
+            UntilAdaIsAskedToLetItThrough(steal);
+            Assert.AreEqual(DecisionPanel.Shields, steal.Screen.Panel);
+            Assert.IsTrue(steal.Screen.ClosesActionSummary, "A choice (the Shields Window) is open.");
+            steal.AcceptAction();
+            Assert.IsNotEmpty(steal.Screen.SummariesToPlay);
+            Assert.IsFalse(steal.Screen.ClosesActionSummary, "The summary of the steal itself is what shows.");
+
+            var bounty = AdaWithMoneyAgainstVexWithABounty();
+            UntilAdaIsAskedToPay(bounty);
+            Assert.AreEqual(DecisionPanel.Payment, bounty.Screen.Panel);
+            Assert.IsTrue(bounty.Screen.ClosesActionSummary, "A payment is open.");
+            foreach (var vaultCard in bounty.Screen.Vault.ToArray()) bounty.ClickCard(vaultCard.InstanceId);
+            bounty.Confirm();
+            Assert.IsFalse(bounty.Screen.ClosesActionSummary, "Once paid, the summary of the payment shows.");
         }
 
         /// <summary>Plays out Vex's Bounty and pays it with the whole Vault.</summary>

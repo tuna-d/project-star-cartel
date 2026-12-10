@@ -403,6 +403,14 @@ namespace StarCartel.Presentation
                 return;
             }
 
+            // The Handoff Screen waits for the Action Summary of a steal the viewer let through (hot-seat): once it is closed, or
+            // there is none to read, the screen goes on.
+            if (_session.Screen.HoldsForActionSummary && screenRenderer.ActionSummaryIdle)
+            {
+                Act(_session.CloseActionSummary);
+                return;
+            }
+
             if (_session.Screen.AIStepDue && _session.Screen.AIThinking)
             {
                 // The thinking label was drawn last frame; the search freezes the screen, so it starts only now.

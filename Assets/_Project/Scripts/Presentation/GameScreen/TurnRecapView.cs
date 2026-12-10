@@ -122,6 +122,7 @@ namespace StarCartel.Presentation
 
         private void Dismiss()
         {
+            if (_recap == null) return;
             _closed = _recap;
             _recap = null;
             Hide();
@@ -137,6 +138,12 @@ namespace StarCartel.Presentation
 
         /// <summary>The Vault's area: in landscape the panel stands left of it and the LOG pill.</summary>
         public RectTransform VaultColumn { get; set; }
+
+        /// <summary>Closes the panel when it is open, as the player's click would: the Move Log opened on top of it. <see cref="Dismissed"/> is told.</summary>
+        public void DismissForMoveLog()
+        {
+            if (IsOpen) Dismiss();
+        }
 
         /// <summary>Closes the panel now, as when a hand card is picked up; <see cref="Dismissed"/> is not told.</summary>
         public void Close()

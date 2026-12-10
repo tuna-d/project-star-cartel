@@ -649,8 +649,9 @@ namespace StarCartel.Tests
             session.PlaybackFinished();
             Assert.AreEqual(P1, session.Screen.Viewer);
             session.AcceptAction();
-            // Player 2 watches the swap resolve (and its Action Summary shows) before the screen goes back to Player 1.
+            // Player 2 watches the swap resolve and reads its Action Summary before the screen goes back to Player 1.
             session.PlaybackFinished();
+            session.CloseActionSummary();
             session.ConfirmHandoff();
             session.PlaybackFinished();
 
