@@ -23,6 +23,7 @@ namespace StarCartel.Tests
     public class DeviceLayoutScreenTests : PlayModeInputFixture
     {
         private DeviceLayout _layout;
+        private TextSize? _textSizeBefore;
         private ScreenRenderer _renderer;
 
         [UnityTest]
@@ -889,7 +890,7 @@ namespace StarCartel.Tests
         private TMP_Text[] WindowTexts() => _renderer.OverlayArea.Find("Shields Window").GetComponentsInChildren<TMP_Text>();
 
         [UnityTest]
-        public IEnumerator ShieldsWindow_IsCentred_NamesWhoWhatAndWhich_AndWithATurnTimerCountsDownInARing()
+        public IEnumerator ShieldsWindow_IsABarAboveTheHand_NamesWhoWhatAndWhich_AndWithATurnTimerCountsDownInARing()
         {
             yield return Open();
             foreach (var portrait in new[] { false, true })
@@ -903,15 +904,17 @@ namespace StarCartel.Tests
 
                 var window = (RectTransform)_renderer.OverlayArea.Find("Shields Window");
                 Assert.IsNotNull(window, "The Shields Window is open.");
-                var centre = _renderer.OverlayArea.InverseTransformPoint(window.TransformPoint(window.rect.center));
-                Assert.AreEqual(_renderer.OverlayArea.rect.center.x, centre.x, 1f, $"Centred across the overlay (portrait {portrait}).");
-                Assert.AreEqual(_renderer.OverlayArea.rect.center.y, centre.y, 1f, $"Centred down the overlay (portrait {portrait}).");
-                Assert.IsNotNull(window.Find("Glass"), "It is drawn on the shared modal glass.");
+                var bar = (RectTransform)window.Find("Decision bar");
+                Assert.IsNotNull(bar, "The decision bar.");
+                Assert.IsNotNull(bar.Find("Glass"), "It is drawn on the shared modal glass.");
+                var barBox = Ui.BoundsIn(_renderer.OverlayArea, bar);
+                var handBox = Ui.BoundsIn(_renderer.OverlayArea, _renderer.HandOf(session.Screen.Viewer));
+                Assert.GreaterOrEqual(barBox.center.y, handBox.center.y, $"The bar sits above the hand (portrait {portrait}).");
+                Assert.AreEqual(_renderer.OverlayArea.rect.center.x, barBox.center.x, 1f, $"Centred across the overlay (portrait {portrait}).");
 
                 var texts = WindowTexts().Select(t => t.text).ToArray();
-                CollectionAssert.Contains(texts, "INCOMING · PLAYER 1", "Who it comes from.");
-                CollectionAssert.Contains(texts, "SPY SATELLITE", "What it is.");
-                CollectionAssert.Contains(texts, "on your Andromeda Planet", "Which Planet it is aimed at.");
+                CollectionAssert.Contains(texts, "PLAYER 1 · SPY SATELLITE", "Who acts and what it is.");
+                CollectionAssert.Contains(texts, "Player 1 takes your Andromeda", "What it would do.");
                 CollectionAssert.Contains(texts, "20", "The seconds left.");
                 var ring = window.GetComponentsInChildren<Image>().Single(i => i.name == "Time ring");
                 Assert.AreEqual(Image.Type.Filled, ring.type);
@@ -984,33 +987,139 @@ namespace StarCartel.Tests
         public IEnumerator ShieldsWindow_WithRaiseShields_EnablesTheButton_WithNoNote_AndNamesWhoRaisedShields()
         {
             yield return Open();
-            yield return OverlayLayout(false);
-            // Player 2 raises shields against Player 1's Bounty; Player 1 holds a Raise Shields too and is asked to restore it.
-            var game = Scenarios.Find(Scenarios.ShieldChainReady).CreateGame();
-            var p0 = new PlayerId(0);
-            var p1 = new PlayerId(1);
-            var bounty = game.ViewFor(p0).Hand.First(c => c.Definition.ActionType == ActionType.Bounty);
-            Assert.IsTrue(game.Execute(new PlayAction(p0, bounty.InstanceId, p1)).Accepted);
-            var shield = game.ViewFor(p1).Hand.First(c => c.Definition.ActionType == ActionType.RaiseShields);
-            Assert.IsTrue(game.Execute(new PlayRaiseShields(p1, shield.InstanceId)).Accepted);
-            var session = HotSeatSession.Start(game, openHands: true);
-            Assert.AreEqual(DecisionPanel.Shields, session.Screen.Panel);
-            Assert.IsTrue(session.Screen.CanRaiseShields);
+            foreach (var portrait in new[] { false, true })
+            {
+                yield return OverlayLayout(portrait);
+                // Player 2 raises shields against Player 1's Bounty; Player 1 holds a Raise Shields too and is asked to restore it.
+                var game = Scenarios.Find(Scenarios.ShieldChainReady).CreateGame();
+                var p0 = new PlayerId(0);
+                var p1 = new PlayerId(1);
+                var bounty = game.ViewFor(p0).Hand.First(c => c.Definition.ActionType == ActionType.Bounty);
+                Assert.IsTrue(game.Execute(new PlayAction(p0, bounty.InstanceId, p1)).Accepted);
+                var shield = game.ViewFor(p1).Hand.First(c => c.Definition.ActionType == ActionType.RaiseShields);
+                Assert.IsTrue(game.Execute(new PlayRaiseShields(p1, shield.InstanceId)).Accepted);
+                var session = HotSeatSession.Start(game, openHands: true);
+                Assert.AreEqual(DecisionPanel.Shields, session.Screen.Panel);
+                Assert.IsTrue(session.Screen.CanRaiseShields);
 
-            _renderer.Render(session.Screen, false);
-            yield return null;
-            Canvas.ForceUpdateCanvases();
+                _renderer.Render(session.Screen, false);
+                yield return null;
+                Canvas.ForceUpdateCanvases();
 
-            Assert.IsTrue(OverlayButton("RAISE SHIELDS").interactable);
-            Assert.AreEqual(CardPalette.Shield, OverlayButton("RAISE SHIELDS").targetGraphic.color);
-            Assert.IsTrue(OverlayButton("LET IT GO").interactable);
-            var texts = WindowTexts().Select(t => t.text).ToArray();
-            CollectionAssert.DoesNotContain(texts, "Not in hand");
-            CollectionAssert.Contains(texts, "SHIELDS RAISED · PLAYER 2");
-            CollectionAssert.Contains(texts, "BOUNTY");
-            CollectionAssert.Contains(texts, "on Player 2");
-            CollectionAssert.Contains(texts, "Player 2 raised shields against your Bounty. Raise yours to restore it, or let it go.");
-            Assert.IsFalse(texts.Any(text => text.Contains("the Bounty is cancelled")));
+                Assert.IsTrue(OverlayButton("RAISE SHIELDS").interactable);
+                Assert.AreEqual(CardPalette.Shield, OverlayButton("RAISE SHIELDS").targetGraphic.color);
+                Assert.IsTrue(OverlayButton("LET IT GO").interactable);
+                var texts = WindowTexts().Select(t => t.text).ToArray();
+                CollectionAssert.DoesNotContain(texts, "Not in hand");
+                CollectionAssert.Contains(texts, "PLAYER 2 · SHIELDS RAISED");
+                CollectionAssert.Contains(texts, "Player 2 raised shields against your Bounty. Raise yours to restore it, or let it go.");
+                Assert.IsFalse(texts.Any(text => text.Contains("the Bounty is cancelled")));
+
+                var shields = _renderer.HandOf(p0).GetComponentsInChildren<CardJuice>().Where(c => c.name.StartsWith("action.raise-shields")).ToArray();
+                Assert.IsNotEmpty(shields, "The viewer holds a Raise Shields.");
+                foreach (var card in shields)
+                    Assert.IsNotNull(card.transform.Find(ScreenRenderer.UsableGlowName), $"The Raise Shields in hand glows (portrait {portrait}).");
+            }
+        }
+
+        /// <summary>A session in which Player 1 has played a Planet Swap of their Orion for the Andromeda Planet of Player 2, who is asked.</summary>
+        private static (HotSeatSession Session, int Taken, int Given) SwapOnPlayer2()
+        {
+            var game = Scenarios.Find(Scenarios.PlanetsToTake).CreateGame();
+            var player = new PlayerId(0);
+            var view = game.ViewFor(player);
+            var swap = view.Hand.First(c => c.Definition.ActionType == ActionType.PlanetSwap);
+            var given = view.Tables[player].SelectMany(g => g.Cards).First(c => c.Definition.Id == "planet.orion");
+            var taken = view.Tables[new PlayerId(1)].SelectMany(g => g.Cards).First(c => c.Definition.Id == "planet.andromeda");
+            Assert.IsTrue(game.Execute(new PlayPlanetSwap(player, swap.InstanceId, given.InstanceId, taken.InstanceId)).Accepted);
+            return (HotSeatSession.Start(game, openHands: true, turnTimerSeconds: 60), taken.InstanceId, given.InstanceId);
+        }
+
+        private static bool Glows(CardView view, Color colour) => view != null && view.GetComponents<Outline>().Any(o => o.effectColor == colour);
+
+        [UnityTest]
+        public IEnumerator ShieldsWindow_OnTheTable_MarksThePlanets_DimsTheRest_AndLeavesTheHoloFloorUncovered()
+        {
+            _textSizeBefore = GameLaunch.Settings.TextSize;
+            yield return Open();
+            foreach (var size in new[] { TextSize.Percent100, TextSize.Percent130 })
+            {
+                GameLaunch.Settings.TextSize = size;
+                GameLaunch.ApplyTextSettings();
+                foreach (var portrait in new[] { false, true })
+                {
+                    yield return OverlayLayout(portrait);
+                    var (session, taken, given) = SwapOnPlayer2();
+                    _renderer.Render(session.Screen, false);
+                    yield return null;
+                    Canvas.ForceUpdateCanvases();
+                    var where = $"(portrait {portrait}, text {size})";
+
+                    Assert.IsTrue(Glows(_renderer.FindCard(taken), CardPalette.Hex("#FF4D6D")), "The Planet it takes glows red on the Holo Floor " + where);
+                    Assert.IsTrue(Glows(_renderer.FindPodCard(given), Tokens.Colors.Accent), "The Planet it gives glows teal on the Comm Pod " + where);
+
+                    var window = (RectTransform)_renderer.OverlayArea.Find("Shields Window");
+                    Assert.IsNull(window.Find("Glass"), "No panel is drawn over the table " + where);
+                    var dims = window.GetComponentsInChildren<Image>().Where(i => i.name == "Shields dim").ToArray();
+                    Assert.IsNotEmpty(dims, "The rest of the screen dims " + where);
+                    Assert.IsTrue(dims.All(d => !d.raycastTarget), "The dim takes no clicks " + where);
+                    Assert.IsNotNull(window.Find("Played card"), "The played card shows beside the Comm Pod " + where);
+                    Assert.IsNotEmpty(window.GetComponentsInChildren<Image>().Where(i => i.name == "Dot"), "Arrows show where the Planets go " + where);
+
+                    var viewer = session.Screen.Viewer;
+                    var floorCards = session.Screen.Floor.SelectMany(c => c.Stack)
+                        .Select(c => Ui.BoundsIn(_renderer.OverlayArea, (RectTransform)_renderer.FindCard(c.InstanceId).transform)).ToArray();
+                    Assert.IsNotEmpty(floorCards);
+                    var bar = Ui.BoundsIn(_renderer.OverlayArea, (RectTransform)window.Find("Decision bar"));
+                    var hand = Ui.BoundsIn(_renderer.OverlayArea, _renderer.HandOf(viewer));
+                    Assert.IsFalse(floorCards.Any(c => c.Overlaps(bar)), "The bar is not over any Planet of the Holo Floor " + where + $" bar {bar} hand {Ui.BoundsIn(_renderer.OverlayArea, _renderer.HandOf(viewer))} cards {string.Join(";", floorCards)}");
+                    Assert.GreaterOrEqual(bar.center.y, hand.center.y, "The bar sits above the hand " + where);
+                    var played = Ui.BoundsIn(_renderer.OverlayArea, (RectTransform)window.Find("Played card"));
+                    Assert.IsFalse(floorCards.Any(c => c.Overlaps(played)), "The played card is not over the Holo Floor " + where);
+                    AssertOverlayFits();
+
+                    var accepted = false;
+                    System.Action accept = () => { accepted = true; session.AcceptAction(); };
+                    _renderer.ActionAccepted += accept;
+                    OverlayButton("LET IT THROUGH").onClick.Invoke();
+                    _renderer.ActionAccepted -= accept;
+                    Assert.IsTrue(accepted, "LET IT THROUGH works from the bar " + where);
+                }
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator ShieldsWindow_ToRestoreABounty_NeverOverlapsThePaymentLedger_InBothLayouts()
+        {
+            _textSizeBefore = GameLaunch.Settings.TextSize;
+            yield return Open();
+            foreach (var size in new[] { TextSize.Percent100, TextSize.Percent130 })
+            {
+                GameLaunch.Settings.TextSize = size;
+                GameLaunch.ApplyTextSettings();
+                foreach (var portrait in new[] { false, true })
+                {
+                    yield return OverlayLayout(portrait);
+                    // Player 2 raised shields against Player 1's Bounty, whose Ledger is still open when Player 1 is asked to restore it.
+                    var game = Scenarios.Find(Scenarios.ShieldChainReady).CreateGame();
+                    var p0 = new PlayerId(0);
+                    var p1 = new PlayerId(1);
+                    var bounty = game.ViewFor(p0).Hand.First(c => c.Definition.ActionType == ActionType.Bounty);
+                    Assert.IsTrue(game.Execute(new PlayAction(p0, bounty.InstanceId, p1)).Accepted);
+                    var shield = game.ViewFor(p1).Hand.First(c => c.Definition.ActionType == ActionType.RaiseShields);
+                    Assert.IsTrue(game.Execute(new PlayRaiseShields(p1, shield.InstanceId)).Accepted);
+                    var session = HotSeatSession.Start(game, openHands: true);
+                    _renderer.Render(session.Screen, false);
+                    yield return null;
+                    Canvas.ForceUpdateCanvases();
+
+                    var where = $"(portrait {portrait}, text {size})";
+                    var bar = Ui.BoundsIn(_renderer.OverlayArea, (RectTransform)_renderer.OverlayArea.Find("Shields Window/Decision bar"));
+                    if (_renderer.Ledger == null) continue;
+                    var ledger = Ui.BoundsIn(_renderer.OverlayArea, _renderer.Ledger.Root);
+                    Assert.IsFalse(bar.Overlaps(ledger), $"The bar and the Payment Ledger do not overlap {where}: bar {bar}, ledger {ledger}");
+                }
+            }
         }
 
         [UnityTest]
@@ -1042,6 +1151,12 @@ namespace StarCartel.Tests
         public void Cleanup()
         {
             GameLaunch.Setup = null;
+            if (_textSizeBefore != null)
+            {
+                GameLaunch.Settings.TextSize = _textSizeBefore.Value;
+                GameLaunch.ApplyTextSettings();
+                _textSizeBefore = null;
+            }
             if (_layout != null) _layout.StopSimulating();
         }
 

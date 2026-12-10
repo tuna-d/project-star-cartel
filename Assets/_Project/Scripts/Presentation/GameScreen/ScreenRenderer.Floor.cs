@@ -734,6 +734,7 @@ namespace StarCartel.Presentation
         private void MarkTableCard(ScreenModel screen, CardView view, Card card)
         {
             var id = card.InstanceId;
+            if (MarkForShields(view, id, ShieldsMarkWidth)) return;
             if (screen.TargetedCards.Contains(id))
             {
                 Highlight(view.gameObject, 8f, CardPalette.Action);
