@@ -119,7 +119,7 @@ namespace StarCartel.Tests
             Assert.IsNotEmpty(_renderer.FloorColumns, "The viewer's Table has a column to head.");
             foreach (var column in _renderer.FloorColumns)
             {
-                var header = WorldRect((RectTransform)column.Find("Label"));
+                var header = WorldRect((RectTransform)column.Find("Group Header"));
                 Assert.LessOrEqual(header.yMax, line.yMin + 0.5f, $"The status line stands clear of the header of {column.name}.");
             }
 

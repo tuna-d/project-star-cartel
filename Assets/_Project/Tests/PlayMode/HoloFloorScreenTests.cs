@@ -149,6 +149,14 @@ namespace StarCartel.Tests
             }
         }
 
+        /// <summary>A Planet Group's held count as "held/needed", read off its Group Header's pips (filled discs vs rings).</summary>
+        internal static string HeldOf(Transform group)
+        {
+            var row = group.Find("Group Header/Pips");
+            var pips = Enumerable.Range(0, row.childCount).Select(i => row.GetChild(i).GetComponent<Image>()).ToArray();
+            return $"{pips.Count(p => p.sprite == Surfaces.Disc)}/{pips.Length}";
+        }
+
         private static void CheckPips(Transform header, StarSystemId system, int held, int needed)
         {
             var row = header.Find("Pips");

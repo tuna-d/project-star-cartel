@@ -55,8 +55,9 @@ namespace StarCartel.Tests
             renderer.Render(HotSeatSession.Start(5, 7UL, playerNames: names, openHands: true).Screen, false);
             yield return null;
             var vault = renderer.VaultOf(new PlayerId(0));
-            Assert.AreEqual(portrait ? 168f : 210f, vault.rect.width, 0.1f, "The crystal grows by half in both layouts.");
-            Assert.AreEqual(156f, vault.rect.height, 0.1f);
+            // Landscape grows the crystal by half; portrait gives it a smaller crystal so the viewer's own Holo Floor band can have the room (#608).
+            Assert.AreEqual(portrait ? 144f : 210f, vault.rect.width, 0.1f, portrait ? "The portrait crystal is sized for the Holo Floor band." : "The landscape crystal grows by half.");
+            Assert.AreEqual(portrait ? 98f : 156f, vault.rect.height, 0.1f);
             var value = vault.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Vault total");
             Assert.GreaterOrEqual(value.fontSize, 32f);
             Assert.IsNotNull(value.GetComponent<Shadow>(), "A dark shadow keeps the value readable over the facets.");

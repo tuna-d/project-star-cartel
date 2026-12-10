@@ -132,11 +132,8 @@ namespace StarCartel.Tests
             Assert.IsNotNull(group);
             if (owner == _renderer.Viewer)
             {
-                // A Holo Floor column's label states what it holds; it shows Tax only for a Complete System carrying Add-ons, and
-                // these groups carry none.
-                var label = group.Find("Label");
-                Assert.AreEqual($"{count}/4", label.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Held").text);
-                Assert.IsNull(label.Find("Tax"), "A group without Add-ons shows no Tax in its heading.");
+                // A Holo Floor column's Group Header states what it holds with its pips.
+                Assert.AreEqual($"{count}/4", HoloFloorScreenTests.HeldOf(group));
                 return;
             }
             Assert.AreEqual(count, group.GetComponentsInChildren<CardView>().Count(c => c.Definition.IsPlanet),
