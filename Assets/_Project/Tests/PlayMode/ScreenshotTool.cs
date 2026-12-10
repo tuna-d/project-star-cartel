@@ -2010,6 +2010,52 @@ namespace StarCartel.Tests
             renderer.CloseLedger();
         }
 
+        /// <summary>Captures the crowded portrait Payment Sheet at 130% Text Size, at both ends of the Planet grid.</summary>
+        [UnityTest]
+        public IEnumerator SavesThePaymentSheet_InPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            var previousTextSize = GameLaunch.Settings.TextSize;
+            try
+            {
+                GameLaunch.Settings.TextSize = TextSize.Percent130;
+                GameLaunch.ApplyTextSettings();
+                GameLaunch.Setup = new GameSetup(2, seed: 7UL);
+                yield return PlayModeWait.OpenGameScene();
+                Object.FindFirstObjectByType<GameScreen>().enabled = false;
+                var layout = Object.FindFirstObjectByType<DeviceLayout>();
+                var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+                var crowded = ValueStackScreenTests.CrowdedLandscape();
+                foreach (var (platform, dp, width, height) in new[]
+                {
+                    (DevicePlatform.Mobile, 360f, 720, 1280),
+                    (DevicePlatform.Desktop, 800f, 552, 900),
+                })
+                {
+                    var filename = $"screenshot-606-payment-sheet-{width}x{height}";
+                    yield return Prepare(layout, platform, dp, width, height);
+                    renderer.Render(crowded, false);
+                    var scroll = renderer.Sheet.PlanetGrid.GetComponentInChildren<ScrollRect>();
+                    Assert.IsNotNull(scroll, "The crowded Planet grid scrolls.");
+                    yield return PlayModeWait.Until(() => GameObject.Find("Turn banner") == null, "the turn banner to clear the Payment Sheet");
+                    scroll.verticalNormalizedPosition = 1f;
+                    yield return PlayModeWait.Until(() => Mathf.Approximately(scroll.verticalScrollbar.value, 1f), "the scrollbar to reach the top");
+                    Canvas.ForceUpdateCanvases();
+                    Snap(layout, width, height, filename + ".png");
+                    scroll.verticalNormalizedPosition = 0f;
+                    yield return PlayModeWait.Until(() => Mathf.Approximately(scroll.verticalScrollbar.value, 0f), "the scrollbar to reach the bottom");
+                    Canvas.ForceUpdateCanvases();
+                    Snap(layout, width, height, filename + "-scrolled.png");
+                }
+            }
+            finally
+            {
+                GameLaunch.Settings.TextSize = previousTextSize;
+                GameLaunch.ApplyTextSettings();
+            }
+        }
+
         /// <summary>
         /// #570: a viewer paying a Bounty with two Raise Shields in hand, the hand lowered and raised, as
         /// <c>Logs/screenshot-570-{lowered,raised}-{landscape,portrait}.png</c>: the HAND button glows, the raised hand dims the Payment Sheet.
