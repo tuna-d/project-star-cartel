@@ -244,6 +244,20 @@ namespace StarCartel.Interaction
         public IReadOnlyList<ActionSummary> SummariesToPlay { get; }
 
         /// <summary>
+        /// Whether the Handoff Screen waits for the viewer to close the Action Summary: in hot-seat, a Human Player who let a steal,
+        /// swap or invasion through keeps the screen, from the moment their summary is offered until they close it
+        /// (<see cref="HotSeatSession.CloseActionSummary"/>), so the next player's Handoff Screen does not replace it unread. The
+        /// summary then stays up until it is tapped instead of leaving by itself. Input is locked while it holds the screen.
+        /// </summary>
+        public bool HoldsForActionSummary { get; }
+
+        /// <summary>
+        /// Whether an Action Summary on screen leaves now: a payment or a choice (the Shields Window, a discard, a received
+        /// Planet's placement) is open and asks the viewer, who has no room for the summary as well.
+        /// </summary>
+        public bool ClosesActionSummary => Panel != DecisionPanel.None;
+
+        /// <summary>
         /// The Turn Recap the screen opens under the LOG pill once the Action Summary cards have played: what the opponents did
         /// since the viewer's previous turn. Present from the start of a Human Player's turn when at least one opponent moved,
         /// until the viewer closes it or plays; null otherwise, with the Action Summary setting off, while the Handoff Screen
@@ -654,6 +668,7 @@ namespace StarCartel.Interaction
                 playerPaymentOffers: PlayerPaymentOffers,
                 turnRecap: TurnRecap,
                 coachRefusals: CoachRefusals,
+                holdsForActionSummary: HoldsForActionSummary,
                 shieldsWindowTimeLimit: ShieldsWindowTimeLimit);
         }
 
@@ -734,8 +749,10 @@ namespace StarCartel.Interaction
             TurnRecap turnRecap = null,
             int handPeakThisTurn = 0,
             int coachRefusals = 0,
+            bool holdsForActionSummary = false,
             float? shieldsWindowTimeLimit = null)
         {
+            HoldsForActionSummary = holdsForActionSummary;
             CoachRefusals = coachRefusals;
             TurnRecap = turnRecap;
             HandPeakThisTurn = handPeakThisTurn;

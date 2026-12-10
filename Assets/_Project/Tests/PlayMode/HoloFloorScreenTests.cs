@@ -762,6 +762,59 @@ namespace StarCartel.Tests
             return new Scenario("Seven Planet Groups", "Seven Planet Groups on the Holo Floor.", 2, deck, commands.ToArray());
         }
 
+        /// <summary>
+        /// QA N-07: in landscape the Turn Recap and the Action Summary open left of the LOG pill and the Vault, top level with the pill,
+        /// where the right end of the Holo Floor lay: with five or more Planet Groups the rightmost were covered. The floor keeps its
+        /// groups, labels and all, out from under that column, at the largest Text Size, whichever of the two is open.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator InLandscape_NoPlanetGroupLiesUnderTheTurnRecapOrTheActionSummary_AtTheLargestTextSize([Values(false, true)] bool summaryCard)
+        {
+            var sizeBefore = GameLaunch.Settings.TextSize;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Settings.TextSize = TextSize.Percent130;
+            GameLaunch.ApplyTextSettings();
+            try
+            {
+                yield return Open(SevenPlanetGroups(), 2, portrait: false, landscapeWidth: 1920, landscapeHeight: 1080);
+                Assert.AreEqual(7, _renderer.FloorColumns.Count, "The scenario puts seven Planet Groups on the Table.");
+                var names = GameLaunch.Setup.PlayerNames;
+                RectTransform open;
+                if (summaryCard)
+                {
+                    var deck = DeckFactory.CreateDeck();
+                    var summary = new ActionSummary(new TurnStarted(new PlayerId(1)), new PlayerId(1),
+                        "Vex swapped your Andromeda Planet for their Draco Planet.", new[] { new Card(900, deck[0]), new Card(901, deck[1]) }, 0,
+                        "Your Andromeda 2/3 → 1/3 · Your Draco 0/2 → 1/2");
+                    _renderer.SummaryCard.SetNames(names);
+                    _renderer.SummaryCard.Offer(new[] { summary });
+                    yield return PlayModeWait.Until(() => _renderer.SummaryCard.IsOpen, "the Action Summary to open");
+                    open = _renderer.SummaryCard.Rect;
+                }
+                else
+                {
+                    _renderer.TurnRecapPanel.Set(TurnRecapScreenTests.RecapOf(7), names);
+                    yield return PlayModeWait.Until(() => _renderer.TurnRecapPanel.IsOpen, "the Turn Recap to open");
+                    open = _renderer.TurnRecapPanel.Rect;
+                }
+                Canvas.ForceUpdateCanvases();
+
+                var panel = Bounds(open);
+                foreach (var column in _renderer.FloorColumns)
+                {
+                    var parts = column.GetComponentsInChildren<CardView>().Select(c => (RectTransform)c.transform)
+                        .Concat(column.GetComponentsInChildren<TMP_Text>().Where(t => t.isActiveAndEnabled).Select(t => t.rectTransform));
+                    foreach (var part in parts)
+                        Assert.IsFalse(Bounds(part).Overlaps(panel), $"{column.name}'s {part.name} lies under the {(summaryCard ? "Action Summary" : "Turn Recap")}.");
+                }
+            }
+            finally
+            {
+                GameLaunch.Settings.TextSize = sizeBefore;
+                GameLaunch.ApplyTextSettings();
+            }
+        }
+
         [UnityTest]
         public IEnumerator ManyColumns_ShrinkToFitTheFloor_WithoutOverlapping_BetweenTheCommPodsAndTheHand([Values(false, true)] bool portrait)
         {
@@ -770,7 +823,8 @@ namespace StarCartel.Tests
 
             var safe = Bounds(_layout.SafeArea);
             var floor = Bounds(_renderer.HoloFloor);
-            Assert.AreEqual(safe.center.x, floor.center.x, 1f, "The floor is horizontally centred.");
+            if (portrait) Assert.AreEqual(safe.center.x, floor.center.x, 1f, "The floor is horizontally centred.");
+            else Assert.Greater(safe.xMax - floor.xMax, floor.xMin - safe.xMin, "The landscape floor leaves the room right of it to the panels that open there.");
             Assert.LessOrEqual(floor.yMax, Bounds(_renderer.CommPodOf(new PlayerId(1))).yMin + 0.5f, "The floor lies under the Comm Pods.");
             Assert.GreaterOrEqual(floor.yMin, Bounds(_renderer.HandOf(new PlayerId(0))).yMax - 0.5f, "The floor lies above the hand.");
             Assert.IsFalse(floor.Overlaps(Bounds(_renderer.DrawPile)), "The floor clears the deck.");
@@ -789,7 +843,7 @@ namespace StarCartel.Tests
         }
 
         /// <summary>The landscape width at which <see cref="TwoCompleteSystemsAmongFive"/> crowds the Holo Floor to its minimum column gap.</summary>
-        private const int CrowdedWidth = 1000;
+        private const int CrowdedWidth = 1535;
 
         /// <summary>Five Planet Groups: a Complete Lyra and a Complete Draco side by side, then Orion, Cygnus and Andromeda with one Planet each.</summary>
         internal static Scenario TwoCompleteSystemsAmongFive()
@@ -873,23 +927,25 @@ namespace StarCartel.Tests
             if (cardWidth < fullWidth - 0.5f)
             {
                 // Smaller cards mean either the width ran out (the gap is at its minimum) or the height did (the gap is still
-                // a third of the smaller card if that gives the headers enough room).
-                var atMinimum = Mathf.Abs(gaps.Smallest - minimum) < 0.5f;
-                var aThird = Mathf.Abs(gaps.Largest - cardWidth / 3f) < 0.5f;
-                Assert.IsTrue(atMinimum || aThird, $"The cards shrank, so the gap is at its minimum {minimum} or a third of a card; it is {gaps.Smallest}.");
+                // a third of the smaller card, or, with the width nearly short too, what the width leaves). Either way the gap
+                // stays between its minimum and a third of a card.
+                Assert.GreaterOrEqual(gaps.Smallest, minimum - 0.5f, "The gap never falls below its minimum.");
+                Assert.LessOrEqual(gaps.Largest, cardWidth / 3f + 0.5f, "The gap is never more than a third of a card.");
             }
             else
                 Assert.LessOrEqual(gaps.Largest, Mathf.Max(cardWidth / 3f, minimum) + 0.5f, "The cards are full size, so only the gap gave way.");
         }
 
         [UnityTest]
-        public IEnumerator WhenOnlyTheWidthIsShort_TheGapGivesWayAlone_AndTheCardsStayFullSize([Values(1500, 1550, 1600)] int width)
+        public IEnumerator WhenOnlyTheWidthIsShort_TheGapGivesWayAlone_AndTheCardsStayFullSize([Values(2210, 2230, 2250)] int width)
         {
             // Compare the same column heights: the four-slot columns may already be height-limited
             // to clear the HAND strip before width starts constraining them.
-            // At 1400 px high, reserving room for the Group Header leaves about 93 px cards. Only the gaps shrink between
-            // roughly 1476 and 1766 px wide; below that range even the minimum gaps need smaller cards.
-            yield return Open(SevenPlanetGroups(), 2, false, landscapeHeight: 1400);
+            // At 1400 px high, reserving room for the Group Header leaves about 91 px cards. Only the gaps shrink between
+            // roughly 2200 and 2264 px wide (the floor is the window less 380 canvas units on the left and the panels' column on the
+            // right, GameAreas.LandscapeFloorRightInset = 718, which are 1.296 px each at this height); below that range even the
+            // minimum gaps need smaller cards.
+            yield return Open(SevenPlanetGroups(), 2, false, 2800, landscapeHeight: 1400);
             var fullWidth = Bounds(_renderer.FloorColumns[0]).width;
             yield return Open(SevenPlanetGroups(), 2, false, width, landscapeHeight: 1400);
 
@@ -902,9 +958,9 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator WhenEvenTheMinimumGapDoesNotFit_TheCardsShrink_WithTheGapAtItsMinimum([Values(1100, 1150)] int width)
+        public IEnumerator WhenEvenTheMinimumGapDoesNotFit_TheCardsShrink_WithTheGapAtItsMinimum([Values(2000, 2050)] int width)
         {
-            yield return Open(SevenPlanetGroups(), 2, false, landscapeHeight: 1400);
+            yield return Open(SevenPlanetGroups(), 2, false, 2800, landscapeHeight: 1400);
             var fullWidth = Bounds(_renderer.FloorColumns[0]).width;
             yield return Open(SevenPlanetGroups(), 2, false, width, landscapeHeight: 1400);
 

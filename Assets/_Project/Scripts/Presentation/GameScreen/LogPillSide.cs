@@ -11,7 +11,9 @@ namespace StarCartel.Presentation
     public static class LogPillSide
     {
         private const float GapBelowLogPill = 8f;
-        private const float GapLeftOfColumn = 16f;
+
+        /// <summary>The air between a panel and the right-hand column (the Vault and the LOG pill) it stands left of in landscape.</summary>
+        public const float GapLeftOfColumn = 16f;
 
         /// <summary>
         /// The anchored position of a panel (anchor, pivot and corner at the top right of the pill's parent) under or beside the
