@@ -210,7 +210,7 @@ namespace StarCartel.Presentation
                     var rect = ShowColumn(screen, floor, column, geometry, centreX, geometry.RowTop(r));
                     // What the hint says is true of the Floor once the received cards have landed, not before.
                     if (!column.IsUnassigned && (_showingArrived || screen.ReceivedCards.Count == 0)
-                        && screen.WinningHint.Groups.Any(g => g.ColumnIndex == index)) MarkWinningColumn(rect, geometry);
+                        && screen.WinningHint.Groups.Any(g => g.ColumnIndex == index)) MarkWinningColumn(rect);
                     _floorColumns.Add(rect);
                     index++;
                 }
@@ -352,20 +352,14 @@ namespace StarCartel.Presentation
             }
         }
 
-        /// <summary>What stands above the column of the Planet Group that wins the game.</summary>
+        /// <summary>The status line's hint when the viewer can complete the winning Planet Group.</summary>
         public const string WinHintText = "1 Planet to win";
 
         /// <summary>The missing Planet's outline: its lowest opacity while pulsing.</summary>
         private const float WinOutlineLowAlpha = 0.3f;
 
-        /// <summary>The "1 Planet to win" label's lowest opacity while pulsing, its size and the gap between it and the column's label.</summary>
-        private const float WinLabelLowAlpha = 0.55f, WinLabelWidth = 160f, WinLabelHeight = 18f, WinLabelGap = 2f;
-
-        /// <summary>
-        /// The Winning Hint on a column: its first missing Planet's outline pulses and "1 Planet to win" stands above its
-        /// label. Both hold still under Reduce Motion (<see cref="HintPulse"/>).
-        /// </summary>
-        private void MarkWinningColumn(RectTransform column, FloorGeometry geometry)
+        /// <summary>The first missing Planet's outline pulses and holds still under Reduce Motion.</summary>
+        private void MarkWinningColumn(RectTransform column)
         {
             var outline = column.Find("Missing") as RectTransform;
             if (outline != null)
@@ -373,13 +367,6 @@ namespace StarCartel.Presentation
                 outline.name = "Winning outline";
                 outline.gameObject.AddComponent<HintPulse>().Configure(WinOutlineLowAlpha);
             }
-            var text = Ui.Text("Win hint", column, boldFont, Tokens.Type.Caption, Tokens.Colors.Accent, TextAlignmentOptions.Center, WinHintText);
-            text.fontStyle = FontStyles.UpperCase;
-            text.raycastTarget = false;
-            // As tall as its text, so the larger type stands wholly above the column's label instead of spilling onto it.
-            var height = Mathf.Max(WinLabelHeight, text.GetPreferredValues(WinHintText, WinLabelWidth, Mathf.Infinity).y);
-            Ui.Place(text.rectTransform, (column.rect.width - WinLabelWidth) / 2f, -height - WinLabelGap, WinLabelWidth, height);
-            text.gameObject.AddComponent<HintPulse>().Configure(WinLabelLowAlpha);
         }
 
         /// <summary>
