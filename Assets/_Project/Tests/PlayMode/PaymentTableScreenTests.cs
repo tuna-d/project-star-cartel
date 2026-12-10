@@ -123,6 +123,7 @@ namespace StarCartel.Tests
                 Assert.GreaterOrEqual(bounds.yMin, CanvasRect.rect.yMin - 1f, part.name + " is on screen.");
             }
             Assert.IsNotNull(draco.Header, "Each Planet Group lies under its Group Header.");
+            Assert.IsNull(sheet.PlanetGrid.GetComponentInChildren<Scrollbar>(), "A table that fits has no scroll bar.");
             Assert.GreaterOrEqual(Bounds(draco.Header).yMin, Bounds((RectTransform)draco.Column.GetComponentInChildren<CardView>().transform).yMax - 1f,
                 "The header lies over the group's cards.");
             Assert.IsNull(_renderer.Ledger, "The compact paying Ledger is gone: the sheet is where the viewer pays.");

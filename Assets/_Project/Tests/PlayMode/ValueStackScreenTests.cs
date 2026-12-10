@@ -20,7 +20,7 @@ namespace StarCartel.Tests
     /// The Payment Sheet's Vault and Planets while the viewer pays from a crowded Vault: the Vault as Value Stacks (at most one per
     /// Cash Value, highest first, each labelled "N◆ ×count" over its own pile of cards) and the Planet Groups in a grid under their Group
     /// Headers at a scale of their own. A touch on a card picks it, a touch on a picked card puts it back. Portrait keeps the stacks in a
-    /// row over a scrolling grid (its layout is ticket #606's; the tests here only hold it to being readable).
+    /// row over a scrolling grid, with the Pay button fixed below.
     /// </summary>
     public class ValueStackScreenTests : PlayModeInputFixture
     {
@@ -149,29 +149,102 @@ namespace StarCartel.Tests
                 Assert.IsNotNull(sheet, "The viewer pays on the Payment Sheet.");
                 Assert.That(sheet.Groups, Has.Count.EqualTo(7));
                 Assert.That(screen.Vault, Has.Count.EqualTo(10));
-                CollectionAssert.IsEmpty(SheetTestSupport.UnreadableTexts(_renderer, CanvasRect), "Every text of the sheet is readable.");
+                Assert.That(sheet.Stacks.Select(s => Bounds(s.Label.rectTransform).yMin).Distinct().Count(), Is.EqualTo(1),
+                    "All Value Stack labels share one row.");
+                var scroll = sheet.PlanetGrid.GetComponentInChildren<ScrollRect>();
+                Assert.That(scroll, Is.Not.Null,
+                    "The crowded table scrolls without shrinking the Planet cards to fit.");
+                Assert.That(scroll.verticalScrollbar, Is.Not.Null);
+                CollectionAssert.IsEmpty(SheetTestSupport.UnreadableTexts(_renderer, CanvasRect, t => !t.transform.IsChildOf(scroll.content)),
+                    "The fixed text of the sheet is readable.");
                 foreach (var stack in sheet.Stacks)
-                    Assert.IsNull(OnScreenText.WhyUnreadable(stack.Label, CanvasRect), stack.Label.text);
-                foreach (var card in SheetCards())
-                    Assert.That(Bounds((RectTransform)card.transform).width, Is.GreaterThanOrEqualTo(55f), card.name + " is drawn at a readable size.");
+                {
+                    Assert.IsTrue(Within(Bounds(sheet.VaultColumn), Bounds(stack.Label.rectTransform)), stack.Label.text);
+                    Assert.IsFalse(stack.Label.isTextOverflowing, stack.Label.text);
+                }
+                var labels = sheet.Stacks.Select(stack => GlyphBounds(stack.Label)).ToArray();
+                for (var i = 1; i < labels.Length; i++)
+                    Assert.GreaterOrEqual(labels[i].xMin - labels[i - 1].xMax, 8f, "Adjacent stack labels have a visible gap.");
+                var viewport = Bounds(scroll.viewport);
+                var caption = sheet.PlanetGrid.Find("Planets caption").GetComponent<TMP_Text>();
+                Assert.GreaterOrEqual(Bounds(caption.rectTransform).yMin, viewport.yMax, "The viewport starts below the Planets caption.");
+                var footer = Bounds(sheet.Footer);
+                var pay = Bounds((RectTransform)sheet.Pay.transform);
+                var hand = Bounds((RectTransform)_renderer.HandButton.transform);
+                Assert.AreEqual(footer.width, pay.width, 0.5f, "Pay fills the bottom row.");
+                Assert.AreEqual(Bounds((RectTransform)sheet.Undo.transform).yMin, hand.yMin, 0.5f, "HAND sits beside the other secondary controls.");
+                Assert.Greater(hand.yMin, pay.yMax, "Pay lies below the secondary controls.");
+                Assert.Greater(viewport.yMin, footer.yMax, "The footer has its own room below the scrolling Planets.");
+                Assert.IsTrue(Within(footer, hand), "HAND stays inside the footer.");
+
+                var scrollDistance = scroll.content.rect.height - scroll.viewport.rect.height;
+                foreach (var group in sheet.Groups)
+                {
+                    scroll.verticalNormalizedPosition = 1f;
+                    var distance = viewport.yMax - Bounds(group.Column).yMax;
+                    scroll.verticalNormalizedPosition = Mathf.Clamp01(1f - distance / scrollDistance);
+                    Canvas.ForceUpdateCanvases();
+                    Assert.IsTrue(Within(viewport, Bounds(group.Header)), group.Column.name + " header fits inside the viewport.");
+                    foreach (var card in group.Cards.Select(CardOnSheet))
+                    {
+                        var cardRect = (RectTransform)card.transform;
+                        var cardWidth = Bounds(cardRect).width;
+                        Assert.That(cardWidth, Is.GreaterThanOrEqualTo(120f - 0.5f), card.name);
+                        foreach (var faceText in PlanetNameAndValue(card))
+                        {
+                            Assert.IsTrue(Within(viewport, Bounds(faceText.rectTransform)), card.name + " " + faceText.name);
+                            Assert.IsNull(OnScreenText.WhyUnreadable(faceText, CanvasRect), card.name + " " + faceText.name);
+                            Assert.IsFalse(faceText.isTextOverflowing, card.name + " " + faceText.name);
+                            Assert.GreaterOrEqual(faceText.fontSize * cardWidth / cardRect.rect.width, OnScreenText.MinimumSize,
+                                card.name + " " + faceText.name + " renders at a readable size on the scaled card.");
+                        }
+                    }
+                }
                 Assert.AreEqual(sheet.Model.Picked.Count, 0);
 
-                // Touching a card in the grid picks it; touching it once it is picked puts it back.
+                scroll.OnScroll(new PointerEventData(EventSystem.current) { scrollDelta = new Vector2(0f, -20f) });
+                Canvas.ForceUpdateCanvases();
+                var firstName = PlanetNameAndValue(CardOnSheet(sheet.Groups.First().Cards.First())).First();
+                Assert.Greater(Bounds(firstName.rectTransform).yMin, viewport.yMax, "The first Planet has moved above the viewport.");
+                Assert.IsTrue(firstName.canvasRenderer.cull, "The scrolled Planet is clipped below the fixed Planets caption.");
+                Assert.IsFalse(caption.canvasRenderer.cull, "The Planets caption remains visible while scrolling.");
+                Assert.AreEqual(footer, Bounds(sheet.Footer), "Scrolling leaves the footer fixed.");
+
                 var id = screen.Floor.Last().Stack.Last().InstanceId;
                 var target = CardOnSheet(id);
-                target.GetComponent<CardPointer>().OnPointerClick(new PointerEventData(EventSystem.current));
+                Assert.IsTrue(Within(viewport, Bounds((RectTransform)target.transform)), "The last Planet is reachable after scrolling.");
+                Tap(target);
                 Assert.That(_clicked, Is.EqualTo(new[] { id }));
                 yield return Draw(ScreenModels.WithTable(screen, screen.View, screen.Vault, screen.Floor, screen.SelectableCards.ToArray(), new[] { id }));
                 var picked = CardOnSheet(id);
                 Assert.IsNotNull(picked.transform.Find("Chosen check"));
-                picked.GetComponent<CardPointer>().OnPointerClick(new PointerEventData(EventSystem.current));
+                Assert.IsTrue(Within(viewport, Bounds((RectTransform)picked.transform)), "Picking leaves the Planet in view so it can be put back.");
+                Tap(picked);
                 Assert.That(_clicked, Is.EqualTo(new[] { id, id }));
+                yield return Draw(screen);
+                Assert.IsNull(CardOnSheet(id).transform.Find("Chosen check"));
             }
             finally
             {
                 GameLaunch.Settings.TextSize = previous;
                 GameLaunch.ApplyTextSettings();
             }
+        }
+
+        private Rect GlyphBounds(TMP_Text text)
+        {
+            text.ForceMeshUpdate();
+            var glyphs = text.textBounds;
+            var low = CanvasRect.InverseTransformPoint(text.transform.TransformPoint(glyphs.min));
+            var high = CanvasRect.InverseTransformPoint(text.transform.TransformPoint(glyphs.max));
+            return Rect.MinMaxRect(low.x, low.y, high.x, high.y);
+        }
+
+        private static IEnumerable<TMP_Text> PlanetNameAndValue(CardView card)
+        {
+            foreach (var name in card.GetComponentsInChildren<TMP_Text>().Where(text => text.name is "Name" or "NameSecond"))
+                yield return name;
+            yield return card.transform.Find("CashBadge").GetComponentInChildren<TMP_Text>();
         }
 
         [UnityTest]
