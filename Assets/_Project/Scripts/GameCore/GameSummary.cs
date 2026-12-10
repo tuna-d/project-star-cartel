@@ -11,14 +11,19 @@ namespace StarCartel.GameCore
         public int CrystalsCollected { get; }
         public int PlanetsTaken { get; }
         public int ActionsBlocked { get; }
+        public int CompleteSystems { get; }
+        public int VaultValue { get; }
 
-        internal GameSummaryRow(PlayerId player, int turnsPlayed, int crystalsCollected, int planetsTaken, int actionsBlocked)
+        internal GameSummaryRow(PlayerId player, int turnsPlayed, int crystalsCollected, int planetsTaken, int actionsBlocked,
+            int completeSystems, int vaultValue)
         {
             Player = player;
             TurnsPlayed = turnsPlayed;
             CrystalsCollected = crystalsCollected;
             PlanetsTaken = planetsTaken;
             ActionsBlocked = actionsBlocked;
+            CompleteSystems = completeSystems;
+            VaultValue = vaultValue;
         }
     }
 
@@ -37,8 +42,10 @@ namespace StarCartel.GameCore
             _blocked = new int[playerCount];
         }
 
-        public IReadOnlyList<GameSummaryRow> Snapshot() => Enumerable.Range(0, _turns.Length)
-            .Select(i => new GameSummaryRow(new PlayerId(i), _turns[i], _crystals[i], _planets[i], _blocked[i])).ToArray();
+        public GameSummaryRow Row(int index, int completeSystems, int vaultValue) =>
+            new GameSummaryRow(new PlayerId(index), _turns[index], _crystals[index], _planets[index], _blocked[index],
+                completeSystems, vaultValue);
+
         public GameSummary Copy()
         {
             var copy = new GameSummary(_turns.Length);

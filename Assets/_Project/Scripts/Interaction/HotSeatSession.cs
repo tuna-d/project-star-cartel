@@ -2026,21 +2026,20 @@ namespace StarCartel.Interaction
             var outcome = _game.Outcome;
             if (outcome == null) return null;
             var completeSystems = outcome.Winners.ToDictionary(p => p, view.CountedCompleteSystems);
+            var summary = _game.Summary.Select(row => new WinnerSummaryRow(row, outcome.Winners.Contains(row.Player))).ToArray();
             return new WinnerScreen(outcome.Winners, outcome.Ending, Prompts.Result(outcome, _names),
-                WinnerNote(view, outcome, completeSystems), completeSystems,
-                _game.Summary.Select(row => new WinnerSummaryRow(row, outcome.Winners.Contains(row.Player))).ToArray(), _winningMove);
+                WinnerNote(outcome, summary[outcome.Winners[0].Index]), completeSystems, summary, _winningMove);
         }
 
         /// <summary>The line under the winner screen's heading (see <see cref="WinnerScreen.Note"/>).</summary>
-        private static string WinnerNote(PlayerView view, GameOutcome outcome,
-            IReadOnlyDictionary<PlayerId, IReadOnlyList<PlanetGroup>> completeSystems)
+        private string WinnerNote(GameOutcome outcome, WinnerSummaryRow winner)
         {
-            var winner = outcome.Winners[0];
-            var systems = completeSystems[winner].Count;
+            var systems = winner.CompleteSystems;
             var count = systems == 1 ? "1 Complete System" : $"{systems} Complete Systems";
             if (outcome.Ending == GameEnding.ThreeCompleteSystems) return $"with {count}";
+            if (outcome.WonByVault) return $"Tied on {count}; {_names[winner.Player.Index]} had the larger Vault";
             // Every winner of a Tie holds as many Complete Systems and as much in the Vault.
-            return $"The cards ran out: {count} and {Crystals.Format(view.VaultValue(winner))} in the Vault{(outcome.IsTie ? " each" : "")}";
+            return $"The cards ran out: {count} and {Crystals.Format(winner.VaultValue)} in the Vault{(outcome.IsTie ? " each" : "")}";
         }
 
         private static string RaiseShieldsDisabledReason(PlayerView view, ShieldDecision shield, bool canRaiseShields)

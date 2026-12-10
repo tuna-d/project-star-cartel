@@ -7,6 +7,19 @@ namespace StarCartel.Tests
 {
     public class GameSummaryTests
     {
+        [Test]
+        public void TheFinishedGameSummaryShowsDistinctCompleteSystemsAndVaultValuesForEverySeat()
+        {
+            var game = GameOfTwelveCards(
+                new[] { Lyra, Lyra, Lyra, Lyra, Money1, Money1, Money1 },
+                new[] { Money5, Money5, Money5, Money5, Draco });
+            PlayEveryCardOut(game);
+
+            CollectionAssert.AreEqual(new[] { 1, 0 }, game.Summary.Select(r => r.CompleteSystems));
+            CollectionAssert.AreEqual(new[] { 3, 20 }, game.Summary.Select(r => r.VaultValue));
+            CollectionAssert.AreEqual(new[] { 0, 0 }, game.Summary.Select(r => r.CrystalsCollected));
+        }
+
         private static Card OnTable(Game game, PlayerId p, CardDefinition d) => game.ViewFor(p).Tables[p].SelectMany(g => g.Cards).First(c => c.Definition == d);
         private static Game Ready(CardDefinition[] first, CardDefinition[] second)
         {

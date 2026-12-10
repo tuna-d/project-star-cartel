@@ -1008,6 +1008,8 @@ namespace StarCartel.Interaction
         public int CrystalsCollected => _summary.CrystalsCollected;
         public int PlanetsTaken => _summary.PlanetsTaken;
         public int ActionsBlocked => _summary.ActionsBlocked;
+        public int CompleteSystems => _summary.CompleteSystems;
+        public int VaultValue => _summary.VaultValue;
         public bool IsWinner { get; }
 
         public WinnerSummaryRow(GameSummaryRow summary, bool isWinner)

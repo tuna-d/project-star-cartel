@@ -42,13 +42,13 @@ namespace StarCartel.Tests
             _effects = new GameEffects(_renderer);
         }
 
-        private static ScreenModel WinnerScreenModel()
+        internal static ScreenModel WinnerScreenModel()
         {
             var won = Scenarios.Find(Scenarios.OneMoveFromWinning).CreateGame();
             var player = new PlayerId(0);
             var draco = won.ViewFor(player).Hand.Single(c => c.Definition.Id == "planet.draco");
             Assert.IsTrue(won.Execute(new PlacePlanet(player, draco.InstanceId, StarSystemId.Draco)).Accepted);
-            return HotSeatSession.Start(won, openHands: true).Screen;
+            return HotSeatSession.Start(won, new[] { "Tuna-D", "Nyra" }, openHands: true).Screen;
         }
 
         private IEnumerator Click(RectTransform target)
@@ -67,6 +67,43 @@ namespace StarCartel.Tests
             var corners = new Vector3[4];
             rect.GetWorldCorners(corners);
             return Rect.MinMaxRect(corners[0].x, corners[0].y, corners[2].x, corners[2].y);
+        }
+
+        private static void UseWindow(int width, int height, DevicePlatform platform = DevicePlatform.Desktop)
+        {
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var canvas = layout.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            layout.Simulate(platform, platform == DevicePlatform.Mobile ? 360f : 800f,
+                new Vector2Int(width, height), new Rect(0, 0, width, height));
+            var scaler = layout.GetComponent<CanvasScaler>();
+            var reference = scaler.referenceResolution;
+            var scale = Mathf.Exp(Mathf.Lerp(Mathf.Log(width / reference.x), Mathf.Log(height / reference.y), scaler.matchWidthOrHeight));
+            var canvasRect = (RectTransform)canvas.transform;
+            canvasRect.sizeDelta = new Vector2(width, height) / scale;
+            canvasRect.localScale = Vector3.one;
+            Canvas.ForceUpdateCanvases();
+        }
+
+        private static void AssertTextFits(TMP_Text text)
+        {
+            text.ForceMeshUpdate();
+            Assert.IsFalse(text.isTextTruncated, text.text);
+            var bounds = text.textBounds;
+            var box = text.rectTransform.rect;
+            Assert.GreaterOrEqual(bounds.min.x, box.xMin - 0.5f, text.text);
+            Assert.LessOrEqual(bounds.max.x, box.xMax + 0.5f, text.text);
+            Assert.GreaterOrEqual(bounds.min.y, box.yMin - 0.5f, text.text);
+            Assert.LessOrEqual(bounds.max.y, box.yMax + 0.5f, text.text);
+        }
+
+        private static void AssertTitleAndNoteFit(Transform panel, string titleName)
+        {
+            var title = panel.Find(titleName).GetComponent<TMP_Text>();
+            var note = panel.Find("Note").GetComponent<TMP_Text>();
+            AssertTextFits(title);
+            AssertTextFits(note);
+            Assert.Greater(WorldRect(title.rectTransform).yMin, WorldRect(note.rectTransform).yMax);
         }
 
         // Stage the public renderer input, including the spec's six-card stress case.
@@ -103,22 +140,11 @@ namespace StarCartel.Tests
         {
             yield return Open();
             Object.FindFirstObjectByType<GameScreen>().enabled = false;
-            var layout = Object.FindFirstObjectByType<DeviceLayout>();
-            var canvas = layout.GetComponent<Canvas>();
-            canvas.renderMode = RenderMode.WorldSpace;
             foreach (var portrait in new[] { false, true })
             {
                 var width = portrait ? 1080 : 1920;
                 var height = portrait ? 2340 : 1080;
-                layout.Simulate(portrait ? DevicePlatform.Mobile : DevicePlatform.Desktop, portrait ? 360f : 800f,
-                    new Vector2Int(width, height), new Rect(0, 0, width, height));
-                var scaler = layout.GetComponent<CanvasScaler>();
-                var reference = scaler.referenceResolution;
-                var scale = Mathf.Exp(Mathf.Lerp(Mathf.Log(width / reference.x), Mathf.Log(height / reference.y), scaler.matchWidthOrHeight));
-                var canvasRect = (RectTransform)canvas.transform;
-                canvasRect.sizeDelta = new Vector2(width, height) / scale;
-                canvasRect.localScale = Vector3.one;
-                Canvas.ForceUpdateCanvases();
+                UseWindow(width, height, portrait ? DevicePlatform.Mobile : DevicePlatform.Desktop);
                 for (var players = 2; players <= 5; players++)
                 for (var cards = 3; cards <= 6; cards++)
                 foreach (var tie in new[] { false, true })
@@ -162,6 +188,71 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator WinnerTitleAndAllSummaryHeadingsFitAtBothTextSizesAndInDesktopPortrait()
+        {
+            yield return Open();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var before = GameLaunch.Settings.TextSize;
+            try
+            {
+                foreach (var (size, width, height) in new[]
+                {
+                    (TextSize.Percent100, 1920, 1080), (TextSize.Percent130, 1920, 1080), (TextSize.Percent130, 552, 900),
+                })
+                {
+                    GameLaunch.Settings.TextSize = size;
+                    GameLaunch.ApplyTextSettings();
+                    UseWindow(width, height);
+                    var previous = _renderer.OverlayArea.Find("Winner");
+                    _renderer.Render(WinnerScreenModel(), false);
+                    yield return PlayModeWait.Until(() => previous == null && _renderer.OverlayArea.Find("Winner") != null,
+                        "the winner screen to render at the requested size");
+                    Canvas.ForceUpdateCanvases();
+                    var winner = _renderer.OverlayArea.Find("Winner");
+                    AssertTitleAndNoteFit(winner, "Title");
+                    var headings = winner.Find("Game Summary/Header").GetComponentsInChildren<TMP_Text>();
+                    CollectionAssert.AreEqual(new[] { "PLAYER", "TURNS", "COLLECTED", "PLANETS TAKEN", "BLOCKED", "SYSTEMS", "VAULT" },
+                        headings.Select(h => h.text));
+                    foreach (var heading in headings)
+                    {
+                        AssertTextFits(heading);
+                        Assert.LessOrEqual(heading.textInfo.lineCount, heading.text.Split(' ').Length, heading.text);
+                    }
+                }
+            }
+            finally
+            {
+                GameLaunch.Settings.TextSize = before;
+                GameLaunch.ApplyTextSettings();
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator HandoffTitleAndNoteFitWithAGapAt130Percent()
+        {
+            yield return Open();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var before = GameLaunch.Settings.TextSize;
+            try
+            {
+                GameLaunch.Settings.TextSize = TextSize.Percent130;
+                GameLaunch.ApplyTextSettings();
+                UseWindow(1920, 1080);
+                var session = HotSeatSession.Start(Game.Create(2, 7UL), new[] { "Tuna-D", "Nyra" });
+                Assert.IsTrue(session.Screen.ShowsHandoffScreen);
+                _renderer.Render(session.Screen, false);
+                var panel = _renderer.GetComponentsInChildren<RectTransform>().Single(t => t.name == "Handoff"
+                    && t.Find("Name") != null && t.Find("Name").GetComponent<TMP_Text>().text == "TUNA-D");
+                AssertTitleAndNoteFit(panel, "Name");
+            }
+            finally
+            {
+                GameLaunch.Settings.TextSize = before;
+                GameLaunch.ApplyTextSettings();
+            }
+        }
+
+        [UnityTest]
         public IEnumerator TheGameSummary_HasARowPerPlayer_WithTheWinnerRowHighlighted_AboveTheButtons()
         {
             yield return Open();
@@ -175,10 +266,12 @@ namespace StarCartel.Tests
             Assert.AreEqual(screen.WinnerScreen.Summary.Count, rows.Count, "One row per player.");
             Assert.AreEqual(screen.WinnerScreen.Winners.Count, rows.Count(r => r.name == "Winner row"), "Every winner's row is highlighted.");
             var headings = table.Find("Header").GetComponentsInChildren<TMP_Text>().Select(t => t.text).ToList();
-            CollectionAssert.AreEqual(new[] { "PLAYER", "TURNS", "CRYSTALS", "PLANETS TAKEN", "BLOCKED" }, headings);
+            CollectionAssert.AreEqual(new[] { "PLAYER", "TURNS", "COLLECTED", "PLANETS TAKEN", "BLOCKED", "SYSTEMS", "VAULT" }, headings);
             var winnerCells = rows.Single(r => r.name == "Winner row").GetComponentsInChildren<TMP_Text>().Select(t => t.text).ToList();
             Assert.AreEqual(screen.NameOf(screen.WinnerScreen.Winners[0]).ToUpperInvariant(), winnerCells[0]);
             Assert.AreEqual(screen.WinnerScreen.Summary.First(r => r.IsWinner).TurnsPlayed.ToString(), winnerCells[1]);
+            Assert.AreEqual("3", winnerCells[5]);
+            Assert.AreEqual(Crystals.Format(0), winnerCells[6]);
 
             var buttons = _renderer.GetComponentsInChildren<Button>().Where(b => b.name == "PlayAgain" || b.name == "MainMenu").ToList();
             Assert.AreEqual(2, buttons.Count);
