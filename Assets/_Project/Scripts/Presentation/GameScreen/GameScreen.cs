@@ -341,6 +341,7 @@ namespace StarCartel.Presentation
             if (eventPlayer.IsPlaying) return;
             _setup = _setup.ForNextGame();
             _session = StartSession(_setup);
+            screenRenderer.ResetLastMoveTagTiming();
             pauseScreen.WarnsBeforeLeaving = !_session.IsTutorialGame;
             Show();
         }

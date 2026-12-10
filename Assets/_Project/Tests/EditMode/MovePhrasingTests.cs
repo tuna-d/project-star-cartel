@@ -65,31 +65,43 @@ namespace StarCartel.Tests
         [Test]
         public void ABountyAgainstTheViewer_IsTaggedWithYou()
         {
-            Assert.AreEqual("BOUNTY → YOU", TagOf(BountyOn(P1, P0)));
+            Assert.AreEqual(Tmp("CHARGED YOU 5 Cr"), TagOf(BountyOn(P1, P0)));
         }
 
         [Test]
         public void ASpySatelliteAgainstAnotherPlayer_IsTaggedWithTheirName()
         {
-            Assert.AreEqual("SPY SATELLITE → KORR", TagOf(Spy(P2, P3, C(Lyra), StarSystemId.Lyra)));
+            Assert.AreEqual("STOLE KORR'S LYRA", TagOf(Spy(P2, P3, C(Lyra), StarSystemId.Lyra)));
         }
 
         [Test]
-        public void APlanetSwapAndASystemInvasion_AreTaggedWithTheirTarget()
+        public void ABlockedSwap_StillNamesItsTarget_WhenTheCancellationPlays()
         {
             var swap = C(PlanetSwap);
             var swapAction = TargetedAction.AgainstPlanet(P1, P0, swap, C(Lyra), C(Orion));
-            var invasion = C(SystemInvasion);
-            var invasionAction = TargetedAction.AgainstPlanet(P2, P1, invasion, C(Phoenix));
+            var events = new GameEvent[]
+            {
+                new ActionPlayed(P1, swap), new ShieldDecisionRequired(P0, swapAction),
+                new ActionCancelled(swapAction, new[] { C(RaiseShields) }),
+            };
 
-            Assert.AreEqual("PLANET SWAP → YOU",
-                TagOf(new ActionPlayed(P1, swap), new ShieldDecisionRequired(P0, swapAction)));
-            Assert.AreEqual("SYSTEM INVASION → VEX",
-                TagOf(new ActionPlayed(P2, invasion), new ShieldDecisionRequired(P1, invasionAction)));
+            CollectionAssert.IsEmpty(Viewer().LastMoveTags(events, 2));
+            Assert.AreEqual("PLAYED PLANET SWAP ON YOU", Viewer().LastMoveTags(events)[P1]);
         }
 
         [Test]
-        public void ATagKeepsItsTarget_WhenOnlyTheCardPlayHasPlayedAndTheShieldDecisionIsStillToPlay()
+        public void ASystemInvasion_IsTaggedWithItsTargetAndSystem()
+        {
+            var invasion = C(SystemInvasion);
+            var invasionAction = TargetedAction.AgainstPlanet(P2, P1, invasion, C(Phoenix));
+
+            Assert.AreEqual("TOOK VEX'S PHOENIX SYSTEM",
+                TagOf(new ActionPlayed(P2, invasion), new ShieldDecisionRequired(P1, invasionAction),
+                    new SystemInvaded(P2, P1, Group(StarSystemId.Phoenix, Phoenix, 4))));
+        }
+
+        [Test]
+        public void AnUnresolvedSwap_DoesNotShowATag()
         {
             var swap = C(PlanetSwap);
             var events = new GameEvent[]
@@ -98,7 +110,7 @@ namespace StarCartel.Tests
                 new ShieldDecisionRequired(P0, TargetedAction.AgainstPlanet(P1, P0, swap, C(Lyra), C(Orion))),
             };
 
-            Assert.AreEqual("PLANET SWAP → YOU", Viewer().LastMoveTags(events, 1)[P1]);
+            CollectionAssert.IsEmpty(Viewer().LastMoveTags(events, 1));
         }
 
         [Test]
@@ -113,8 +125,8 @@ namespace StarCartel.Tests
                 new ShieldDecisionRequired(P0, TargetedAction.AgainstPlanet(P1, P0, swap, C(Lyra), C(Orion))),
             };
 
-            Assert.AreEqual(Tmp("VAULT +3 Cr"), Viewer().LastMoveTags(events, 1)[P1]);
-            Assert.AreEqual("PLANET SWAP → YOU", Viewer().LastMoveTags(events, 2)[P1]);
+            Assert.AreEqual(Tmp("BANKED 3 Cr"), Viewer().LastMoveTags(events, 1)[P1]);
+            Assert.AreEqual(Tmp("BANKED 3 Cr"), Viewer().LastMoveTags(events, 2)[P1]);
         }
 
         /// <summary>The events GameCore emits when P1 (Vex) plays <paramref name="action"/> against P0's Andromeda and P0 lets it through, in two steps: the play, then the answer.</summary>
@@ -139,64 +151,66 @@ namespace StarCartel.Tests
         public void ATagKeepsItsTarget_WhenTheAnswerIsPlayedAfterTheAction(bool spy)
         {
             var (played, letThrough) = ARealActionLetThrough(spy ? SpySatellite : PlanetSwap);
-            var expected = spy ? "SPY SATELLITE → YOU" : "PLANET SWAP → YOU";
+            var expected = spy ? "STOLE YOUR ANDROMEDA" : "SWAPPED FOR YOUR ANDROMEDA";
 
-            var afterPlay = Viewer().LastMoveTags(played)[P1];
+            var afterPlay = Viewer().LastMoveTags(played);
+            var beforeResult = Viewer().LastMoveTags(played.Concat(letThrough), played.Length);
             var afterAnswer = Viewer().LastMoveTags(played.Concat(letThrough))[P1];
 
-            Assert.AreEqual(expected, afterPlay);
+            CollectionAssert.IsEmpty(afterPlay);
+            CollectionAssert.IsEmpty(beforeResult);
             Assert.AreEqual(expected, afterAnswer, "The events: " + string.Join(", ", played.Concat(letThrough).Select(e => e.GetType().Name)));
         }
 
         [Test]
         public void APlanetPlacedInAStarSystem_IsTaggedWithTheStarSystem()
         {
-            Assert.AreEqual("PLANET · ORION", TagOf(new PlanetPlaced(P2, C(Orion), StarSystemId.Orion)));
+            Assert.AreEqual("PLACED ORION", TagOf(new PlanetPlaced(P2, C(Orion), StarSystemId.Orion)));
         }
 
         [Test]
         public void ADualPlanetPlaced_IsTaggedWithTheStarSystemItWasPlacedIn()
         {
-            Assert.AreEqual("PLANET · LYRA", TagOf(new PlanetPlaced(P2, C(CygnusLyra), StarSystemId.Lyra)));
+            Assert.AreEqual("PLACED LYRA", TagOf(new PlanetPlaced(P2, C(CygnusLyra), StarSystemId.Lyra)));
         }
 
         [Test]
         public void AnUnassignedRoguePlanet_IsTaggedAsARoguePlanet()
         {
-            Assert.AreEqual("ROGUE PLANET", TagOf(new PlanetPlaced(P2, C(Rogue), null)));
+            Assert.AreEqual("PLACED A ROGUE PLANET", TagOf(new PlanetPlaced(P2, C(Rogue), null)));
         }
 
         [Test]
         public void APlanetMoved_IsTaggedWithWhereItWent()
         {
-            Assert.AreEqual("PLANET MOVED · LYRA", TagOf(new PlanetMoved(P2, C(CygnusLyra), StarSystemId.Cygnus, StarSystemId.Lyra)));
-            Assert.AreEqual("PLANET MOVED · UNASSIGNED", TagOf(new PlanetMoved(P2, C(Rogue), StarSystemId.Cygnus, null)));
+            Assert.AreEqual("MOVED A PLANET TO LYRA", TagOf(new PlanetMoved(P2, C(CygnusLyra), StarSystemId.Cygnus, StarSystemId.Lyra)));
+            Assert.AreEqual("UNASSIGNED A ROGUE PLANET", TagOf(new PlanetMoved(P2, C(Rogue), StarSystemId.Cygnus, null)));
         }
 
         [Test]
         public void ACardPutInTheVault_IsTaggedWithItsCashValue()
         {
-            Assert.AreEqual(Tmp("VAULT +3 Cr"), TagOf(new CardPlayedToVault(P1, C(Money3))));
-            Assert.AreEqual(Tmp("VAULT +3 Cr"), TagOf(new CardPlayedToVault(P1, C(Bounty))), "An action card banked is worth its Cash Value.");
+            Assert.AreEqual(Tmp("BANKED 3 Cr"), TagOf(new CardPlayedToVault(P1, C(Money3))));
+            Assert.AreEqual(Tmp("BANKED 3 Cr"), TagOf(new CardPlayedToVault(P1, C(Bounty))), "An action card banked is worth its Cash Value.");
         }
 
         [Test]
         public void AnAddOn_IsTaggedWithItsNameAndTheStarSystem()
         {
-            Assert.AreEqual("SPACE STATION · DRACO", TagOf(new AddOnPlaced(P1, C(SpaceStation), StarSystemId.Draco)));
+            Assert.AreEqual("PLACED SPACE STATION ON DRACO", TagOf(new AddOnPlaced(P1, C(SpaceStation), StarSystemId.Draco)));
         }
 
         [Test]
-        public void AWarpJump_IsTaggedWithItsNameOnly()
+        public void AWarpJump_IsTaggedWithTheNumberOfCardsDrawn()
         {
             var jump = C(WarpJump);
-            Assert.AreEqual("WARP JUMP", TagOf(new ActionPlayed(P1, jump), new CardsDrawn(P1, new[] { C(Money1), C(Draco) })));
+            Assert.AreEqual("DREW 2 CARDS", TagOf(new ActionPlayed(P1, jump), new CardsDrawn(P1, new[] { C(Money1), C(Draco) })));
         }
 
         [Test]
         public void ARegionalTaxLevy_IsTaggedWithTheStarSystemItTaxes()
         {
-            Assert.AreEqual("TAX LEVY · DRACO",
+            Assert.AreEqual("CHARGED DRACO TAX",
                 TagOf(new TaxLevied(P1, C(Regional), new Card[0], StarSystemId.Draco, 3)));
         }
 
@@ -205,16 +219,16 @@ namespace StarCartel.Tests
         {
             var levy = C(Universal);
             var action = TargetedAction.Demand(P1, P3, levy, 3, new Card[0]);
-            Assert.AreEqual("TAX LEVY → KORR",
+            Assert.AreEqual(Tmp("CHARGED KORR 3 Cr IN DRACO TAX"),
                 TagOf(new TaxLevied(P1, levy, new Card[0], StarSystemId.Draco, 3), new ShieldDecisionRequired(P3, action)));
         }
 
         [Test]
-        public void AGalacticGala_AimedAtEveryOpponent_IsTaggedWithoutATarget()
+        public void AGalacticGala_SaysHowMuchEveryoneWasCharged()
         {
             var gala = C(GalacticGala);
             var action = TargetedAction.Demand(P1, P0, gala, 2);
-            Assert.AreEqual("GALACTIC GALA", TagOf(new ActionPlayed(P1, gala), new ShieldDecisionRequired(P0, action)));
+            Assert.AreEqual(Tmp("CHARGED EVERYONE 2 Cr"), TagOf(new ActionPlayed(P1, gala), new ShieldDecisionRequired(P0, action)));
         }
 
         [Test]
@@ -223,12 +237,12 @@ namespace StarCartel.Tests
             var spectator = new MovePhrasing(null, Names);
             var move = spectator.MovesOf(BountyOn(P1, P0)).Single();
 
-            Assert.AreEqual("BOUNTY → TUNA", move.Tag);
+            Assert.AreEqual(Tmp("CHARGED TUNA 5 Cr"), move.Tag);
             Assert.AreEqual(Tmp("Vex · Bounty → Tuna · charged 5 Cr"), move.RecapLine);
         }
 
         [Test]
-        public void SeveralMovesOfOnePlayer_TheLatestWinsTheTag_AndATurnStartClearsIt()
+        public void SeveralMovesOfOnePlayer_TheLatestWinsTheTag_ThroughTurnChanges()
         {
             var phrasing = Viewer();
             var first = new CardPlayedToVault(P1, C(Money3));
@@ -236,12 +250,12 @@ namespace StarCartel.Tests
             var other = new PlanetPlaced(P2, C(Lyra), StarSystemId.Lyra);
 
             var tags = phrasing.LastMoveTags(new GameEvent[] { first, other, second });
-            Assert.AreEqual("PLANET · ORION", tags[P1]);
-            Assert.AreEqual("PLANET · LYRA", tags[P2]);
+            Assert.AreEqual("PLACED ORION", tags[P1]);
+            Assert.AreEqual("PLACED LYRA", tags[P2]);
 
             tags = phrasing.LastMoveTags(new GameEvent[] { first, other, second, new TurnEnded(P1), new TurnStarted(P2) });
             Assert.IsTrue(tags.ContainsKey(P1), "A player keeps their tag through the turns of the others.");
-            Assert.IsFalse(tags.ContainsKey(P2), "A player's tag clears when their turn starts.");
+            Assert.AreEqual("PLACED LYRA", tags[P2]);
         }
 
         [Test]
@@ -249,7 +263,7 @@ namespace StarCartel.Tests
         {
             var tags = Viewer().LastMoveTags(new GameEvent[] { new TurnStarted(P1), new CardPlayedToVault(P0, C(Money2)) });
 
-            Assert.AreEqual(Tmp("VAULT +2 Cr"), tags[P0]);
+            Assert.AreEqual(Tmp("BANKED 2 Cr"), tags[P0]);
             Assert.IsFalse(tags.ContainsKey(P1), "Vex's turn started and Vex has not played yet.");
         }
 
@@ -484,7 +498,7 @@ namespace StarCartel.Tests
             var move = Viewer().MovesOf(events).Single();
 
             Assert.AreEqual("Tuna · drew 2 cards", move.RecapLine);
-            Assert.AreEqual("WARP JUMP", move.Tag);
+            Assert.AreEqual("DREW 2 CARDS", move.Tag);
         }
 
         // --- before → after ---
