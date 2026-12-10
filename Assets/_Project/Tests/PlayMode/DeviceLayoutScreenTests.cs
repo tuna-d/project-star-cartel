@@ -618,7 +618,7 @@ namespace StarCartel.Tests
                 var rows = summary.Cast<Transform>().Where(r => r.name != "Header").ToArray();
                 Assert.AreEqual(screen.WinnerScreen.Summary.Count, rows.Length);
                 Assert.AreEqual(screen.WinnerScreen.Winners.Count, rows.Count(r => r.name == "Winner row"));
-                CollectionAssert.AreEqual(new[] { "PLAYER", "TURNS", "CRYSTALS", "PLANETS TAKEN", "BLOCKED" },
+                CollectionAssert.AreEqual(new[] { "PLAYER", "TURNS", "COLLECTED", "PLANETS TAKEN", "BLOCKED", "SYSTEMS", "VAULT" },
                     summary.Find("Header").GetComponentsInChildren<TMP_Text>().Select(t => t.text).ToArray());
                 var summaryBounds = LocalBounds(summary, _layout.SafeArea);
                 foreach (var label in new[] { "PLAY AGAIN", "MAIN MENU" })

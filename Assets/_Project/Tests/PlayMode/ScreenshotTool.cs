@@ -2494,6 +2494,64 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator SavesTheVaultTiebreakAndTheLargeTextPortraitWinner()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            var textSizeBefore = GameLaunch.Settings.TextSize;
+            try
+            {
+                GameLaunch.Settings.ReduceMotion = true;
+                GameLaunch.Settings.TextSize = TextSize.Percent130;
+                GameLaunch.ApplyTextSettings();
+                GameLaunch.Setup = new GameSetup(2, seed: 7UL);
+                yield return PlayModeWait.OpenGameScene();
+                Object.FindFirstObjectByType<GameScreen>().enabled = false;
+                var layout = Object.FindFirstObjectByType<DeviceLayout>();
+                var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+                var exhaustion = GameWonByVault();
+                var winner = WinnerCelebrationScreenTests.WinnerScreenModel();
+                Assert.AreEqual("Tied on 2 Complete Systems; Vex had the larger Vault", exhaustion.WinnerScreen.Note);
+                yield return CaptureWinner(exhaustion, 1920, 1080, "screenshot-615-deck-exhaustion-vault-tiebreak.png");
+                yield return CaptureWinner(winner, 552, 900, "screenshot-615-winner-portrait-130.png");
+
+                IEnumerator CaptureWinner(ScreenModel screen, int width, int height, string filename)
+                {
+                    var previous = renderer.OverlayArea.Find("Winner");
+                    return Capture(layout, DevicePlatform.Desktop, 800f, width, height, filename,
+                        () => renderer.Render(screen, false),
+                        ready: () => previous == null && renderer.OverlayArea.Find("Winner") != null);
+                }
+            }
+            finally
+            {
+                GameLaunch.Settings.TextSize = textSizeBefore;
+                GameLaunch.ApplyTextSettings();
+            }
+        }
+
+        private static ScreenModel GameWonByVault()
+        {
+            var ids = new[]
+            {
+                "planet.draco", "planet.phoenix", "planet.draco", "planet.phoenix", "planet.lyra", "planet.aquila",
+                "planet.lyra", "planet.aquila", "money.1", "planet.aquila", "money.1", "money.1", "money.5",
+            };
+            var deck = DeckFactory.CreateDeck();
+            var game = Game.Create(2, ids.Select(id => deck.First(card => card.Id == id)).ToArray(), new Pcg32(1));
+            while (game.Outcome == null)
+            {
+                var player = game.ActivePlayer;
+                var view = game.ViewFor(player);
+                var card = view.Hand.FirstOrDefault();
+                Command move = card == null || view.PlaysLeft == 0 ? new EndTurn(player)
+                    : card.Definition.IsPlanet ? new PlacePlanet(player, card.InstanceId, card.Definition.Systems[0])
+                    : new PlayToVault(player, card.InstanceId);
+                Assert.IsTrue(game.Execute(move).Accepted);
+            }
+            return HotSeatSession.Start(game, new[] { "Nyra", "Vex" }, openHands: true).Screen;
+        }
+
+        [UnityTest]
         public IEnumerator SavesTheWinnerAndTie_InLandscapeAndPortrait()
         {
             _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;

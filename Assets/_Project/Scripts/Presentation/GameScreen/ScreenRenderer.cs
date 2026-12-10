@@ -127,19 +127,10 @@ namespace StarCartel.Presentation
         private const float RoguePlanetButtonWidth = 250f;
 
         // The big announcement screens (hand-off, game over): a small heading, a Display title and a note under it.
-        private const float HeadingHeight = 36f;
-        private const float TitleHeight = 112f;
-        private const float NoteHeight = 32f;
         private const float BigButtonHeight = 64f;
         private const float HandoffTop = 170f;
-        private const float HandoffTitleOffset = 40f;
-        private const float HandoffNoteOffset = 156f;
-        private const float HandoffButtonOffset = 236f;
         private const float HandoffButtonWidth = 360f;
         private const float WinnerHeadingTop = 70f;
-        private const float WinnerTitleTop = 106f;
-        private const float WinnerNoteTop = 222f;
-        private const float WinnerSystemsTop = 280f;
         private const float WinnerButtonWidth = 300f;
         private const float WinnerButtonsBottom = 150f;
         private const float WinnerCardScale = 0.85f;
@@ -148,9 +139,7 @@ namespace StarCartel.Presentation
 
         /// <summary>The room kept at each side of the Game Summary on a narrow screen: the winner frame's margin and a little more.</summary>
         private const float SummaryMargin = Tokens.Space.Xl + Tokens.Space.M;
-        private const float SummaryColumnWidth = 170f;
-        private const float SummaryRowHeight = 44f;
-        private const float SummaryMinRowHeight = 28f;
+        private const float SummaryMinRowHeight = 36f;
         private const float SummaryWinnerFill = 0.2f;
         private const float SummaryRowFill = 0.6f;
 
@@ -634,18 +623,28 @@ namespace StarCartel.Presentation
             var top = handoffArea.rect.height / 2f - HandoffTop;
             var heading = _style.SectionLabel("Heading", panel.transform, "PASS THE SCREEN TO");
             heading.alignment = TextAlignmentOptions.Center;
-            Ui.Place(heading.rectTransform, 0f, top, width, HeadingHeight);
+            var titleTop = PlaceAnnouncementText(heading, top, width) + Gap;
             var title = _style.Heading("Name", panel.transform, name.ToUpperInvariant(), Tokens.Type.Display, TextAlignmentOptions.Center);
-            Ui.Place(title.rectTransform, 0f, top + HandoffTitleOffset, width, TitleHeight);
+            var noteTop = PlaceAnnouncementText(title, titleTop, width) + Gap;
             var note = _style.Body("Note", panel.transform, $"Only {name} should look at the screen now.", alignment: TextAlignmentOptions.Center);
-            Ui.Place(note.rectTransform, 0f, top + HandoffNoteOffset, width, NoteHeight);
+            var buttonTop = PlaceAnnouncementText(note, noteTop, width) + Tokens.Space.Xl;
 
             var button = _style.PrimaryButton(panel.transform, $"I'M {name.ToUpperInvariant()}", () => HandoffConfirmed?.Invoke(), size: Tokens.Type.Label);
             button.name = "Confirm";
-            Ui.Place((RectTransform)button.transform, (width - HandoffButtonWidth) / 2f, top + HandoffButtonOffset, HandoffButtonWidth, BigButtonHeight);
+            Ui.Place((RectTransform)button.transform, (width - HandoffButtonWidth) / 2f, buttonTop, HandoffButtonWidth, BigButtonHeight);
             var back = CreateCardBack(panel.transform);
-            Ui.Place(back, (width - 75f) / 2f, top + HandoffButtonOffset + BigButtonHeight + Tokens.Space.L, 75f, 105f);
+            Ui.Place(back, (width - 75f) / 2f, buttonTop + BigButtonHeight + Tokens.Space.L, 75f, 105f);
             ShowHandoffLedger(screen, top - Tokens.Space.M);
+        }
+
+        private static float PlaceAnnouncementText(TMP_Text text, float top, float panelWidth)
+        {
+            var width = panelWidth - 2f * SummaryMargin;
+            text.enableAutoSizing = false;
+            text.textWrappingMode = TextWrappingModes.Normal;
+            var height = Mathf.Ceil(text.GetPreferredValues(text.text, width, Mathf.Infinity).y);
+            Ui.Place(text.rectTransform, SummaryMargin, top, width, height);
+            return top + height;
         }
 
         private void ShowMiddle(ScreenModel screen, PlayerView view)
@@ -1998,28 +1997,25 @@ namespace StarCartel.Presentation
 
             var heading = _style.SectionLabel("Heading", root, "GAME OVER");
             heading.alignment = TextAlignmentOptions.Center;
-            Ui.Place(heading.rectTransform, 0f, WinnerHeadingTop, area.width, HeadingHeight);
+            var titleTop = PlaceAnnouncementText(heading, WinnerHeadingTop, area.width) + Gap;
             var title = _style.Heading("Title", root, winner.Title.ToUpperInvariant(),
                 winner.Winners.Count > 2 ? Tokens.Type.Heading : Tokens.Type.Display, TextAlignmentOptions.Center);
-            Ui.Place(title.rectTransform, 0f, WinnerTitleTop, area.width, TitleHeight);
+            var noteTop = PlaceAnnouncementText(title, titleTop, area.width) + Gap;
             var note = _style.Body("Note", root, winner.Note, alignment: TextAlignmentOptions.Center);
-            Ui.Place(note.rectTransform, 0f, WinnerNoteTop, area.width, NoteHeight);
+            var noteBottom = PlaceAnnouncementText(note, noteTop, area.width);
 
-            var systemsTop = WinnerSystemsTop;
+            var systemsTop = noteBottom + Tokens.Space.Xl;
             if (winner.WinningMove != null)
             {
                 var line = _style.Body("Winning move", root, winner.WinningMove,
                     alignment: TextAlignmentOptions.Center, colour: Tokens.Colors.Accent);
-                var lineWidth = area.width - 2f * SummaryMargin;
-                var lineTop = WinnerNoteTop + Mathf.Max(NoteHeight, note.preferredHeight);
-                var lineHeight = Mathf.Ceil(line.GetPreferredValues(line.text, lineWidth, Mathf.Infinity).y);
-                Ui.Place(line.rectTransform, SummaryMargin, lineTop, lineWidth, lineHeight);
-                systemsTop = Mathf.Max(systemsTop, lineTop + lineHeight + Gap);
+                systemsTop = PlaceAnnouncementText(line, noteBottom + Gap, area.width) + Gap;
             }
 
             // Reserve every summary row and the buttons before fitting the systems into the remaining room.
+            var summary = BuildGameSummary(screen, root);
             var summaryBottom = area.height - WinnerButtonsBottom - Gap;
-            var systemsLimit = summaryBottom - (winner.Summary.Count + 1) * SummaryMinRowHeight - Gap;
+            var systemsLimit = summaryBottom - summary.rect.height - Gap;
             var systems = Ui.Rect("Winning systems", root);
             var systemsWidth = winner.Winners.Count == 1
                 ? winner.CompleteSystems[winner.Winners[0]].Count * (CardWidth * WinnerCardScale + 72f) - Gap
@@ -2037,7 +2033,8 @@ namespace StarCartel.Presentation
                 Mathf.Max(0f, systemsLimit - systemsTop) / systemsHeight);
             Ui.Place(systems, (area.width - systems.rect.width * systemsScale) / 2f, systemsTop, systems.rect.width, systemsHeight);
             systems.localScale = Vector3.one * systemsScale;
-            ShowGameSummary(screen, root, systemsTop + systemsHeight * systemsScale + Gap, summaryBottom);
+            Ui.Place(summary, (area.width - summary.rect.width) / 2f, systemsTop + systemsHeight * systemsScale + Gap,
+                summary.rect.width, summary.rect.height);
 
             var playAgain = _style.PrimaryButton(root, "PLAY AGAIN", () => PlayAgainChosen?.Invoke(), size: Tokens.Type.Label);
             playAgain.name = "PlayAgain";
@@ -2082,23 +2079,20 @@ namespace StarCartel.Presentation
         }
 
         /// <summary>
-        /// The Game Summary under the winners' Complete Systems: a header and one row per player in seat order with the four
-        /// numbers, each winner's row highlighted (every winner's, after a Tie). The rows share the room between
-        /// <paramref name="top"/> and <paramref name="bottom"/>, so the buttons below stay where they are.
+        /// The Game Summary under the winners' Complete Systems: a header and one row per player in seat order,
+        /// with each winner's row highlighted. Measure it before fitting the winning systems above it.
         /// </summary>
-        private void ShowGameSummary(ScreenModel screen, RectTransform root, float top, float bottom)
+        private RectTransform BuildGameSummary(ScreenModel screen, RectTransform root)
         {
-            var rows = screen.WinnerScreen.Summary;
-            if (rows.Count == 0) return;
-            var rowHeight = Mathf.Clamp((bottom - top) / (rows.Count + 1), SummaryMinRowHeight, SummaryRowHeight);
-            var width = SummaryTableWidth();
-            var left = (root.rect.width - width) / 2f;
             var table = Ui.Rect("Game Summary", root);
-            Ui.Place(table, left, top, width, rowHeight * (rows.Count + 1));
+            var width = Mathf.Min(SummaryWidth, root.rect.width - 2f * SummaryMargin);
+            var columns = new[] { "PLAYER", "TURNS", "COLLECTED", "PLANETS TAKEN", "BLOCKED", "SYSTEMS", "VAULT" };
+            var header = Ui.Rect("Header", table);
+            var headings = SummaryLabels(header, columns, false, true);
+            var columnWidths = SummaryColumnWidths(headings, width);
+            var bottom = PlaceSummaryRow(header, headings, columnWidths, 0f, width);
 
-            var columns = new[] { "PLAYER", "TURNS", "CRYSTALS", "PLANETS TAKEN", "BLOCKED" };
-            SummaryRow(table, 0, rowHeight, width, columns, false, true);
-            foreach (var row in rows)
+            foreach (var row in screen.WinnerScreen.Summary)
             {
                 var cells = new[]
                 {
@@ -2107,31 +2101,48 @@ namespace StarCartel.Presentation
                     Crystals.Format(row.CrystalsCollected),
                     row.PlanetsTaken.ToString(),
                     row.ActionsBlocked.ToString(),
+                    row.CompleteSystems.ToString(),
+                    Crystals.Format(row.VaultValue),
                 };
-                SummaryRow(table, row.Player.Index + 1, rowHeight, width, cells, row.IsWinner, false);
+                var rect = Ui.Rect(row.IsWinner ? "Winner row" : "Row", table);
+                var back = Ui.Panel("Back", rect, row.IsWinner
+                    ? CardPalette.WithAlpha(Tokens.Colors.Accent, SummaryWinnerFill)
+                    : CardPalette.WithAlpha(Tokens.Colors.SurfaceRaised, SummaryRowFill));
+                var stripe = row.IsWinner ? Ui.Panel("Stripe", rect, Tokens.Colors.Accent) : null;
+                var labels = SummaryLabels(rect, cells, row.IsWinner, false);
+                var height = PlaceSummaryRow(rect, labels, columnWidths, bottom, width);
+                Ui.Stretch(back.rectTransform, 0f, 1f, 0f, 1f);
+                if (row.IsWinner) Ui.Place(stripe.rectTransform, 0f, 1f, 6f, height - 2f);
+                bottom += height;
             }
+            return Ui.Place(table, 0f, 0f, width, bottom);
         }
 
-        /// <summary>The Game Summary's width: <see cref="SummaryWidth"/>, or what is left of the screen between the winner frame's margins when it is narrower.</summary>
-        private float SummaryTableWidth() => Mathf.Min(SummaryWidth, overlayArea.rect.width - 2f * SummaryMargin);
-
-        private void SummaryRow(RectTransform table, int index, float height, float width, string[] cells, bool winner, bool header)
+        private static float[] SummaryColumnWidths(TMP_Text[] headings, float width)
         {
-            var row = Ui.Rect(header ? "Header" : winner ? "Winner row" : "Row", table);
-            Ui.Place(row, 0f, index * height, width, height);
-            if (!header)
-            {
-                var back = Ui.Panel("Back", row, winner ? CardPalette.WithAlpha(Tokens.Colors.Accent, SummaryWinnerFill) : CardPalette.WithAlpha(Tokens.Colors.SurfaceRaised, SummaryRowFill));
-                Ui.Stretch(back.rectTransform, 0f, 1f, 0f, 1f);
-                if (winner)
-                {
-                    var stripe = Ui.Panel("Stripe", row, Tokens.Colors.Accent);
-                    Ui.Place(stripe.rectTransform, 0f, 1f, 6f, height - 2f);
-                }
-            }
+            float PaddedWidth(TMP_Text label, string text) => Mathf.Ceil(label.GetPreferredValues(text).x) + Tokens.Space.Xs;
 
-            var columnWidth = SummaryColumnWidth * width / SummaryWidth;
-            var nameWidth = width - 4f * columnWidth;
+            var available = width - Tokens.Space.L;
+            var widths = headings.Select(label => PaddedWidth(label, label.text)).ToArray();
+            // On a narrow screen, allow a heading to wrap between words and keep each word together.
+            if (widths.Sum() > available)
+                widths = headings.Select(label => label.text.Split(' ').Max(word => PaddedWidth(label, word))).ToArray();
+
+            var required = widths.Sum();
+            var scale = Mathf.Min(1f, available / required);
+            var extra = (available - required * scale) / (widths.Length + 1);
+            for (var c = 0; c < widths.Length; c++)
+            {
+                headings[c].fontSize *= scale;
+                widths[c] = widths[c] * scale + extra;
+            }
+            widths[0] += Tokens.Space.L + extra;
+            return widths;
+        }
+
+        private TMP_Text[] SummaryLabels(RectTransform row, string[] cells, bool winner, bool header)
+        {
+            var labels = new TMP_Text[cells.Length];
             for (var c = 0; c < cells.Length; c++)
             {
                 var first = c == 0;
@@ -2139,10 +2150,32 @@ namespace StarCartel.Presentation
                 var colour = header ? Tokens.Colors.TextMuted : winner ? Tokens.Colors.Accent : Tokens.Colors.Text;
                 var text = Ui.Text("Cell", row, font, header ? Tokens.Type.Caption : Tokens.Type.Label, colour,
                     first ? TextAlignmentOptions.Left : TextAlignmentOptions.Center, cells[c]);
-                text.overflowMode = TextOverflowModes.Ellipsis;
-                Ui.Place(text.rectTransform, first ? Tokens.Space.L : nameWidth + (c - 1) * columnWidth, 0f,
-                    first ? nameWidth - Tokens.Space.L : columnWidth, height);
+                if (header || !first) text.enableAutoSizing = false;
+                if (header && cells[c].Contains(' ')) text.textWrappingMode = TextWrappingModes.Normal;
+                labels[c] = text;
             }
+            return labels;
+        }
+
+        private static float PlaceSummaryRow(RectTransform row, TMP_Text[] labels, float[] columnWidths, float top, float width)
+        {
+            var height = SummaryMinRowHeight;
+            for (var c = 0; c < labels.Length; c++)
+            {
+                var cellWidth = columnWidths[c] - (c == 0 ? Tokens.Space.L : 0f);
+                var preferred = labels[c].GetPreferredValues(labels[c].text, cellWidth, Mathf.Infinity).y;
+                height = Mathf.Max(height, Mathf.Ceil(preferred) + Tokens.Space.Xs);
+            }
+
+            Ui.Place(row, 0f, top, width, height);
+            var left = 0f;
+            for (var c = 0; c < labels.Length; c++)
+            {
+                var inset = c == 0 ? Tokens.Space.L : 0f;
+                Ui.Place(labels[c].rectTransform, left + inset, 0f, columnWidths[c] - inset, height);
+                left += columnWidths[c];
+            }
+            return height;
         }
 
 
