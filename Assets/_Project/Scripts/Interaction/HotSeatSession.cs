@@ -1184,9 +1184,9 @@ namespace StarCartel.Interaction
         }
 
         /// <summary>
-        /// The Turn Recap of <paramref name="viewer"/>: the opponents' moves among the events that have played since the viewer's
+        /// The Turn Recap of <paramref name="viewer"/>: the opponents' moves and reshuffles that have played since the viewer's
         /// previous turn ended (or since the game started), once the viewer's turn has started and until they close it or
-        /// play. Null when none moved, with the Action Summary setting off, in the Spectator View and in a Tutorial Game.
+        /// play. Null when there are no entries, with the Action Summary setting off, in the Spectator View and in a Tutorial Game.
         /// </summary>
         private TurnRecap TurnRecapFor(PlayerId viewer)
         {
@@ -1204,7 +1204,7 @@ namespace StarCartel.Interaction
                 if (seen[i] is TurnEnded ended && ended.Player == viewer) since = i + 1;
             var slice = seen.Skip(since).Take(played - since).ToArray();
             var turnStarted = slice.OfType<TurnStarted>().Any(e => e.Player == viewer);
-            var recap = turnStarted ? TurnRecap.Of(new MovePhrasing(viewer, _names, _payments.IsTimedOut).MovesOf(slice), viewer) : null;
+            var recap = turnStarted ? TurnRecap.Of(new MovePhrasing(viewer, _names, _payments.IsTimedOut).RecapEntries(slice), viewer) : null;
             _turnRecaps[viewer.Index] = (played, recap);
             return recap;
         }
@@ -1399,9 +1399,8 @@ namespace StarCartel.Interaction
                     break;
                 case ActionType.GalacticGala:
                     // Like Bounty and the Tax Levies, it asks to confirm before it charges anyone.
-                    var gala = Crystals.Format(CoreInfo.GalacticGalaAmount);
-                    options.AddRange(actions.Select(p => new MenuEntry($"Charge every opponent {gala}",
-                        new[] { Target.Confirm(p, $"Charge every other player {gala}") })));
+                    var gala = $"Charge every opponent {Crystals.Format(CoreInfo.GalacticGalaAmount)}";
+                    options.AddRange(actions.Select(p => new MenuEntry(gala, new[] { Target.Confirm(p, gala) })));
                     break;
                 case ActionType.Bounty when actions.Count > 0:
                     var amount = Crystals.Format(CoreInfo.BountyAmount);
@@ -2617,7 +2616,7 @@ namespace StarCartel.Interaction
             public static Target ToUnassigned(Command command, string label) =>
                 new Target(null, null, null, command, label) { Unassigned = true };
 
-            /// <summary>The play to confirm as it stands, read as <paramref name="label"/>, such as "Charge every other player 2 Cr".</summary>
+            /// <summary>The play to confirm as it stands, read as <paramref name="label"/>, such as "Charge every opponent 2 Cr".</summary>
             public static Target Confirm(Command command, string label) => new Target(null, null, null, command, label);
 
             /// <summary>A player, the play read as <paramref name="label"/>, such as "Charge Player 2 5 Cr".</summary>

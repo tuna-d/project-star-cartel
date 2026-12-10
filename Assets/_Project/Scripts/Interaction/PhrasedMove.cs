@@ -4,13 +4,12 @@ using StarCartel.GameCore;
 namespace StarCartel.Interaction
 {
     /// <summary>
-    /// One move of a player (a card played, with everything that came of it: the target's answer, the payments, the
-    /// Planets that changed hands) phrased for the viewer by <see cref="MovePhrasing"/>.
+    /// A player's move and its results, or a reshuffle, phrased for the viewer by <see cref="MovePhrasing"/>.
     /// </summary>
     public sealed class PhrasedMove
     {
-        /// <summary>The player who made the move.</summary>
-        public PlayerId Player { get; }
+        /// <summary>The player who made the move, if the line has an actor.</summary>
+        public PlayerId? Player { get; }
 
         /// <summary>The events of the move as the viewer may see them, the one that opened it first.</summary>
         public IReadOnlyList<GameEvent> Events { get; }
@@ -27,7 +26,7 @@ namespace StarCartel.Interaction
         /// </summary>
         public string RecapLine { get; }
 
-        public PhrasedMove(PlayerId player, IReadOnlyList<GameEvent> events, string tag, string recapLine)
+        public PhrasedMove(PlayerId? player, IReadOnlyList<GameEvent> events, string tag, string recapLine)
         {
             Player = player;
             Events = events;

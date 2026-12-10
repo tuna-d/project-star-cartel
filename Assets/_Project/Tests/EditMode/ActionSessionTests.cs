@@ -206,11 +206,11 @@ namespace StarCartel.Tests
         public void ChoosingGalacticGalasCharge_AsksToConfirmWithoutUsingAPlay()
         {
             var session = ThreePlayerSessionWhereP0Holds(GalacticGala);
-
-            Play(session, GalacticGala, "Charge every opponent 2<sprite=\"CutGem\" name=\"cut-gem\" tint=1>");
+            var charge = Crystals.ToTmp("Charge every opponent 2 Cr");
+            Play(session, GalacticGala, charge);
 
             var screen = session.Screen;
-            Assert.AreEqual("Charge every other player 2<sprite=\"CutGem\" name=\"cut-gem\" tint=1>", screen.Confirmation);
+            Assert.AreEqual(charge, screen.Confirmation);
             Assert.AreEqual("Confirm the Galactic Gala", screen.Prompt);
             Assert.IsTrue(screen.CanConfirm);
             Assert.IsTrue(screen.CanCancel);

@@ -327,7 +327,7 @@ namespace StarCartel.Tests
                 new ShieldsRaised(P0, shields, action), new ShieldDecisionRequired(P1, action),
                 new ActionCancelled(action, new[] { shields }));
 
-            Assert.AreEqual("Vex · Bounty → you · blocked", line);
+            Assert.AreEqual("Vex · Bounty → you · shielded", line);
         }
 
         [Test]
@@ -380,7 +380,8 @@ namespace StarCartel.Tests
         {
             var jump = C(WarpJump);
 
-            Assert.AreEqual("Nyra · drew 2 cards", LineOf(new ActionPlayed(P2, jump), new CardsDrawn(P2, new[] { C(Money1), C(Money2) })));
+            Assert.AreEqual("Nyra · drew 2 cards", LineOf(new ActionPlayed(P2, jump), new DrawPileReshuffled(3),
+                new CardsDrawn(P2, new[] { C(Money1), C(Money2) })));
             Assert.AreEqual("Nyra · drew 1 card", LineOf(new ActionPlayed(P2, jump), new CardsDrawn(P2, new[] { C(Money1) })));
             Assert.AreEqual("Nyra · played Warp Jump", LineOf(new ActionPlayed(P2, jump)), "Nothing was left to draw.");
         }
@@ -432,6 +433,32 @@ namespace StarCartel.Tests
                 new PaymentRequired(P0, P2, 2), new PaymentMade(P0, P2, new[] { C(Money2) }));
 
             Assert.AreEqual(Tmp("Nyra · Galactic Gala · 2 Cr each · you paid 2 Cr"), line);
+        }
+
+        [Test]
+        public void AGalacticGala_ShieldedByTheViewer_SaysWhoStoppedTheirCharge()
+        {
+            var gala = C(GalacticGala);
+            var action = TargetedAction.Demand(P2, P0, gala, 2);
+
+            var line = LineOf(new ActionPlayed(P2, gala), new ActionCancelled(action, new[] { C(RaiseShields) }));
+
+            Assert.AreEqual(Tmp("Nyra · Galactic Gala · 2 Cr each · you shielded"), line);
+        }
+
+        [Test]
+        public void ADoubledLevyPaidWithCashAndPlanets_NamesDoubleTaxAndTheEmptiedVault()
+        {
+            var levy = C(Universal);
+            var doubles = new[] { C(DoubleTax) };
+            var action = TargetedAction.Demand(P1, P0, levy, 6, doubles);
+            var money = C(Money3);
+
+            var line = LineOf(new TaxLevied(P1, levy, doubles, StarSystemId.Draco, 6),
+                new ActionAccepted(action, new Card[0]),
+                new PaymentMade(P0, P1, new[] { money, C(Lyra), C(Draco) }, vaultCards: new[] { money }, emptiedVault: true));
+
+            Assert.AreEqual(Tmp("Vex · Universal Tax Levy → you · Draco 6 Cr (Double Tax) · you paid 3 Cr and gave Lyra and Draco, emptying your Vault"), line);
         }
 
         [Test]

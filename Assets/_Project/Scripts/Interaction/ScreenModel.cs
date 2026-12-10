@@ -46,8 +46,14 @@ namespace StarCartel.Interaction
         /// <summary>How many Double Taxes the amount already includes.</summary>
         public int DoubleTaxes { get; }
 
-        /// <summary>How many times the Tax is multiplied by the Double Taxes chosen: each one doubles it.</summary>
-        public int Multiplier => 1 << DoubleTaxes;
+        /// <summary>The final amount on the Star System strip, with a note for any Double Taxes already included.</summary>
+        public string AmountText => Crystals.Format(Tax) + (DoubleTaxes switch
+        {
+            0 => "",
+            1 => " (doubled)",
+            2 => " (doubled twice)",
+            _ => $" (doubled {DoubleTaxes} times)"
+        });
 
         public SystemTaxOffer(StarSystemId system, int tax, TaxPayers payers, int doubleTaxes = 0)
         {
