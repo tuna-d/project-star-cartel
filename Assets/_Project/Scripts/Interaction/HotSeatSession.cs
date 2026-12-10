@@ -2370,7 +2370,43 @@ namespace StarCartel.Interaction
                 status = $"{_names[action.Player.Index]} {play}, so {WhatItTakes(view, action)} unless you raise shields.";
             }
             var source = answeringTarget ? $"Incoming · {_names[action.Player.Index]}" : $"Shields raised · {_names[action.Target.Index]}";
-            return new ShieldPrompt(chain, status, shield.ActionIsCancelled, source, ActionName(action), AimedAt(view, shield));
+            var counterpart = answeringTarget ? action.Player : action.Target;
+            var title = answeringTarget
+                ? $"{_names[action.Player.Index]} · {card}".ToUpperInvariant()
+                : $"{_names[action.Target.Index]} · shields raised".ToUpperInvariant();
+            var text = answeringTarget && chain.Length == 0 ? FirstLinkText(view, action) : status;
+            return new ShieldPrompt(chain, status, shield.ActionIsCancelled, source, ActionName(action), AimedAt(view, shield),
+                counterpart, action.Card, PlanetsTaken(view, action), action.GivenPlanet?.InstanceId, title, text);
+        }
+
+        /// <summary>The ids of the cards <paramref name="action"/> would take: its Planet, or the whole Planet Group of a System Invasion.</summary>
+        private static IReadOnlyCollection<int> PlanetsTaken(PlayerView view, TargetedAction action)
+        {
+            if (action.Planet == null) return new int[0];
+            if (action.Card.Definition.ActionType != ActionType.SystemInvasion) return new[] { action.Planet.InstanceId };
+            var group = Locate(view, action.Planet.InstanceId).Group;
+            return group.Cards.Concat(group.AddOns).Select(c => c.InstanceId).ToArray();
+        }
+
+        /// <summary>A Planet as the decision bar names it: its Star System ("Centaurus"), "Cygnus/Lyra" for a Dual Planet, "Rogue Planet".</summary>
+        private static string ShortPlanet(CardDefinition planet) =>
+            planet.Kind == CardKind.RoguePlanet ? "Rogue Planet"
+            : string.Join("/", planet.Systems.Select(s => StarSystems.Get(s).Name));
+
+        /// <summary>What the action would do, in a line for the decision bar of the first link of a Shield Chain, as the target reads it.</summary>
+        private string FirstLinkText(PlayerView view, TargetedAction action)
+        {
+            var actor = _names[action.Player.Index];
+            if (action.Planet == null) return $"{actor} charges you {Crystals.Format(action.Amount)}";
+            switch (action.Card.Definition.ActionType)
+            {
+                case ActionType.PlanetSwap:
+                    return $"Your {ShortPlanet(action.Planet.Definition)} ⇄ {actor}'s {ShortPlanet(action.GivenPlanet.Definition)}";
+                case ActionType.SystemInvasion:
+                    return $"{actor} takes your Complete System {StarSystems.Get(Locate(view, action.Planet.InstanceId).Group.System).Name}";
+                default:
+                    return $"{actor} takes your {ShortPlanet(action.Planet.Definition)}";
+            }
         }
 
         /// <summary>The status line while the confirm bar asks the question: "Confirm the Tax Levy", "Confirm the Galactic Gala".</summary>
