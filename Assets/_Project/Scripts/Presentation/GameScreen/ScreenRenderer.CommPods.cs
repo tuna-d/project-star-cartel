@@ -124,8 +124,11 @@ namespace StarCartel.Presentation
         private const float ZoomMinScale = 0.35f;
         private const float ZoomPadding = 14f;
         private const float ZoomGap = 14f;
-        private const float ZoomLabelHeight = 22f;
         private const float ZoomMaxTableHeight = 340f;
+        private const float DrawerGroupHeaderTop = Tokens.Space.S;
+        private const float DrawerCardTop = DrawerGroupHeaderTop + GroupHeaderHeight + Tokens.Space.Xs;
+        private const float TableScrollbarHeight = 8f;
+        private const float TableScrollSensitivity = 40f;
 
         /// <summary>
         /// Closes the newest open drawer before the back action cancels or opens Pause; a zoomed Comm Pod shrinks back to
@@ -759,10 +762,11 @@ namespace StarCartel.Presentation
             var spectating = screen.IsSpectatorView;
             var headerHeight = spectating ? DrawerSpectatorHeaderHeight : DrawerHeaderHeight;
             // A zoomed Comm Pod shows its Holo Floor at full card size, as wide as the cards need.
-            var confirmingSwap = screen.CanConfirm && screen.SelectedCard is int selected
-                && screen.Hand.Any(card => card.InstanceId == selected && card.Definition.ActionType == ActionType.PlanetSwap)
+            var confirmingTarget = screen.CanConfirm && screen.SelectedCard is int selected
+                && screen.Hand.Any(card => card.InstanceId == selected
+                    && (card.Definition.ActionType == ActionType.PlanetSwap || card.Definition.ActionType == ActionType.SpySatellite))
                 && HoldsPicked(screen, table);
-            var zoomed = (Targeting(screen) || confirmingSwap) && !spectating && table.Floor.Count > 0;
+            var zoomed = (Targeting(screen) || confirmingTarget) && !spectating && table.Floor.Count > 0;
             var zoomScale = zoomed ? ZoomScaleFor(table, OneCommPodAtATime ? commPodsArea.rect.width : commPodDrawersArea.rect.width) : 0f;
             var tableHeight = zoomed ? ZoomTableHeight(table, zoomScale) : DrawerTableHeight;
             var vaultTop = headerHeight + tableHeight + 8f;
@@ -793,7 +797,7 @@ namespace StarCartel.Presentation
                 var none = _style.Body("No Planets", drawer.transform, "No Planets yet", Tokens.Type.Caption, TextAlignmentOptions.Left, Tokens.Colors.TextMuted);
                 Ui.Place(none.rectTransform, 16f, headerHeight + 8f, width - 32f, 28f);
             }
-            else if (zoomed) ShowZoomedTable(screen, table, drawer.rectTransform, headerHeight, width, tableHeight, zoomScale, confirmingSwap);
+            else if (zoomed) ShowZoomedTable(screen, table, drawer.rectTransform, headerHeight, width, tableHeight, zoomScale, confirmingTarget);
             else ShowOpponentTable(screen, table, drawer.rectTransform, headerHeight, width, DrawerTableHeight);
             ShowCommPodVault(screen, table, drawer.rectTransform, vaultTop, width);
 
@@ -818,12 +822,12 @@ namespace StarCartel.Presentation
         }
 
         private static float ZoomStep(int cards, float scale) =>
-            OverlapStep(TableCardStep, ZoomMaxTableHeight - 2f * ZoomPadding - ZoomLabelHeight - CardHeight * scale, cards, scale);
+            OverlapStep(TableCardStep, ZoomMaxTableHeight - ZoomPadding - DrawerCardTop - CardHeight * scale, cards, scale);
 
         private static float ZoomTableHeight(OpponentTable table, float scale)
         {
             var tallest = table.Floor.Max(c => c.Stack.Count);
-            return 2f * ZoomPadding + CardHeight * scale + Mathf.Max(0, tallest - 1) * ZoomStep(tallest, scale) + ZoomLabelHeight;
+            return DrawerCardTop + CardHeight * scale + Mathf.Max(0, tallest - 1) * ZoomStep(tallest, scale) + ZoomPadding;
         }
 
         /// <summary>
@@ -835,7 +839,7 @@ namespace StarCartel.Presentation
             var columns = table.Floor;
             var cardWidth = CardWidth * scale;
             var contentWidth = 2f * ZoomPadding + columns.Count * cardWidth + (columns.Count - 1) * ZoomGap;
-            var content = HorizontalScroll(panel, "Table viewport", 0f, viewportTop, width, height, contentWidth);
+            var content = ScrollableTable(panel, viewportTop, width, height, contentWidth);
             var left = Mathf.Max(0f, (width - contentWidth) / 2f);
             for (var i = 0; i < columns.Count; i++)
             {
@@ -848,24 +852,46 @@ namespace StarCartel.Presentation
                     scroll.horizontalNormalizedPosition = Mathf.Clamp01((x + cardWidth / 2f - width / 2f) / (contentWidth - width));
                 }
                 var step = ZoomStep(cards.Count, scale);
+                if (column.IsUnassigned) MiniCaption(content, "Unassigned", Tokens.Colors.TextMuted, x, 0f, cardWidth);
+                else ShowGroupHeader(content, column, x + cardWidth / 2f, DrawerGroupHeaderTop);
                 if (!column.IsUnassigned && column.IsComplete)
                 {
                     var frame = Ui.Panel("Complete", content, Tokens.Colors.Accent, roundedSprite);
                     frame.raycastTarget = false;
-                    Ui.Place(frame.rectTransform, x - 3f, ZoomPadding - 3f, cardWidth + 6f, CardHeight * scale + (cards.Count - 1) * step + 6f);
+                    Ui.Place(frame.rectTransform, x - 3f, DrawerCardTop - 3f, cardWidth + 6f, CardHeight * scale + (cards.Count - 1) * step + 6f);
                 }
                 for (var c = 0; c < cards.Count; c++)
                 {
                     var card = cards[c];
                     var placement = column.IsUnassigned ? CardPlacement.Unassigned : CardPlacement.In(column.Group, card);
-                    var view = AddCard(content, card, x, ZoomPadding + c * step, scale, ClickFor(screen, card), placement, plateOnTop: true);
+                    var view = AddCard(content, card, x, DrawerCardTop + c * step, scale, ClickFor(screen, card), placement, plateOnTop: true);
                     if (screen.TargetedCards.Contains(card.InstanceId)) Highlight(view.gameObject, 8f, CardPalette.Action);
                     else if (screen.HighlightedCards.Contains(card.InstanceId)) Highlight(view.gameObject, 8f, Tokens.Colors.Accent);
                     else if (ChoosingCards(screen)) Dim(view.gameObject);
                 }
-                GroupCaption(content, column, x,
-                    ZoomPadding + CardHeight * scale + (cards.Count - 1) * step + 4f, cardWidth);
             }
+        }
+
+        private RectTransform ScrollableTable(Transform parent, float top, float width, float height, float contentWidth)
+        {
+            var needsScrollbar = contentWidth > width + 0.01f;
+            var viewHeight = needsScrollbar ? height - TableScrollbarHeight : height;
+            var content = HorizontalScroll(parent, "Table viewport", 0f, top, width, viewHeight,
+                needsScrollbar ? contentWidth : width);
+            if (!needsScrollbar) return content;
+
+            var track = Ui.Panel("Table scroll", parent, Tokens.Colors.SurfaceRaised, roundedSprite);
+            track.raycastTarget = true;
+            Ui.Place(track.rectTransform, ZoomPadding, top + viewHeight, width - 2f * ZoomPadding, TableScrollbarHeight);
+            var handle = Ui.Panel("Handle", track.transform, Tokens.Colors.Accent, roundedSprite);
+            Ui.Stretch(handle.rectTransform);
+            var scrollbar = track.gameObject.AddComponent<Scrollbar>();
+            scrollbar.handleRect = handle.rectTransform;
+            scrollbar.targetGraphic = handle;
+            var scroll = content.parent.GetComponent<ScrollRect>();
+            scroll.horizontalScrollbar = scrollbar;
+            scroll.scrollSensitivity = TableScrollSensitivity;
+            return content;
         }
 
         /// <summary>The cards of an opponent's Vault in a row, from the highest Cash Value, scrolling sideways when they do not fit.</summary>
