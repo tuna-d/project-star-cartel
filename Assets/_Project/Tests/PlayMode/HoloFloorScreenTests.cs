@@ -843,7 +843,7 @@ namespace StarCartel.Tests
         }
 
         /// <summary>The landscape width at which <see cref="TwoCompleteSystemsAmongFive"/> crowds the Holo Floor to its minimum column gap.</summary>
-        private const int CrowdedWidth = 1438;
+        private const int CrowdedWidth = 1535;
 
         /// <summary>Five Planet Groups: a Complete Lyra and a Complete Draco side by side, then Orion, Cygnus and Andromeda with one Planet each.</summary>
         internal static Scenario TwoCompleteSystemsAmongFive()
