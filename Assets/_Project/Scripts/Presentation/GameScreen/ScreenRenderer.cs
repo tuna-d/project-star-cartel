@@ -1152,15 +1152,10 @@ namespace StarCartel.Presentation
             rect.offsetMin = new Vector2(-12f, -6f - height);
             rect.offsetMax = new Vector2(12f, -6f);
             title.textWrappingMode = TextWrappingModes.NoWrap;
-            if (IsPortrait || paying)
+            if (paying)
             {
                 var safe = (RectTransform)vaultArea.parent;
                 var foot = safe.rect.yMin + Tokens.Space.M;
-                if (IsPortrait && !paying)
-                {
-                    // Keep the Vault label above the hand area, whose top holds the room for the HAND readout (the bar's, too).
-                    foot = safe.InverseTransformPoint(handArea.TransformPoint(new Vector3(0f, handArea.rect.yMax))).y + Tokens.Space.M;
-                }
                 // The ring and its label keep the place they had with the caption that used to lie under the label: its room stays reserved.
                 var bottom = GameAreas.LocalRect(safe, title.rectTransform).yMin - VaultCaptionRoom();
                 vaultArea.anchoredPosition += Vector2.up * Mathf.Max(0f, foot - bottom);

@@ -600,6 +600,39 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator SavesFiveGroupsOnThePortraitHoloFloor()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            var previous = GameLaunch.Settings.TextSize;
+            try
+            {
+                GameLaunch.Settings.TextSize = TextSize.Percent130;
+                GameLaunch.ApplyTextSettings();
+                var scenario = HoloFloorScreenTests.FiveGroupsWithPlanetSwap();
+                GameLaunch.Setup = new GameSetup(scenario, openHands: true);
+                yield return PlayModeWait.OpenGameScene();
+                Object.FindFirstObjectByType<GameScreen>().enabled = false;
+                var layout = Object.FindFirstObjectByType<DeviceLayout>();
+                var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+                var session = HotSeatSession.Start(scenario.CreateGame(), openHands: true);
+                session.PlaybackFinished();
+                void Redraw()
+                {
+                    renderer.ReduceMotion = true;
+                    renderer.Render(session.Screen, false);
+                }
+                yield return Capture(layout, DevicePlatform.Desktop, 552f, 552, 900, "screenshot-608-floor-552x900.png", Redraw);
+                yield return Capture(layout, DevicePlatform.Mobile, 360f, 720, 1280, "screenshot-608-floor-720x1280.png", Redraw);
+            }
+            finally
+            {
+                GameLaunch.Settings.TextSize = previous;
+                GameLaunch.ApplyTextSettings();
+            }
+        }
+
+        [UnityTest]
         public IEnumerator SavesLiveTaxChips_InLandscapeAndPortrait()
         {
             _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
