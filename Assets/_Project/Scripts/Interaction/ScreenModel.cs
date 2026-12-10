@@ -304,6 +304,22 @@ namespace StarCartel.Interaction
         /// <summary>Whether it is the viewer's turn to pay: the Payment Ledger is open and their row of the ledger is the one paying.</summary>
         public bool ViewerPays => Panel == DecisionPanel.Payment && Ledger?.RowOf(Viewer)?.State == PayerState.Paying;
 
+        /// <summary>
+        /// The Payment Sheet the viewer pays on while it is their turn to pay and they have cards to pay with; null otherwise, so
+        /// a payer with nothing to pay gets no sheet.
+        /// </summary>
+        public PaymentSheet PaymentSheet => _paymentSheetBuilt ? _paymentSheet : BuildPaymentSheet();
+
+        private PaymentSheet _paymentSheet;
+        private bool _paymentSheetBuilt;
+
+        private PaymentSheet BuildPaymentSheet()
+        {
+            _paymentSheet = PaymentSheet.Of(this);
+            _paymentSheetBuilt = true;
+            return _paymentSheet;
+        }
+
         /// <summary>Whether the viewer has cards they can choose for Auto-Pick in their Payment Ledger row.</summary>
         public bool CanAutoPickPayment => ViewerPays && SelectableCards.Count > 0;
 

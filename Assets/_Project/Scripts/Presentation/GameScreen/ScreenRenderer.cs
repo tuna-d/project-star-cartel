@@ -267,7 +267,6 @@ namespace StarCartel.Presentation
         /// <summary>The hand card being dragged now, and its id, so a redraw can hand the drag on to the card drawn in its place.</summary>
         private CardDrag _held;
         private int _heldId;
-        private RectTransform _paymentDropArea;
 
         /// <summary>The flight of a card let go on no Drop Zone back to its place.</summary>
         private Tween _returnFlight;
@@ -324,10 +323,7 @@ namespace StarCartel.Presentation
                 || screen.PlayedPile != null) ClosePlayedPilePreview();
             StopHandSlide();
             _returnFlight.Stop();
-            StopPaymentMotion();
-            var motion = PlanPaymentMotion(screen);
             Lights.Clear();
-            var previous = _screen;
             ForgetSummariesFor(screen);
             ShowTurnRecap(screen);
             _screen = screen;
@@ -341,8 +337,6 @@ namespace StarCartel.Presentation
             else
             {
                 ShowGame(screen);
-                PlayPaymentMotion(screen, motion);
-                PlayPickRises(previous, screen);
             }
             ReturnPlayPicture();
             var badges = 0;
@@ -439,6 +433,7 @@ namespace StarCartel.Presentation
         {
             _screen = screen;
             if (screen.View != null) ShowTurn(screen, screen.View);
+            ShowSheetTimeLeft(screen);
             if (_shieldsWindowRing == null || screen.ShieldsWindowTimeLeft == null || screen.ShieldsWindowTimeLimit == null) return;
             var left = screen.ShieldsWindowTimeLeft.Value;
             _shieldsWindowRing.fillAmount = Mathf.Clamp01(left / screen.ShieldsWindowTimeLimit.Value);
@@ -532,7 +527,6 @@ namespace StarCartel.Presentation
             ForgetPlanetGroups();
             _groupDropAreas.Clear();
             _unassignedDropArea = null;
-            _paymentDropArea = null;
             // A hand raised for one payment does not stay raised for the next: it starts lowered.
             if (!screen.ViewerPays) _raisedHandDemand = null;
             PlaceForPayment(screen);
@@ -541,6 +535,7 @@ namespace StarCartel.Presentation
             moveLogView.Show(screen.MoveLog);
             ShowOpponents(screen, view);
             ShowFloor(screen);
+            ShowPaymentSheet(screen);
             ShowVault(screen, view);
             ShowHand(screen);
             ShowOverlay(screen);
@@ -553,7 +548,7 @@ namespace StarCartel.Presentation
         /// Moves the Holo Floor out from under the Payment Ledger while the viewer pays, so its Planets can be picked,
         /// and back once they have paid.
         /// </summary>
-        private (ScreenLayout, bool, bool, int, bool, bool)? _placedFor;
+        private (ScreenLayout, bool, bool, int, bool)? _placedFor;
 
         /// <summary>The height of the status line as last drawn; the Holo Floor's headers keep clear of it (see <see cref="GameAreas.StatusLineDrop"/>).</summary>
         private float _statusLineHeight;
@@ -563,10 +558,9 @@ namespace StarCartel.Presentation
             var device = GetComponent<DeviceLayout>();
             if (device == null || device.Areas == null) return;
             var raised = HandRaisedFor(screen);
-            var paymentHasPlanets = device.Layout != ScreenLayout.Portrait && screen.ViewerPays && screen.Floor.Count > 0;
-            device.Areas.PlaceForPayment(device.Layout, screen.ViewerPays, screen.TurnTimeLeft.HasValue, _statusLineHeight, raised, paymentHasPlanets);
+            device.Areas.PlaceForPayment(device.Layout, screen.ViewerPays, screen.TurnTimeLeft.HasValue, _statusLineHeight, raised);
             // Moving the areas is the only thing that needs the canvas brought up to date, and only when they actually moved.
-            var placement = (device.Layout, screen.ViewerPays, screen.TurnTimeLeft.HasValue, Mathf.RoundToInt(_statusLineHeight), raised, paymentHasPlanets);
+            var placement = (device.Layout, screen.ViewerPays, screen.TurnTimeLeft.HasValue, Mathf.RoundToInt(_statusLineHeight), raised);
             if (_placedFor == placement) return;
             _placedFor = placement;
             Canvas.ForceUpdateCanvases();
@@ -607,7 +601,7 @@ namespace StarCartel.Presentation
             _groupDropAreas.Clear();
             _unassignedDropArea = null;
             _floorColumns.Clear();
-            _paymentDropArea = null;
+            CloseSheet();
             if (!LedgerInPlayback) CloseLedger();
             moveLogView.Show(screen.MoveLog);
 
@@ -1081,8 +1075,8 @@ namespace StarCartel.Presentation
         private void ShowVault(ScreenModel screen, PlayerView view)
         {
             if (_vaultBubble == null) _vaultBubble = vaultArea.gameObject.AddComponent<VaultBubble>();
-            // While the viewer pays, the Vault's cards are the Table's first column under the Ledger: no Vault drawer opens
-            // and the Vault door stays shut, so the same cards never show in two places.
+            // While the viewer pays, the Vault's cards lie on the Payment Sheet: no Vault drawer opens and the Vault door stays
+            // shut (the icon itself is hidden under the sheet, see GameAreas.PlaceForPayment), so the same cards never show in two places.
             var paying = screen.ViewerPays;
             ClearArea(vaultArea);
             var content = _vaultBubble.Build(_style, screen.Viewer.Index, paying, ReduceMotion, vaultDoorSprite);
@@ -1114,14 +1108,6 @@ namespace StarCartel.Presentation
             rect.offsetMin = new Vector2(-12f, -6f - height);
             rect.offsetMax = new Vector2(12f, -6f);
             title.textWrappingMode = TextWrappingModes.NoWrap;
-            if (paying)
-            {
-                var safe = (RectTransform)vaultArea.parent;
-                var foot = safe.rect.yMin + Tokens.Space.M;
-                // The ring and its label keep the place they had with the caption that used to lie under the label: its room stays reserved.
-                var bottom = GameAreas.LocalRect(safe, title.rectTransform).yMin - VaultCaptionRoom();
-                vaultArea.anchoredPosition += Vector2.up * Mathf.Max(0f, foot - bottom);
-            }
             if (paying) return;
             var cardWidth = CardWidth * TableCardScale;
             content.sizeDelta = new Vector2(content.sizeDelta.x,
@@ -1131,7 +1117,6 @@ namespace StarCartel.Presentation
                 var card = AddCard(content, cards[c], (content.rect.width - cardWidth) / 2f, c * VaultCardStep, TableCardScale,
                     ClickFor(screen, cards[c]), plateOnTop: true);
                 if (ChoosingCards(screen)) Dim(card.gameObject);
-                else MarkForPayment(screen, card, cards[c]);
                 // Hovering or holding a covered card shows it whole; the first has no room above it to rise into.
                 if (c < cards.Count - 1)
                     card.gameObject.AddComponent<CoveredCardLift>().Init(c == 0 ? 0f : VaultShelfLift, () => ReduceMotion);
@@ -1162,18 +1147,6 @@ namespace StarCartel.Presentation
         private static float OverlapStep(float preferred, float room, int count, float scale) =>
             count > 1 ? Mathf.Max(Mathf.Min(preferred, room / (count - 1)), CardView.PlateOnTopReveal * scale) : 0f;
 
-        /// <summary>
-        /// While paying, tags a card of the Vault or Table chosen to pay with, in its top strip, which shows even under
-        /// the next card of a stack, and dims one that cannot pay (a Rogue Planet).
-        /// </summary>
-        private void MarkForPayment(ScreenModel screen, CardView view, Card card)
-        {
-            if (screen.Panel != DecisionPanel.Payment) return;
-            if (screen.ChosenCards.Contains(card.InstanceId)) MarkChosen((RectTransform)view.transform);
-            else if (!screen.SelectableCards.Contains(card.InstanceId)) Dim(view.gameObject);
-            if (screen.SelectableCards.Contains(card.InstanceId)) EnableAssetDrag(screen, view, card);
-        }
-
         /// <summary>A Vault or Table card follows the pointer, then returns to its place and reports its drop.</summary>
         private void EnableAssetDrag(ScreenModel screen, CardView view, Card card, ScrollRect touchScroll = null)
         {
@@ -1185,9 +1158,7 @@ namespace StarCartel.Presentation
             drag.Init(dropped =>
             {
                 var offer = Lights.OfferAt(offers, dropped.ScreenPoint);
-                // Chosen payment cards have no offer; staying over the payment area keeps them chosen.
-                var zone = offer?.Zone ?? (_paymentDropArea != null && Lights.Contains(_paymentDropArea, dropped.ScreenPoint)
-                    ? DropZone.PaymentArea : (DropZone?)null);
+                var zone = offer?.Zone;
                 Lights.Clear();
                 void Settle()
                 {
@@ -1561,7 +1532,6 @@ namespace StarCartel.Presentation
                 case DropZoneKind.Vault: return vaultArea;
                 case DropZoneKind.Table: return _floorSurface;
                 case DropZoneKind.PlayedPile: return playedPileArea;
-                case DropZoneKind.PaymentArea: return _paymentDropArea;
                 case DropZoneKind.PlanetGroup: return _groupDropAreas.TryGetValue(zone, out var group) ? group : null;
                 // All the viewer's Unassigned Rogue Planets lie in one column, and the first goes with the Planet.
                 case DropZoneKind.UnassignedRoguePlanet: return _unassignedDropArea;

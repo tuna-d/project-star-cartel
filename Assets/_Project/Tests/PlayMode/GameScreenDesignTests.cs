@@ -52,7 +52,7 @@ namespace StarCartel.Tests
             yield return null;
             AssertAllHolo(renderer, seen);
 
-            // The viewer's row of the Payment Ledger.
+            // The Payment Sheet of the paying viewer.
             game = Scenarios.Find(Scenarios.ShieldChainReady).CreateGame();
             var attack = game.ViewFor(player).Hand.First(c => c.Definition.Id == "action.bounty");
             Assert.IsTrue(game.Execute(new PlayAction(player, attack.InstanceId, new PlayerId(1))).Accepted);
@@ -103,9 +103,10 @@ namespace StarCartel.Tests
         }
         private static void AssertAllHolo(ScreenRenderer renderer, HashSet<string> seen)
         {
-            // The overlay's bars and panels, and the Payment Ledger, which lies on a layer of its own under the overlay.
+            // The overlay's bars and panels, the Payment Ledger, which lies on a layer of its own under the overlay, and the Payment Sheet.
             var ledger = renderer.Ledger != null ? renderer.Ledger.Root.GetComponentsInChildren<Button>() : new Button[0];
-            var buttons = renderer.OverlayArea.GetComponentsInChildren<Button>().Concat(ledger)
+            var sheet = renderer.Sheet != null ? renderer.Sheet.Root.GetComponentsInChildren<Button>() : new Button[0];
+            var buttons = renderer.OverlayArea.GetComponentsInChildren<Button>().Concat(ledger).Concat(sheet)
                 .Where(b => b.isActiveAndEnabled && b.transform.Find("Label") != null).ToArray();
             Assert.IsNotEmpty(buttons);
             foreach (var button in buttons)

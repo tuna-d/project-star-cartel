@@ -13,6 +13,9 @@ namespace StarCartel.Interaction
         /// <summary>The Cash Value every card of the stack has.</summary>
         public int CashValue { get; }
 
+        /// <summary>The label over the stack's pile: its value and how many cards it holds, such as "5◆ ×1".</summary>
+        public string Label => $"{Crystals.Format(CashValue)} ×{Count}";
+
         /// <summary>The stack's cards in Vault order.</summary>
         public IReadOnlyList<Card> Cards { get; }
 
