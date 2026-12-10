@@ -2479,7 +2479,7 @@ namespace StarCartel.Tests
             var spy = game.ViewFor(player).Hand.First(c => c.Definition.ActionType == ActionType.SpySatellite);
             var target = game.ViewFor(player).Tables[new PlayerId(1)].SelectMany(g => g.Cards).First(c => c.Definition.Id == "planet.andromeda");
             game.Execute(new PlaySpySatellite(player, spy.InstanceId, target.InstanceId));
-            var without = HotSeatSession.Start(game, openHands: true);
+            var without = HotSeatSession.Start(game, openHands: true, turnTimerSeconds: 60);
             without.TimePassed(3f);
             void RedrawWithout() => renderer.Render(without.Screen, false);
             yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-shields-window-without-landscape.png", RedrawWithout);
@@ -2491,7 +2491,7 @@ namespace StarCartel.Tests
             var bounty = chain.ViewFor(player).Hand.First(c => c.Definition.ActionType == ActionType.Bounty);
             chain.Execute(new PlayAction(player, bounty.InstanceId, p1));
             chain.Execute(new PlayRaiseShields(p1, chain.ViewFor(p1).Hand.First(c => c.Definition.ActionType == ActionType.RaiseShields).InstanceId));
-            var with = HotSeatSession.Start(chain, openHands: true);
+            var with = HotSeatSession.Start(chain, openHands: true, turnTimerSeconds: 60);
             with.TimePassed(3f);
             void RedrawWith() => renderer.Render(with.Screen, false);
             yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-shields-window-with-landscape.png", RedrawWith);
@@ -2522,7 +2522,7 @@ namespace StarCartel.Tests
             Assert.IsTrue(chain.Execute(new PlayAction(actor, bounty.InstanceId, target)).Accepted);
             var shields = chain.ViewFor(target).Hand.First(c => c.Definition.ActionType == ActionType.RaiseShields);
             Assert.IsTrue(chain.Execute(new PlayRaiseShields(target, shields.InstanceId)).Accepted);
-            var restoring = HotSeatSession.Start(chain, openHands: true);
+            var restoring = HotSeatSession.Start(chain, openHands: true, turnTimerSeconds: 60);
             restoring.TimePassed(3f);
 
             var payment = Scenarios.Find(Scenarios.PaymentDue);
