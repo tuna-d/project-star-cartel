@@ -61,7 +61,8 @@ namespace StarCartel.Tests
             var height = portrait ? portraitHeight : landscapeHeight;
             var versionBefore = _layout.Version;
             var drawsBefore = _renderer.DrawCount;
-            _layout.Simulate(portrait ? DevicePlatform.Mobile : DevicePlatform.Desktop, portrait ? 360f : 800f,
+            // Use the device's orientation lock so a deliberately narrow landscape test stays in landscape.
+            _layout.Simulate(DevicePlatform.Mobile, portrait ? 360f : 800f,
                 new Vector2Int(width, height), new Rect(0f, 0f, width, height));
             var scaler = _layout.GetComponent<CanvasScaler>();
             var reference = scaler.referenceResolution;
@@ -604,9 +605,9 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator InLandscape_TheColumnsLieInOneRow_AndInPortraitInTwo([Values(false, true)] bool portrait)
+        public IEnumerator InLandscape_TheColumnsLieInOneRow_AndInTallPortraitInTwo([Values(false, true)] bool portrait)
         {
-            yield return Open(Scenarios.OneMoveFromWinning, 2, portrait);
+            yield return Open(Scenarios.Find(Scenarios.OneMoveFromWinning), 2, portrait, portraitHeight: 1720);
 
             var tops = _renderer.FloorColumns.Select(c => Bounds(c).yMax).ToArray();
 
@@ -700,6 +701,20 @@ namespace StarCartel.Tests
             System.Func<Game, Command> vault = g => new PlayToVault(new PlayerId(1), g.ViewFor(new PlayerId(1)).Hand.First(c => c.Definition.Id == "money.1").InstanceId);
             return new Scenario("Two complete among five", "Two Complete Systems side by side on a crowded Holo Floor.", 2, deck, new System.Func<Game, Command>[]
                 { Place(0), Place(1), Place(2), end, other, Place(3), Place(4), Place(5), end, vault, vault, other, Place(6) });
+        }
+
+        internal static Scenario FiveGroupsWithPlanetSwap()
+        {
+            var scenario = TwoCompleteSystemsAmongFive();
+            var definitions = DeckFactory.CreateDeck();
+            var deck = scenario.Deck.ToArray();
+            deck[1] = definitions.First(d => d.Id == "planet.phoenix");
+            deck[14] = definitions.First(d => d.Id == "action.planet-swap");
+            var rival = new PlayerId(1);
+            System.Func<Game, Command> placeRival = game => new PlacePlanet(rival,
+                game.ViewFor(rival).Hand.Single(c => c.Definition.Id == "planet.phoenix").InstanceId, StarSystemId.Phoenix);
+            var script = scenario.Script.Take(4).Append(placeRival).Concat(scenario.Script.Skip(4)).ToArray();
+            return new Scenario(scenario.Name, scenario.Description, scenario.PlayerCount, deck, script);
         }
 
         /// <summary>The widest empty space between two neighbouring columns of one row, and the narrowest.</summary>

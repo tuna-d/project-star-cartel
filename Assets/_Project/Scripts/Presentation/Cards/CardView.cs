@@ -101,6 +101,8 @@ namespace StarCartel.Presentation
 
         private CardVisual _visual;
         private bool _plateOnTop;
+        private TMP_FontAsset _originalNameFont;
+        private TMP_FontAsset _floorNameFont;
         private float _iconHeight;
 
         public CardDefinition Definition { get; private set; }
@@ -194,6 +196,17 @@ namespace StarCartel.Presentation
             }
         }
 
+        /// <summary>Give the title a taller strip and condensed type on the viewer's portrait Holo Floor.</summary>
+        internal void SetFloorNameFont(TMP_FontAsset font)
+        {
+            if (_floorNameFont == font) return;
+            _originalNameFont ??= displayName.font;
+            _floorNameFont = font;
+            displayName.font = displayNameSecond.font = font != null ? font : _originalNameFont;
+            SizeNameOnPlate(displayNameSecond.gameObject.activeSelf);
+            StackArtAndPlate();
+        }
+
         private float _ruleBaseSize;
 
         /// <summary>
@@ -223,7 +236,7 @@ namespace StarCartel.Presentation
         /// <summary>Puts the plate, its names, the illustration, the icon, the Tax emblem and the badge where <see cref="PlateOnTop"/> says.</summary>
         private void StackArtAndPlate()
         {
-            const float plateHeight = PlateHeight;
+            var plateHeight = _floorNameFont != null ? 40f : PlateHeight;
             if (zoomed) ScaleZoomedRule();
             var ruleHeight = ruleText.gameObject.activeSelf
                 ? ruleText.GetPreferredValues(ruleText.text, body.rect.width, Mathf.Infinity).y + 1f : 0f;
@@ -237,8 +250,10 @@ namespace StarCartel.Presentation
             SetTop(artSecond.rectTransform, shift, artHeight);
             SetTop(taxField.rectTransform, shift, artHeight);
             SetTop(plate, plateTop, plateHeight);
-            SetTop(displayName.rectTransform, plateTop, plateHeight);
-            SetTop(displayNameSecond.rectTransform, plateTop, plateHeight);
+            // TMP's line box is taller than the visible glyphs. Give it equal room on each side of the plate.
+            var nameInset = _floorNameFont != null ? 6f : 0f;
+            SetTop(displayName.rectTransform, plateTop - nameInset, plateHeight + 2f * nameInset);
+            SetTop(displayNameSecond.rectTransform, plateTop - nameInset, plateHeight + 2f * nameInset);
             icon.rectTransform.anchoredPosition = new Vector2(0f, -(shift + artHeight / 2f) * scale);
             taxEmblem.GetComponent<RectTransform>().anchoredPosition = new Vector2(0f, -(shift + artHeight / 2f) * scale);
             cashBadgeRect.anchoredPosition = new Vector2(BadgeInset, -(BadgeInset + shift)) * scale;
@@ -274,19 +289,29 @@ namespace StarCartel.Presentation
             first.anchorMax = new Vector2(split ? 0.5f : 1f, first.anchorMax.y);
             var second = displayNameSecond.rectTransform;
             second.anchorMin = new Vector2(0.5f, second.anchorMin.y);
-
-            foreach (var name in new[] { displayName, displayNameSecond })
-            {
-                name.fontSize = (split ? 11f : 13.5f) * scale;
-                name.characterSpacing = split ? 0.3f * scale : 0f;
-                name.textWrappingMode = split ? TextWrappingModes.NoWrap : TextWrappingModes.Normal;
-                var inset = (split ? 3f : 6f) * scale;
-                name.rectTransform.offsetMin = new Vector2(inset, name.rectTransform.offsetMin.y);
-                name.rectTransform.offsetMax = new Vector2(-inset, name.rectTransform.offsetMax.y);
-            }
+            SizeNameOnPlate(split);
 
             displayName.color = look.NameInk(0, onFace);
             displayNameSecond.color = look.NameInk(1, onFace);
+        }
+
+        private void SizeNameOnPlate(bool split)
+        {
+            var floor = _floorNameFont != null;
+            foreach (var name in new[] { displayName, displayNameSecond })
+            {
+                var regular = split ? 11f : 13.5f;
+                name.fontSize = (floor ? 34f : regular) * scale;
+                name.characterSpacing = split ? 0.3f * scale : 0f;
+                name.textWrappingMode = split || floor ? TextWrappingModes.NoWrap : TextWrappingModes.Normal;
+                var inset = (split ? 3f : 6f) * scale;
+                name.rectTransform.offsetMin = new Vector2(inset, name.rectTransform.offsetMin.y);
+                name.rectTransform.offsetMax = new Vector2(-inset, name.rectTransform.offsetMax.y);
+                if (!floor) continue;
+                var preferred = name.GetPreferredValues(name.text).x;
+                var width = name.rectTransform.rect.width;
+                if (preferred > width && width > 1f) name.fontSize *= (width - 1f) / preferred;
+            }
         }
 
         private void ShowArt(CardArtKind art, Sprite first, Sprite second)
