@@ -6,7 +6,7 @@ using static StarCartel.Tests.TestGames;
 
 namespace StarCartel.Tests
 {
-    /// <summary>The Last Move Tag of each Comm Pod, through the <see cref="HotSeatSession"/>: set by a move once it has played, cleared when that player's turn starts.</summary>
+    /// <summary>The latest resolved move of each Comm Pod, through the <see cref="HotSeatSession"/>.</summary>
     public class LastMoveTagSessionTests
     {
         private static readonly string[] Names = { "Ada", "Vex" };
@@ -48,11 +48,11 @@ namespace StarCartel.Tests
             Assert.IsNull(VexsTag(session), "The Bounty has not played on the screen yet.");
             session.PlaybackFinished();
 
-            Assert.AreEqual("BOUNTY → YOU", VexsTag(session));
+            Assert.AreEqual(Crystals.ToTmp("CHARGED YOU 5 Cr"), VexsTag(session));
         }
 
         [Test]
-        public void ATagStaysThroughTheOthersTurns_AndClearsWhenItsPlayersTurnStarts()
+        public void ATagStaysThroughTurnChanges()
         {
             var session = AdaWithMoneyAgainstVexWithABounty();
             UntilAdaIsAskedToPay(session);
@@ -65,12 +65,12 @@ namespace StarCartel.Tests
                 else session.StepAI();
             }
             Assert.IsNull(session.Screen.WaitingOnAI, "Vex's turn was expected to end, so it is Ada's.");
-            Assert.IsNotEmpty(VexsTag(session), "On Ada's turn the Comm Pod still says what Vex did last.");
+            Assert.AreEqual(Crystals.ToTmp("BANKED 1 Cr"), VexsTag(session), "Vex's next play replaced the Bounty.");
 
             session.EndTurn();
             session.PlaybackFinished();
 
-            Assert.IsNull(VexsTag(session), "Vex's turn has started and Vex has not played yet.");
+            Assert.AreEqual(Crystals.ToTmp("BANKED 1 Cr"), VexsTag(session));
         }
 
         /// <summary>Ada (P0) has two Andromeda Planets on her table; Vex (P1, an AI Player) holds a Planet Swap and a Draco Planet, and plays the swap first.</summary>
@@ -90,7 +90,7 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void ASwapTag_KeepsItsTarget_UntilVexsNextTurnStarts()
+        public void ASwapTag_ReplacesThePreviousMove_AfterTheSwapResolves()
         {
             var session = AdaWithPlanetsAgainstVexWhoSwaps();
             var log = new System.Text.StringBuilder();
@@ -102,7 +102,7 @@ namespace StarCartel.Tests
             }
             Assert.IsTrue(session.Screen.CanAcceptAction, "Vex was expected to play the Planet Swap. " + log);
             if (session.Screen.EventsToPlay.Count > 0) session.PlaybackFinished();
-            Assert.AreEqual("PLANET SWAP → YOU", VexsTag(session));
+            Assert.AreEqual("PLACED DRACO", VexsTag(session));
 
             session.AcceptAction();
             log.AppendLine("accepted: " + (VexsTag(session) ?? "-"));
@@ -116,7 +116,7 @@ namespace StarCartel.Tests
                 log.AppendLine($"after {i}: {VexsTag(session) ?? "-"} ({string.Join(",", session.Screen.EventsToPlay.Select(e => e.GetType().Name))})");
             }
 
-            Assert.AreEqual("PLANET SWAP → YOU", VexsTag(session), log.ToString());
+            Assert.AreEqual("SWAPPED FOR YOUR ANDROMEDA", VexsTag(session), log.ToString());
         }
 
         [Test]
@@ -156,7 +156,7 @@ namespace StarCartel.Tests
             session.PlaybackFinished();
             log.AppendLine("Ada's turn, played: " + AdasViewOfVex());
 
-            Assert.AreEqual("PLANET SWAP → YOU", AdasViewOfVex(), log.ToString());
+            Assert.AreEqual("SWAPPED FOR YOUR ANDROMEDA", AdasViewOfVex(), log.ToString());
         }
 
         [Test]
