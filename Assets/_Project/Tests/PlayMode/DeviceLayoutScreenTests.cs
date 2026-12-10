@@ -7,6 +7,7 @@ using StarCartel.Interaction;
 using StarCartel.Presentation;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.UI;
@@ -872,26 +873,27 @@ namespace StarCartel.Tests
         }
 
         /// <summary>A session in which Player 1 has played a Spy Satellite on the Planet of Player 2, who has no Raise Shields.</summary>
-        private static HotSeatSession SpyOnAPlayerWithoutShields()
+        private static HotSeatSession SpyOnAPlayerWithoutShields(int turnTimerSeconds = 0)
         {
             var game = Scenarios.Find(Scenarios.PlanetsToTake).CreateGame();
             var player = new PlayerId(0);
             var spy = game.ViewFor(player).Hand.First(c => c.Definition.ActionType == ActionType.SpySatellite);
             var target = game.ViewFor(player).Tables[new PlayerId(1)].SelectMany(g => g.Cards).First(c => c.Definition.Id == "planet.andromeda");
             Assert.IsTrue(game.Execute(new PlaySpySatellite(player, spy.InstanceId, target.InstanceId)).Accepted);
-            return HotSeatSession.Start(game, openHands: true);
+            return HotSeatSession.Start(game, openHands: true, turnTimerSeconds: turnTimerSeconds);
         }
 
         private TMP_Text[] WindowTexts() => _renderer.OverlayArea.Find("Shields Window").GetComponentsInChildren<TMP_Text>();
 
         [UnityTest]
-        public IEnumerator ShieldsWindow_IsCentred_NamesWhoWhatAndWhich_AndCountsDownInARing()
+        public IEnumerator ShieldsWindow_IsCentred_NamesWhoWhatAndWhich_AndWithATurnTimerCountsDownInARing()
         {
             yield return Open();
             foreach (var portrait in new[] { false, true })
             {
                 yield return OverlayLayout(portrait);
-                var session = SpyOnAPlayerWithoutShields();
+                // A Turn Timer of 40 s gives the window 20 s.
+                var session = SpyOnAPlayerWithoutShields(turnTimerSeconds: 40);
                 _renderer.Render(session.Screen, false);
                 yield return null;
                 Canvas.ForceUpdateCanvases();
@@ -907,7 +909,7 @@ namespace StarCartel.Tests
                 CollectionAssert.Contains(texts, "INCOMING · PLAYER 1", "Who it comes from.");
                 CollectionAssert.Contains(texts, "SPY SATELLITE", "What it is.");
                 CollectionAssert.Contains(texts, "on your Andromeda Planet", "Which Planet it is aimed at.");
-                CollectionAssert.Contains(texts, "8", "The seconds left.");
+                CollectionAssert.Contains(texts, "20", "The seconds left.");
                 var ring = window.GetComponentsInChildren<Image>().Single(i => i.name == "Time ring");
                 Assert.AreEqual(Image.Type.Filled, ring.type);
                 Assert.AreEqual(Image.FillMethod.Radial360, ring.fillMethod);
@@ -915,11 +917,40 @@ namespace StarCartel.Tests
 
                 session.TimePassed(3f);
                 _renderer.ShowTimeLeft(session.Screen);
-                Assert.AreEqual(5f / HotSeatSession.ShieldsWindowSeconds, ring.fillAmount, 1e-3f, "The ring runs down.");
-                CollectionAssert.Contains(WindowTexts().Select(t => t.text).ToArray(), "5");
+                Assert.AreEqual(17f / 20f, ring.fillAmount, 1e-3f, "The ring runs down.");
+                CollectionAssert.Contains(WindowTexts().Select(t => t.text).ToArray(), "17");
                 session.TimePassed(0.5f);
                 _renderer.ShowTimeLeft(session.Screen);
-                CollectionAssert.Contains(WindowTexts().Select(t => t.text).ToArray(), "5", "A part of a second still counts as the second it is in.");
+                CollectionAssert.Contains(WindowTexts().Select(t => t.text).ToArray(), "17", "A part of a second still counts as the second it is in.");
+                AssertOverlayFits();
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator ShieldsWindow_WithoutATurnTimer_HasNoRing_AndNoButtonHasTheFocus()
+        {
+            yield return Open();
+            foreach (var portrait in new[] { false, true })
+            {
+                yield return OverlayLayout(portrait);
+                var session = SpyOnAPlayerWithoutShields();
+                // Something else holds the focus when the window opens, as a clicked button does.
+                var stale = _renderer.GetComponentsInChildren<Button>().First(b => b.isActiveAndEnabled);
+                EventSystem.current.SetSelectedGameObject(stale.gameObject);
+
+                _renderer.Render(session.Screen, false);
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+
+                var window = (RectTransform)_renderer.OverlayArea.Find("Shields Window");
+                Assert.IsNotNull(window, "The Shields Window is open.");
+                Assert.IsNull(window.GetComponentsInChildren<Image>().FirstOrDefault(i => i.name == "Time ring"), "No countdown ring without a Turn Timer.");
+                Assert.IsNull(window.GetComponentsInChildren<Image>().FirstOrDefault(i => i.name == "Time track"));
+                CollectionAssert.DoesNotContain(WindowTexts().Select(t => t.text).ToArray(), "20");
+                Assert.IsNull(session.Screen.ShieldsWindowTimeLeft);
+                var focus = EventSystem.current.currentSelectedGameObject;
+                Assert.IsTrue(focus == null || !focus.transform.IsChildOf(window), "No button of the window has the focus.");
+                Assert.IsNull(focus, "Nothing keeps the focus a key could confirm.");
                 AssertOverlayFits();
             }
         }

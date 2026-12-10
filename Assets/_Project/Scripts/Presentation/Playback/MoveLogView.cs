@@ -35,6 +35,9 @@ namespace StarCartel.Presentation
 
         public bool IsOpen => _isOpen;
 
+        /// <summary>Raised when the window opens, by the LOG pill or by VIEW IN LOG on a panel.</summary>
+        public event System.Action Opened;
+
         private void Awake()
         {
             bubble.onClick.AddListener(Toggle);
@@ -64,6 +67,7 @@ namespace StarCartel.Presentation
             window.localScale = Vector3.one;
             if (!GameLaunch.Settings.ReduceMotion)
                 _opening = Tween.Scale(window, Vector3.one * 0.92f, Vector3.one, FadeDuration);
+            Opened?.Invoke();
         }
 
         /// <summary>
@@ -105,6 +109,23 @@ namespace StarCartel.Presentation
             if (!IsOpen || RectTransformUtility.RectangleContainsScreenPoint(window, position) ||
                 RectTransformUtility.RectangleContainsScreenPoint((RectTransform)bubble.transform, position)) return;
             Toggle();
+        }
+
+        private readonly List<Transform> _stayAbove = new List<Transform>();
+
+        /// <summary>
+        /// Keeps the open window in front of <paramref name="panel"/>, one of the panels that open beside the LOG pill and draw themselves
+        /// to the front when they do (the Turn Recap, the Action Summary). The decision overlays stay above the window.
+        /// </summary>
+        public void StayAbove(Transform panel) => _stayAbove.Add(panel);
+
+        private void LateUpdate()
+        {
+            if (!IsOpen) return;
+            var front = -1;
+            foreach (var panel in _stayAbove)
+                if (panel != null && panel.parent == transform.parent) front = Mathf.Max(front, panel.GetSiblingIndex());
+            if (front > transform.GetSiblingIndex()) transform.SetSiblingIndex(front);
         }
 
         private void Update()

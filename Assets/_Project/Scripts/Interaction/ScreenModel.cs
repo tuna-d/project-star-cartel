@@ -244,6 +244,20 @@ namespace StarCartel.Interaction
         public IReadOnlyList<ActionSummary> SummariesToPlay { get; }
 
         /// <summary>
+        /// Whether the Handoff Screen waits for the viewer to close the Action Summary: in hot-seat, a Human Player who let a steal,
+        /// swap or invasion through keeps the screen, from the moment their summary is offered until they close it
+        /// (<see cref="HotSeatSession.CloseActionSummary"/>), so the next player's Handoff Screen does not replace it unread. The
+        /// summary then stays up until it is tapped instead of leaving by itself. Input is locked while it holds the screen.
+        /// </summary>
+        public bool HoldsForActionSummary { get; }
+
+        /// <summary>
+        /// Whether an Action Summary on screen leaves now: a payment or a choice (the Shields Window, a discard, a received
+        /// Planet's placement) is open and asks the viewer, who has no room for the summary as well.
+        /// </summary>
+        public bool ClosesActionSummary => Panel != DecisionPanel.None;
+
+        /// <summary>
         /// The Turn Recap the screen opens under the LOG pill once the Action Summary cards have played: what the opponents did
         /// since the viewer's previous turn. Present from the start of a Human Player's turn when at least one opponent moved,
         /// until the viewer closes it or plays; null otherwise, with the Action Summary setting off, while the Handoff Screen
@@ -513,10 +527,15 @@ namespace StarCartel.Interaction
         public DecisionPanel Panel { get; }
 
         /// <summary>
-        /// The seconds left before the Shields Window lets the action through, out of
-        /// <see cref="HotSeatSession.ShieldsWindowSeconds"/>; null while it is not open.
+        /// The seconds left before the Shields Window lets the action through, out of <see cref="ShieldsWindowTimeLimit"/>;
+        /// null while it is not open and, without a Turn Timer, always: the window then waits for the player's answer.
         /// </summary>
         public float? ShieldsWindowTimeLeft { get; }
+
+        /// <summary>
+        /// How many seconds the open Shields Window lasts, half the Turn Timer; null while it is not open or has no time limit.
+        /// </summary>
+        public float? ShieldsWindowTimeLimit { get; }
 
         /// <summary>
         /// The whole seconds the Turn Timer has left for the decision waiting on the Human Player at the screen, rounded
@@ -664,7 +683,9 @@ namespace StarCartel.Interaction
                 raiseShieldsDisabledReason: RaiseShieldsDisabledReason,
                 playerPaymentOffers: PlayerPaymentOffers,
                 turnRecap: TurnRecap,
-                coachRefusals: CoachRefusals);
+                coachRefusals: CoachRefusals,
+                holdsForActionSummary: HoldsForActionSummary,
+                shieldsWindowTimeLimit: ShieldsWindowTimeLimit);
         }
 
         public ScreenModel(
@@ -743,8 +764,11 @@ namespace StarCartel.Interaction
             IReadOnlyList<PlayerPaymentOffer> playerPaymentOffers = null,
             TurnRecap turnRecap = null,
             int handPeakThisTurn = 0,
-            int coachRefusals = 0)
+            int coachRefusals = 0,
+            bool holdsForActionSummary = false,
+            float? shieldsWindowTimeLimit = null)
         {
+            HoldsForActionSummary = holdsForActionSummary;
             CoachRefusals = coachRefusals;
             TurnRecap = turnRecap;
             HandPeakThisTurn = handPeakThisTurn;
@@ -809,6 +833,7 @@ namespace StarCartel.Interaction
             Panel = panel;
             PanelText = panelText;
             ShieldsWindowTimeLeft = shieldsWindowTimeLeft;
+            ShieldsWindowTimeLimit = shieldsWindowTimeLimit;
             TurnTimeLeft = turnTimeLeft;
             TurnTimeLimit = turnTimeLimit;
             TurnTimerExpirations = turnTimerExpirations;

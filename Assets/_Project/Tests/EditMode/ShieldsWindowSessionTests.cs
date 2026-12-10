@@ -45,11 +45,11 @@ namespace StarCartel.Tests
         }
 
         /// <summary>An open-hands session in which P0 has just played Spy Satellite on P1's Orion Planet; P1 holds <paramref name="p1Cards"/>.</summary>
-        private static HotSeatSession SpyOnP1(CardDefinition[] p0Cards, CardDefinition[] p1Cards)
+        private static HotSeatSession SpyOnP1(CardDefinition[] p0Cards, CardDefinition[] p1Cards, int turnTimerSeconds = 0)
         {
             var game = GameOnP0sSecondTurn(new[] { SpySatellite }.Concat(p0Cards).ToArray(), p1Cards);
             GameAssert.Accepted(game, new PlaySpySatellite(P0, InHand(game, P0, SpySatellite).InstanceId, OrionOfP1(game)));
-            return HotSeatSession.Start(game, openHands: true);
+            return HotSeatSession.Start(game, openHands: true, turnTimerSeconds: turnTimerSeconds);
         }
 
         // --- without Raise Shields ---
@@ -114,7 +114,7 @@ namespace StarCartel.Tests
             Assert.AreEqual(DecisionPanel.Shields, screen.Panel);
             Assert.IsFalse(screen.CanRaiseShields);
             Assert.IsTrue(screen.CanAcceptAction);
-            Assert.AreEqual(HotSeatSession.ShieldsWindowSeconds, screen.ShieldsWindowTimeLeft);
+            Assert.IsNull(screen.ShieldsWindowTimeLeft, "With the Turn Timer off the window has no time limit.");
             Assert.IsNotNull(screen.ShieldPrompt);
 
             session.RaiseShields();
@@ -124,10 +124,10 @@ namespace StarCartel.Tests
         [Test]
         public void WithoutRaiseShields_TheShieldsWindowLastsAsLong_AndLetsTheActionThroughAtTheEnd()
         {
-            var session = SpyOnP1(Nothing, Nothing);
+            var session = SpyOnP1(Nothing, Nothing, turnTimerSeconds: 60);
             session.PlaybackFinished();
 
-            session.TimePassed(7.9f);
+            session.TimePassed(29.9f);
             Assert.AreEqual(DecisionPanel.Shields, session.Screen.Panel);
             Assert.IsEmpty(session.Screen.EventsToPlay);
 
@@ -138,18 +138,81 @@ namespace StarCartel.Tests
             Assert.IsNull(session.Screen.ShieldsWindowTimeLeft);
         }
 
-        // --- the window itself: 8 s, and who, what and which Planet ---
+        // --- the window itself: its time, and who, what and which Planet ---
 
         [Test]
-        public void TheShieldsWindow_LastsEightSeconds()
+        public void WithTheTurnTimerOff_TheShieldsWindowNeverTimesOut_AndShowsNoTimeLeft()
         {
-            Assert.AreEqual(8f, HotSeatSession.ShieldsWindowSeconds);
             var session = SpyOnP1(Nothing, new[] { RaiseShields });
+            Assert.IsNull(session.Screen.ShieldsWindowTimeLeft);
+            Assert.IsNull(session.Screen.ShieldsWindowTimeLimit);
 
-            Assert.AreEqual(8f, session.Screen.ShieldsWindowTimeLeft.Value, 1e-4);
-            session.TimePassed(7.9f);
+            for (var minute = 0; minute < 120; minute++) session.TimePassed(60f);
+
+            var screen = session.Screen;
+            Assert.AreEqual(DecisionPanel.Shields, screen.Panel);
+            Assert.IsTrue(screen.CanAcceptAction);
+            Assert.IsEmpty(screen.EventsToPlay);
+            Assert.IsNull(screen.ShieldsWindowTimeLeft, "No time-left value without a Turn Timer.");
+            Assert.IsNull(screen.ShieldsWindowTimeLimit);
+            Assert.IsInstanceOf<ShieldDecision>(screen.View.PendingDecision);
+
+            session.RaiseShields();
+            Assert.IsNotEmpty(session.Screen.EventsToPlay.OfType<ShieldsRaised>(), "It still waits for the player's own answer.");
+        }
+
+        [TestCase(60, 30f)]
+        [TestCase(90, 45f)]
+        [TestCase(120, 60f)]
+        public void WithTheTurnTimerOn_TheShieldsWindowLastsHalfTheTurnTimer(int turnTimer, float seconds)
+        {
+            var session = SpyOnP1(Nothing, new[] { RaiseShields }, turnTimer);
+
+            Assert.AreEqual(seconds, session.Screen.ShieldsWindowTimeLimit.Value, 1e-4);
+            Assert.AreEqual(seconds, session.Screen.ShieldsWindowTimeLeft.Value, 1e-4);
+
+            session.TimePassed(seconds - 0.1f);
             Assert.AreEqual(DecisionPanel.Shields, session.Screen.Panel);
             Assert.IsEmpty(session.Screen.EventsToPlay);
+            Assert.AreEqual(0.1f, session.Screen.ShieldsWindowTimeLeft.Value, 1e-3);
+
+            session.TimePassed(0.2f);
+
+            Assert.IsNotEmpty(session.Screen.EventsToPlay.OfType<ActionAccepted>());
+            Assert.IsNull(session.Screen.ShieldsWindowTimeLeft);
+        }
+
+        [Test]
+        public void TheShieldsWindowsTime_DoesNotCountWhileTheGameIsPaused()
+        {
+            var session = SpyOnP1(Nothing, new[] { RaiseShields }, 60);
+            session.TimePassed(10f);
+
+            session.SetPaused(true);
+            session.TimePassed(500f);
+            Assert.AreEqual(DecisionPanel.Shields, session.Screen.Panel);
+            Assert.AreEqual(20f, session.Screen.ShieldsWindowTimeLeft.Value, 1e-3);
+
+            session.SetPaused(false);
+            session.TimePassed(5f);
+            Assert.AreEqual(15f, session.Screen.ShieldsWindowTimeLeft.Value, 1e-3);
+        }
+
+        [Test]
+        public void TheShieldsWindowsTime_DoesNotCountWhileTheEventsLeadingToItPlay()
+        {
+            var game = GameOnP0sSecondTurn(new[] { SpySatellite }, new[] { RaiseShields });
+            var session = HotSeatSession.Start(game, openHands: true, turnTimerSeconds: 60);
+            session.SelectCard(IdOf(session, SpySatellite));
+            session.ChoosePlay(0);
+            session.Confirm();
+            Assert.IsNotEmpty(session.Screen.EventsToPlay);
+
+            session.TimePassed(100f);
+            session.PlaybackFinished();
+
+            Assert.AreEqual(DecisionPanel.Shields, session.Screen.Panel);
+            Assert.AreEqual(30f, session.Screen.ShieldsWindowTimeLeft.Value, 1e-3);
         }
 
         [Test]
@@ -244,7 +307,7 @@ namespace StarCartel.Tests
             Assert.AreEqual(DecisionPanel.Shields, screen.Panel);
             Assert.IsFalse(screen.CanRaiseShields);
             Assert.IsTrue(screen.CanAcceptAction);
-            Assert.AreEqual(HotSeatSession.ShieldsWindowSeconds, screen.ShieldsWindowTimeLeft);
+            Assert.IsNull(screen.ShieldsWindowTimeLeft);
 
             session.AcceptAction();
             Assert.IsNotEmpty(session.Screen.EventsToPlay.OfType<ActionCancelled>());
@@ -360,19 +423,19 @@ namespace StarCartel.Tests
                 screen.ShieldPrompt.Status);
             Assert.IsTrue(screen.CanRaiseShields);
             Assert.IsTrue(screen.CanAcceptAction);
-            Assert.AreEqual(HotSeatSession.ShieldsWindowSeconds, screen.ShieldsWindowTimeLeft);
+            Assert.IsNull(screen.ShieldsWindowTimeLeft);
         }
 
         [Test]
         public void TheShieldsWindow_CountsDownWithTimePassed_AndLetsTheActionThroughAtTheEnd()
         {
-            var session = SpyOnP1(Nothing, new[] { RaiseShields });
+            var session = SpyOnP1(Nothing, new[] { RaiseShields }, 60);
 
             session.TimePassed(2f);
-            Assert.AreEqual(6f, session.Screen.ShieldsWindowTimeLeft.Value, 1e-4);
+            Assert.AreEqual(28f, session.Screen.ShieldsWindowTimeLeft.Value, 1e-4);
             Assert.IsEmpty(session.Screen.EventsToPlay);
 
-            session.TimePassed(5.9f);
+            session.TimePassed(27.9f);
             Assert.AreEqual(DecisionPanel.Shields, session.Screen.Panel);
 
             session.TimePassed(0.2f);
@@ -418,7 +481,7 @@ namespace StarCartel.Tests
         [Test]
         public void ARestoredAction_OpensAFreshShieldsWindow()
         {
-            var session = SpyOnP1(new[] { RaiseShields }, new[] { RaiseShields, RaiseShields });
+            var session = SpyOnP1(new[] { RaiseShields }, new[] { RaiseShields, RaiseShields }, 60);
             session.TimePassed(7f);
             session.RaiseShields();
             session.PlaybackFinished();
@@ -426,7 +489,7 @@ namespace StarCartel.Tests
             // Its player holds Raise Shields too: the same window, to restore it.
             Assert.AreEqual(P0, session.Screen.Viewer);
             Assert.AreEqual(DecisionPanel.Shields, session.Screen.Panel);
-            Assert.AreEqual(HotSeatSession.ShieldsWindowSeconds, session.Screen.ShieldsWindowTimeLeft);
+            Assert.AreEqual(30f, session.Screen.ShieldsWindowTimeLeft);
             session.RaiseShields();
             session.PlaybackFinished();
 
@@ -434,7 +497,7 @@ namespace StarCartel.Tests
             Assert.AreEqual(P1, screen.Viewer);
             Assert.AreEqual(DecisionPanel.Shields, screen.Panel);
             Assert.IsTrue(screen.CanRaiseShields);
-            Assert.AreEqual(HotSeatSession.ShieldsWindowSeconds, screen.ShieldsWindowTimeLeft);
+            Assert.AreEqual(30f, screen.ShieldsWindowTimeLeft);
             Assert.AreEqual(2, screen.ShieldPrompt.Chain.Count);
             Assert.AreEqual("Player 1 restored Spy Satellite, so they take your Orion Planet unless you raise shields.",
                 screen.ShieldPrompt.Status);
@@ -457,7 +520,8 @@ namespace StarCartel.Tests
             session.TimePassed(10f);
             Assert.IsEmpty(session.Screen.EventsToPlay.OfType<ActionAccepted>());
             session.PlaybackFinished();
-            Assert.AreEqual(HotSeatSession.ShieldsWindowSeconds, session.Screen.ShieldsWindowTimeLeft);
+            Assert.AreEqual(DecisionPanel.Shields, session.Screen.Panel);
+            Assert.IsNull(session.Screen.ShieldsWindowTimeLeft);
         }
 
         [Test]
@@ -465,7 +529,7 @@ namespace StarCartel.Tests
         {
             var game = GameOnP0sSecondTurn(new[] { SpySatellite }, new[] { RaiseShields });
             GameAssert.Accepted(game, new PlaySpySatellite(P0, InHand(game, P0, SpySatellite).InstanceId, OrionOfP1(game)));
-            var session = HotSeatSession.Start(game);
+            var session = HotSeatSession.Start(game, turnTimerSeconds: 60);
 
             Assert.IsTrue(session.Screen.ShowsHandoffScreen);
             Assert.IsNull(session.Screen.ShieldsWindowTimeLeft);
@@ -475,7 +539,7 @@ namespace StarCartel.Tests
             session.ConfirmHandoff();
             session.PlaybackFinished();
             Assert.AreEqual(DecisionPanel.Shields, session.Screen.Panel);
-            Assert.AreEqual(HotSeatSession.ShieldsWindowSeconds, session.Screen.ShieldsWindowTimeLeft);
+            Assert.AreEqual(30f, session.Screen.ShieldsWindowTimeLeft, "The ten seconds of the Handoff Screen did not count.");
         }
 
         [Test]
@@ -483,7 +547,7 @@ namespace StarCartel.Tests
         {
             var game = GameOnP0sSecondTurn(new[] { SpySatellite }, Nothing);
             GameAssert.Accepted(game, new PlaySpySatellite(P0, InHand(game, P0, SpySatellite).InstanceId, OrionOfP1(game)));
-            var session = HotSeatSession.Start(game);
+            var session = HotSeatSession.Start(game, turnTimerSeconds: 90);
 
             Assert.IsTrue(session.Screen.ShowsHandoffScreen);
             session.TimePassed(10f);
@@ -493,7 +557,7 @@ namespace StarCartel.Tests
             session.PlaybackFinished();
             Assert.AreEqual(DecisionPanel.Shields, session.Screen.Panel);
             Assert.IsFalse(session.Screen.CanRaiseShields);
-            Assert.AreEqual(HotSeatSession.ShieldsWindowSeconds, session.Screen.ShieldsWindowTimeLeft);
+            Assert.AreEqual(45f, session.Screen.ShieldsWindowTimeLeft);
         }
 
         // --- AI Players ---
@@ -547,11 +611,11 @@ namespace StarCartel.Tests
             var orion = game.ViewFor(P1).Tables[P0].Single().Cards.Single().InstanceId;
             GameAssert.Accepted(game, new PlaySpySatellite(P1, InHand(game, P1, SpySatellite).InstanceId, orion));
 
-            var session = HotSeatSession.Start(game, seats: new[] { Human, AI });
+            var session = HotSeatSession.Start(game, seats: new[] { Human, AI }, turnTimerSeconds: 120);
 
             Assert.AreEqual(P0, session.Screen.Viewer);
             Assert.AreEqual(DecisionPanel.Shields, session.Screen.Panel);
-            Assert.AreEqual(HotSeatSession.ShieldsWindowSeconds, session.Screen.ShieldsWindowTimeLeft);
+            Assert.AreEqual(60f, session.Screen.ShieldsWindowTimeLeft);
         }
     }
 }

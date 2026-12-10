@@ -285,7 +285,7 @@ A short hint shown once, the first time something happens to a Human Player in a
 _Avoid_: Hint, tooltip, contextual help
 
 **Action Summary**:
-The card that slides in from the right, under the LOG pill, when an action against the viewer has resolved: the avatar of the player who acted, one line saying what happened, a line with what it changed before and after ("Your Vault 7◆ → 2◆", "Your Andromeda 3/3 → 2/3 · Vex's 1/3 → 2/3"), the cards that changed hands and VIEW IN LOG, which opens the Move Log at that entry. It holds for a few seconds and slides out, or at once when a payment or a choice opens. Its own setting, Action Summary, on by default, turns it off, together with the Turn Recap; then what happened is in the Move Log only.
+The card that slides in from the right, under the LOG pill, when an action against the viewer has resolved: the avatar of the player who acted, one line saying what happened, a line with what it changed before and after ("Your Vault 7◆ → 2◆", "Your Andromeda 3/3 → 2/3 · Vex's 1/3 → 2/3"), the cards that changed hands and VIEW IN LOG, which opens the Move Log at that entry. It holds for a few seconds and slides out, or at once when a payment or a choice opens. In hot-seat, a Human Player who let a steal, swap or invasion through keeps the screen and the card stays until they tap it; only then does the Handoff Screen come. Its own setting, Action Summary, on by default, turns it off, together with the Turn Recap; then what happened is in the Move Log only.
 _Avoid_: Log window, toast, notification, summary card
 
 **Turn Recap**:

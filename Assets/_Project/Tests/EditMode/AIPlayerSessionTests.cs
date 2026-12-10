@@ -377,7 +377,11 @@ namespace StarCartel.Tests
                         answered.Add(decision.GetType());
                     session.StepAI();
                 }
-                else if (before.InputLocked) session.PlaybackFinished();
+                else if (before.InputLocked)
+                {
+                    session.PlaybackFinished();
+                    session.CloseActionSummary();
+                }
                 else
                 {
                     if (before.ShowsHandoffScreen) handoffs++;
