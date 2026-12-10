@@ -39,6 +39,8 @@ namespace StarCartel.Presentation
         public readonly List<SheetGroupView> Groups = new List<SheetGroupView>();
         public HoloButton Undo, AutoPick, RaiseShields, Pay;
         public TMP_Text RaiseShieldsReason;
+        internal PlayerId Viewer;
+        internal ScrollRect PlanetScroll;
 
         /// <summary>Where the HAND button lies in the footer, in the sheet's layer.</summary>
         public Rect HandSlot;
@@ -49,8 +51,7 @@ namespace StarCartel.Presentation
     /// Bounty or Galactic Gala on. Header: the charging player's avatar, who charges how much, the card and the other payers.
     /// Body: the Vault as Value Stacks (each label over its own pile) and the Planet Groups in a grid under their Group Headers.
     /// Footer: the meter, Undo, Auto-Pick, Raise Shields, HAND and Pay. A card is picked by touching it, glows and shows a check where it
-    /// lies, and touching it again puts it back. Draws what <see cref="PaymentSheet"/> states and decides nothing. The body and the
-    /// footer are laid out by <see cref="SheetLayout"/>, one rule for landscape and for portrait.
+    /// lies, and touching it again puts it back. In portrait the Vault sits above the Planet grid and the footer stays below it.
     /// </summary>
     public sealed partial class ScreenRenderer
     {
@@ -64,6 +65,10 @@ namespace StarCartel.Presentation
         private const float SheetBackdropAlpha = 0.93f;
         private const float SheetStackMaxScale = 0.55f, SheetStackLift = 0.12f, SheetPileStep = 0.32f;
         private const float SheetPlanetMaxScale = 0.8f, SheetPlanetMinScale = 0.42f;
+        private const float PortraitPlanetMaxScale = 0.72f, PortraitPlanetMinScale = 0.60f;
+        private const float PortraitStackGap = Tokens.Space.Xs;
+        private const float PortraitStackLabelInset = Tokens.Space.Xs;
+        private const float PortraitStackPileWidth = 1.15f;
         private const float SheetColumnGap = Tokens.Space.M, SheetRowGap = Tokens.Space.M;
         private const float SheetHandMinWidth = 120f;
         private const float SheetMeterBarHeight = 8f;
@@ -93,12 +98,21 @@ namespace StarCartel.Presentation
         private void ShowPaymentSheet(ScreenModel screen)
         {
             var layer = SheetLayer;
+            var sheet = screen.ShowsHandoffScreen ? null : screen.PaymentSheet;
+            // Picking a card redraws the sheet. Keep the player's place for the same demand and payer.
+            var scrollPosition = 1f;
+            if (IsPortrait && sheet != null && _sheet != null && _sheet.Viewer == screen.Viewer &&
+                _sheet.Model.DemandId == sheet.DemandId && _sheet.PlanetScroll != null)
+            {
+                scrollPosition = Mathf.Clamp01(_sheet.PlanetScroll.verticalNormalizedPosition);
+            }
             ClearArea(layer);
             _sheet = null;
-            var sheet = screen.ShowsHandoffScreen ? null : screen.PaymentSheet;
             layer.gameObject.SetActive(sheet != null);
             if (sheet == null) return;
             _sheet = BuildSheet(screen, sheet, layer);
+            if (scrollPosition < 1f && _sheet.PlanetScroll != null)
+                _sheet.PlanetScroll.verticalNormalizedPosition = scrollPosition;
         }
 
         /// <summary>Takes the sheet away at once, as the Handoff Screen does: nothing of the sheet outlives its viewer.</summary>
@@ -114,7 +128,7 @@ namespace StarCartel.Presentation
         {
             var area = layer.rect;
             var portrait = IsPortrait;
-            var view = new PaymentSheetView { Model = sheet };
+            var view = new PaymentSheetView { Model = sheet, Viewer = screen.Viewer };
 
             // The dim over the game: it does not catch clicks, so the Pause button and the Move Log pill beside the sheet still answer.
             var dim = Ui.Panel("Dim", layer, CardPalette.WithAlpha(Tokens.Colors.Background, SheetBackdropAlpha));
@@ -231,15 +245,23 @@ namespace StarCartel.Presentation
         {
             var hasVault = sheet.Stacks.Count > 0;
             var hasPlanets = sheet.Groups.Count > 0;
+            if (portrait)
+            {
+                var planetsTop = 0f;
+                if (hasVault)
+                {
+                    var vaultHeight = SheetCaptionHeight + SheetGap / 2f + StackLabelHeight + StackLabelGap +
+                        CardHeight * PortraitStackScale(sheet.Stacks.Count, width) * (1f + SheetStackLift);
+                    BuildSheetVault(screen, sheet, view, body, new Rect(0f, 0f, width, vaultHeight), portrait: true);
+                    planetsTop = vaultHeight + SheetGap;
+                }
+                if (hasPlanets) BuildSheetPlanets(screen, sheet, view, body, new Rect(0f, planetsTop, width, height - planetsTop), portrait: true);
+                return;
+            }
+
             Rect vaultRect, planetRect;
             if (!hasVault) { vaultRect = default; planetRect = new Rect(0f, 0f, width, height); }
             else if (!hasPlanets) { vaultRect = new Rect(0f, 0f, width, height); planetRect = default; }
-            else if (portrait)
-            {
-                var vaultHeight = Mathf.Clamp(height * 0.34f, 140f, 360f);
-                vaultRect = new Rect(0f, 0f, width, vaultHeight);
-                planetRect = new Rect(0f, vaultHeight + SheetGap, width, height - vaultHeight - SheetGap);
-            }
             else
             {
                 var vaultWidth = Mathf.Max(260f, width * SheetVaultShare);
@@ -261,6 +283,13 @@ namespace StarCartel.Presentation
         }
 
         private static float SheetCaptionHeight => Mathf.Ceil(Tokens.Type.Scaled(Tokens.Type.Caption) * 1.35f);
+        private static float StackLabelHeight => Mathf.Ceil(Tokens.Type.Scaled(Tokens.Type.Label) * 1.3f);
+        private const float StackLabelGap = 4f;
+
+        private static float PortraitStackWidth(int count, float width) => (width - (count - 1) * PortraitStackGap) / count;
+
+        private static float PortraitStackScale(int count, float width) =>
+            Mathf.Min(SheetStackMaxScale, PortraitStackWidth(count, width) / (CardWidth * PortraitStackPileWidth));
 
         /// <summary>The Vault: its total, then the Value Stacks, each label over its own pile of cards laid sideways.</summary>
         private void BuildSheetVault(ScreenModel screen, PaymentSheet sheet, PaymentSheetView view, RectTransform body, Rect rect, bool portrait)
@@ -274,11 +303,15 @@ namespace StarCartel.Presentation
 
             var stacks = sheet.Stacks;
             var labelSize = Tokens.Type.Label;
-            var labelHeight = Mathf.Ceil(Tokens.Type.Scaled(labelSize) * 1.3f);
-            var labelGap = 4f;
+            var labelHeight = StackLabelHeight;
+            var labelGap = StackLabelGap;
             var top = captionHeight + SheetGap / 2f;
             var room = new Vector2(rect.width, rect.height - top);
-            var fit = FitStacks(stacks, room, labelHeight + labelGap, portrait);
+            var gap = portrait ? PortraitStackGap : SheetGap;
+            var fit = portrait
+                ? (Columns: stacks.Count, CellWidth: PortraitStackWidth(stacks.Count, rect.width), CellHeight: room.y,
+                    Scale: PortraitStackScale(stacks.Count, rect.width))
+                : FitStacks(stacks, room, labelHeight + labelGap);
             var cardWidth = CardWidth * fit.Scale;
             var cardHeight = CardHeight * fit.Scale;
             for (var i = 0; i < stacks.Count; i++)
@@ -286,19 +319,22 @@ namespace StarCartel.Presentation
                 var stack = stacks[i];
                 var cellColumn = i % fit.Columns;
                 var cellRow = i / fit.Columns;
-                var x = cellColumn * (fit.CellWidth + SheetGap);
+                var x = cellColumn * (fit.CellWidth + gap);
                 var cellTop = top + cellRow * (fit.CellHeight + SheetGap / 2f);
                 var cell = Ui.Place(Ui.Rect($"Stack {stack.CashValue}", column), x, cellTop, fit.CellWidth, fit.CellHeight);
                 var stackView = new SheetStackView { Pile = cell };
-                var label = Ui.Text("Label", cell, headingFont, labelSize, CardPalette.Crystal, TextAlignmentOptions.Left, stack.Label);
+                var label = Ui.Text("Label", cell, headingFont, labelSize, CardPalette.Crystal,
+                    portrait ? TextAlignmentOptions.Center : TextAlignmentOptions.Left, stack.Label);
                 label.richText = true;
                 label.enableAutoSizing = true;
                 label.fontSizeMin = Tokens.Type.Small;
                 label.fontSizeMax = Tokens.Type.Scaled(labelSize);
-                Ui.Place(label.rectTransform, 0f, 0f, fit.CellWidth, labelHeight);
+                var inset = portrait ? PortraitStackLabelInset : 0f;
+                Ui.Place(label.rectTransform, inset, 0f, fit.CellWidth - 2f * inset, labelHeight);
                 stackView.Label = label;
 
                 var step = stack.Count > 1 ? Mathf.Min(SheetPileStep * cardWidth, (fit.CellWidth - cardWidth) / (stack.Count - 1)) : 0f;
+                var left = portrait ? (fit.CellWidth - cardWidth - (stack.Count - 1) * step) / 2f : 0f;
                 var lift = SheetStackLift * cardHeight;
                 for (var c = 0; c < stack.Count; c++)
                 {
@@ -306,7 +342,7 @@ namespace StarCartel.Presentation
                     var picked = sheet.Picked.Contains(card.InstanceId);
                     var click = ClickFor(screen, card);
                     // A picked card stands lifted out of its pile; the room for it is kept free above the pile.
-                    var cardView = AddCard(cell, card, c * step, labelHeight + labelGap + (picked ? 0f : lift), fit.Scale, click, plateOnTop: true);
+                    var cardView = AddCard(cell, card, left + c * step, labelHeight + labelGap + (picked ? 0f : lift), fit.Scale, click, plateOnTop: true);
                     if (picked) MarkPicked(cardView, atLeft: true);
                     else if (!sheet.Payable.Contains(card.InstanceId)) Dim(cardView.gameObject);
                     stackView.Cards.Add(card.InstanceId);
@@ -317,10 +353,10 @@ namespace StarCartel.Presentation
 
         /// <summary>How the stacks lie in <paramref name="room"/>: the columns of cells, the cell size and the card scale of every pile.</summary>
         private static (int Columns, float CellWidth, float CellHeight, float Scale) FitStacks(IReadOnlyList<VaultStack> stacks, Vector2 room,
-            float labelRoom, bool portrait)
+            float labelRoom)
         {
             var most = stacks.Max(s => s.Count);
-            var maxColumns = portrait ? stacks.Count : Mathf.Min(2, stacks.Count);
+            var maxColumns = Mathf.Min(2, stacks.Count);
             var best = (Columns: 1, CellWidth: room.x, CellHeight: room.y, Scale: 0f);
             for (var columns = 1; columns <= maxColumns; columns++)
             {
@@ -347,14 +383,15 @@ namespace StarCartel.Presentation
             var columns = sheet.Groups;
             var top = captionHeight + SheetGap / 2f;
             var room = new Vector2(rect.width, rect.height - top);
-            var fit = FitPlanets(columns, room);
+            var fit = portrait ? PortraitPlanets(columns, room.x) : FitPlanets(columns, room);
             var content = grid;
             var viewportWidth = rect.width;
             if (fit.ContentHeight > room.y + 0.01f)
             {
                 viewportWidth = rect.width - 2f * PaymentScrollbarWidth;
-                fit = FitPlanets(columns, new Vector2(viewportWidth, room.y));
-                content = ShowSheetScroll(grid, top, rect.width, viewportWidth, room.y, fit.ContentHeight);
+                fit = portrait ? PortraitPlanets(columns, viewportWidth) : FitPlanets(columns, new Vector2(viewportWidth, room.y));
+                view.PlanetScroll = ShowSheetScroll(grid, top, rect.width, viewportWidth, room.y, fit.ContentHeight);
+                content = view.PlanetScroll.content;
                 top = 0f;
             }
             var cardWidth = CardWidth * fit.Scale;
@@ -392,6 +429,7 @@ namespace StarCartel.Presentation
                     var card = cards[c];
                     var cardView = AddCard(cell, card, left, cardsTop + c * step, fit.Scale, ClickFor(screen, card),
                         column.IsUnassigned ? CardPlacement.Unassigned : CardPlacement.In(column.Group, card), plateOnTop: true);
+                    if (portrait) cardView.SetFloorNameFont(boldFont);
                     var picked = sheet.Picked.Contains(card.InstanceId);
                     if (picked) MarkPicked(cardView, atLeft: false);
                     else if (!sheet.Payable.Contains(card.InstanceId)) Dim(cardView.gameObject);
@@ -442,7 +480,26 @@ namespace StarCartel.Presentation
             return (perRow, (room.x - (perRow - 1) * SheetColumnGap) / perRow, minimum, rowHeights, rowHeights.Sum() + (rowCount - 1) * SheetRowGap);
         }
 
-        private RectTransform ShowSheetScroll(RectTransform grid, float top, float width, float viewportWidth, float height, float contentHeight)
+        private static (int Columns, float CellWidth, float Scale, float[] RowHeights, float ContentHeight) PortraitPlanets(
+            IReadOnlyList<FloorColumn> groups, float width)
+        {
+            // Choose columns by width. Keeping the row heights when vertical room runs out makes the grid scroll at a readable size.
+            var across = Mathf.Clamp(Mathf.FloorToInt((width + SheetColumnGap) / (CardWidth * PortraitPlanetMinScale + SheetColumnGap)),
+                1, Mathf.Min(3, groups.Count));
+            var cellWidth = (width - (across - 1) * SheetColumnGap) / across;
+            var scale = Mathf.Clamp(cellWidth / CardWidth, PortraitPlanetMinScale, PortraitPlanetMaxScale);
+            var rows = (groups.Count + across - 1) / across;
+            var heights = new float[rows];
+            for (var row = 0; row < rows; row++)
+            {
+                var mostCards = groups.Skip(row * across).Take(across).Max(group => Mathf.Max(1, group.Stack.Count));
+                heights[row] = GroupHeaderHeight + SheetColumnGap / 2f +
+                    scale * (CardHeight + (mostCards - 1) * CardView.PlateOnTopReveal);
+            }
+            return (across, cellWidth, scale, heights, heights.Sum() + (rows - 1) * SheetRowGap);
+        }
+
+        private ScrollRect ShowSheetScroll(RectTransform grid, float top, float width, float viewportWidth, float height, float contentHeight)
         {
             var image = Ui.Panel("Planet viewport", grid, Color.clear);
             image.raycastTarget = true;
@@ -467,7 +524,7 @@ namespace StarCartel.Presentation
             scroll.movementType = ScrollRect.MovementType.Clamped;
             scroll.scrollSensitivity = 40f;
             scroll.verticalScrollbar = bar;
-            return content;
+            return scroll;
         }
 
         private const float PaymentScrollbarWidth = 8f;
@@ -538,7 +595,7 @@ namespace StarCartel.Presentation
 
         /// <summary>
         /// The footer's height. Landscape: one row, the buttons and, over Raise Shields, why it is dimmed, or the meter and its bar, whichever is
-        /// taller. Portrait: the meter and its bar over two rows of buttons (the room of a phone's width does not hold them all in one).
+        /// taller. Portrait: the meter over the secondary controls, with Pay taking the bottom row.
         /// </summary>
         private static float SheetFooterHeight(PaymentSheet sheet, bool portrait)
         {
@@ -568,14 +625,13 @@ namespace StarCartel.Presentation
             var handWidth = Mathf.Max(SheetHandMinWidth, MeasuredWidth(headingFont, Tokens.Type.Caption, $"HAND {screen.HandCount}") + 2f * ButtonPadding);
             if (portrait)
             {
-                // The meter across the footer, then the buttons in two rows: the three that decide, then HAND and Pay.
                 var meterBlock = SheetMeterHeight + 6f + SheetMeterBarHeight;
                 BuildSheetMeter(sheet, view, footer, inner, meterBlock);
-                var rowOne = meterBlock + SheetFooterRowGap + SheetReasonHeight(sheet);
-                var rowTwo = rowOne + SheetButtonHeight + SheetFooterRowGap;
-                PlaceSheetButtons(sheet, view, footer, sheetLeft, sheetTop + top, x, inner, rowOne,
-                    shields != null ? new[] { undo, autoPick, shields } : new[] { undo, autoPick }, handWidth);
-                PlaceSheetButtons(sheet, view, footer, sheetLeft, sheetTop + top, x, inner, rowTwo, new[] { null, pay }, handWidth);
+                var controlsTop = meterBlock + SheetFooterRowGap;
+                var payTop = controlsTop + SheetButtonHeight + SheetReasonHeight(sheet) + SheetFooterRowGap;
+                PlaceSheetButtons(sheet, view, footer, sheetLeft, sheetTop + top, x, inner, controlsTop,
+                    shields != null ? new[] { undo, autoPick, shields, null } : new[] { undo, autoPick, null }, handWidth, portrait: true);
+                PlaceSheetButtons(sheet, view, footer, sheetLeft, sheetTop + top, x, inner, payTop, new[] { pay }, handWidth, portrait: true);
                 return;
             }
             // The meter keeps a share of the footer; the buttons take the rest, shrinking together when they do not fit.
@@ -591,12 +647,12 @@ namespace StarCartel.Presentation
         /// shrink together when they do not fit <paramref name="room"/> wide.
         /// </summary>
         private void PlaceSheetButtons(PaymentSheet sheet, PaymentSheetView view, RectTransform footer, float sheetLeft, float footerTop, float x, float room,
-            float rowTop, HoloButton[] buttons, float handWidth, float rightEdge = -1f)
+            float rowTop, HoloButton[] buttons, float handWidth, float rightEdge = -1f, bool portrait = false)
         {
-            const float gap = 16f;
+            var gap = portrait ? Tokens.Space.S : SheetGap;
             if (rightEdge < 0f) rightEdge = room;
-            var wanted = buttons.Select(b => b == null ? handWidth : LabelRoom(b) + 2f * Tokens.Space.M).ToArray();
-            var widths = SheetButtonWidths(wanted, room - (buttons.Length - 1) * gap);
+            var wanted = buttons.Select(b => b == null ? handWidth : LabelRoom(b) + 2f * (portrait ? Tokens.Space.Xs : Tokens.Space.M)).ToArray();
+            var widths = SheetButtonWidths(wanted, room - (buttons.Length - 1) * gap, fill: portrait);
             var buttonX = rightEdge;
             for (var i = buttons.Length - 1; i >= 0; i--)
             {
@@ -611,7 +667,8 @@ namespace StarCartel.Presentation
                     {
                         var reason = Ui.Text("Raise Shields reason", footer, bodyFont, Tokens.Type.Small, Tokens.Colors.TextMuted, TextAlignmentOptions.Center,
                             sheet.RaiseShieldsReason);
-                        Ui.Place(reason.rectTransform, buttonX, rowTop - SheetReasonHeight(sheet), widths[i], SheetReasonHeight(sheet));
+                        var reasonTop = portrait ? rowTop + SheetButtonHeight : rowTop - SheetReasonHeight(sheet);
+                        Ui.Place(reason.rectTransform, buttonX, reasonTop, widths[i], SheetReasonHeight(sheet));
                         view.RaiseShieldsReason = reason;
                     }
                 }
@@ -619,10 +676,14 @@ namespace StarCartel.Presentation
             }
         }
 
-        private static float[] SheetButtonWidths(float[] wanted, float room)
+        private static float[] SheetButtonWidths(float[] wanted, float room, bool fill)
         {
             var total = wanted.Sum();
-            if (total <= room) return wanted;
+            if (total <= room)
+            {
+                var extra = fill ? (room - total) / wanted.Length : 0f;
+                return wanted.Select(width => width + extra).ToArray();
+            }
             var shrink = room / total;
             return wanted.Select(w => w * shrink).ToArray();
         }

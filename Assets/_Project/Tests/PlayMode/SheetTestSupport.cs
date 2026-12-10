@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
@@ -49,9 +50,10 @@ namespace StarCartel.Tests
             RectTransformUtility.WorldToScreenPoint(camera, area.TransformPoint(area.rect.center));
 
         /// <summary>Why each shown text of the sheet (card faces left out) cannot be read; empty when all can.</summary>
-        public static IEnumerable<string> UnreadableTexts(ScreenRenderer renderer, RectTransform canvas) =>
+        public static IEnumerable<string> UnreadableTexts(ScreenRenderer renderer, RectTransform canvas, Func<TMP_Text, bool> include = null) =>
             renderer.Sheet.Root.GetComponentsInChildren<TMP_Text>()
                 .Where(t => t.isActiveAndEnabled && !string.IsNullOrWhiteSpace(t.text) && t.GetComponentInParent<CardView>() == null)
+                .Where(t => include == null || include(t))
                 .Select(t => (t, why: OnScreenText.WhyUnreadable(t, canvas)))
                 .Where(x => x.why != null)
                 .Select(x => $"{x.t.transform.parent.name}/{x.t.name} '{x.t.text}': {x.why}");
