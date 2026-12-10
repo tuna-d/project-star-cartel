@@ -19,7 +19,7 @@ namespace StarCartel.Tests
 {
     /// <summary>
     /// The HAND button's raised hand with real input in the game scene while the viewer pays: the dimmed area catches the clicks meant for the
-    /// Table tray (a Table card cannot be chosen with the hand raised), a click on it and Esc lower the hand, and Esc lowers it before it does
+    /// Payment Sheet (a card of the sheet cannot be picked with the hand raised), a click on it and Esc lower the hand, and Esc lowers it before it does
     /// anything else.
     /// </summary>
     public class HandButtonInputTests : PlayModeInputFixture
@@ -99,39 +99,25 @@ namespace StarCartel.Tests
             yield return null;
         }
 
-        private static RectTransform PayableCard() =>
-            (RectTransform)Object.FindObjectsByType<CardView>(FindObjectsSortMode.None)
-                .First(c => c.isActiveAndEnabled && c.name.StartsWith("planet.draco#") && c.GetComponent<CardDrag>() != null).transform;
+        private RectTransform PayableCard() => SheetTestSupport.CardOf(_renderer, "planet.draco");
 
         [UnityTest]
-        public IEnumerator ARealClickOnTheHandButton_RaisesTheHand_AndAnotherLowersIt()
-        {
-            yield return OpenPayment();
-
-            yield return Click(Centre((RectTransform)_renderer.HandButton.transform));
-            Assert.IsTrue(_renderer.IsHandRaised, "The button raises the hand.");
-
-            yield return Click(Centre((RectTransform)_renderer.HandButton.transform));
-            Assert.IsFalse(_renderer.IsHandRaised, "The button again lowers it.");
-        }
-
-        [UnityTest]
-        public IEnumerator WithTheHandRaised_ATableCardCannotBeChosen_UntilItIsLowered()
+        public IEnumerator WithTheHandRaised_ASheetCardCannotBePicked_UntilItIsLowered()
         {
             yield return OpenPayment();
             var draco = PayableCard();
             var at = PointOn(draco);
-            Assert.IsTrue(HitAt(at).transform.IsChildOf(draco), "Lowered, the pointer reaches the Table card.");
+            Assert.IsTrue(HitAt(at).transform.IsChildOf(draco), "Lowered, the pointer reaches the sheet's card.");
 
             yield return Click(Centre((RectTransform)_renderer.HandButton.transform));
             Assert.IsTrue(_renderer.IsHandRaised);
             var covered = HitAt(at);
-            Assert.AreEqual(ScreenRenderer.HandScrimName, covered.name, "Raised, the dimmed area lies over the tray and takes the click.");
+            Assert.AreEqual(ScreenRenderer.HandScrimName, covered.name, "Raised, the dimmed area lies over the sheet and takes the click.");
 
             yield return Click(at);
             Assert.IsFalse(_renderer.IsHandRaised, "A click on the dimmed area lowers the hand.");
             Assert.IsNull(PayableCard().Find("Chosen check"), "...and does not choose the card under it.");
-            Assert.IsTrue(HitAt(at).transform.IsChildOf(PayableCard()), "Lowered again, the Table card can be reached.");
+            Assert.IsTrue(HitAt(at).transform.IsChildOf(PayableCard()), "Lowered again, the sheet's card can be reached.");
         }
 
         [UnityTest]
@@ -145,7 +131,7 @@ namespace StarCartel.Tests
             yield return Escape();
             Assert.IsFalse(_renderer.IsHandRaised, "Esc lowers the hand.");
             Assert.IsFalse(Shows("RESUME"), "It did not open Pause on top.");
-            Assert.IsNotNull(_renderer.Ledger, "The payment is still open.");
+            Assert.IsNotNull(_renderer.Sheet, "The payment is still open.");
 
             yield return Escape();
             Assert.IsFalse(_renderer.IsHandRaised);

@@ -445,6 +445,47 @@ namespace StarCartel.Tests
             Assert.IsFalse(renderer.OverlayArea.Find("Coach").GetComponent<CoachNudge>() is { } again && again.Flashing, "A redraw without a new refusal does not flash again");
         }
 
+        [UnityTest]
+        public IEnumerator AtThePaymentStep_TheTutorialPaysOnTheSheet_AndARefusedPayShakesTheCoach()
+        {
+            yield return OpenTutorialAt("1920x1080");
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            renderer.ReduceMotion = false;
+            // The test's own session answers the sheet; the scene's game screen is not listening.
+            foreach (var name in new[] { nameof(ScreenRenderer.CardClicked), nameof(ScreenRenderer.Confirmed) })
+                typeof(ScreenRenderer).GetField(name, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).SetValue(renderer, null);
+            var session = TutorialWalkthrough.PlayToTheEnd(6);
+            renderer.CardClicked += session.ClickCard;
+            renderer.Confirmed += session.Confirm;
+            renderer.Render(session.Screen, false);
+            yield return PlayModeWait.Until(() => renderer.Sheet != null, "the Payment Sheet of the payment step");
+            Canvas.ForceUpdateCanvases();
+
+            Assert.IsNotNull(session.Screen.Coach, "The coach is on the payment step.");
+            Assert.IsTrue(renderer.ShowsCoach, "The coach note shows beside the sheet.");
+            Assert.IsNull(renderer.Ledger, "The viewer pays on the Payment Sheet, not in a Ledger row.");
+            Assert.AreEqual(0, session.Screen.CoachRefusals);
+
+            // The Planet is needed to complete Draco: paying with it is refused, and the coach shakes.
+            SheetTestSupport.CardOf(renderer, "planet.draco").GetComponent<CardPointer>()
+                .OnPointerClick(new UnityEngine.EventSystems.PointerEventData(UnityEngine.EventSystems.EventSystem.current));
+            renderer.Render(session.Screen, false);
+            yield return null;
+            var pay = SheetTestSupport.ButtonOf(renderer, "PAY");
+            Assert.IsNotNull(pay, "PAY is on the sheet.");
+            Assert.IsTrue(pay.interactable, "The Planet covers the Tax, so PAY can be pressed.");
+            pay.onClick.Invoke();
+            Assert.AreEqual(1, session.Screen.CoachRefusals, "A refused PAY counts as a refused move.");
+            Assert.IsNotNull(session.Screen.Rejection);
+            renderer.Render(session.Screen, false);
+            yield return null;
+            var nudge = renderer.OverlayArea.Find("Coach").GetComponent<CoachNudge>();
+            Assert.IsNotNull(nudge, "The refused PAY nudges the coach.");
+            Assert.IsTrue(nudge.Flashing, "Its instruction flashes.");
+            Assert.IsTrue(nudge.Shaking, "And the coach shakes.");
+            Assert.IsNotNull(renderer.Sheet, "The sheet stays open: nothing was paid.");
+        }
+
         private IEnumerator ClickAt(Mouse mouse, RectTransform target, float x, float y)
         {
             var corners = new Vector3[4];

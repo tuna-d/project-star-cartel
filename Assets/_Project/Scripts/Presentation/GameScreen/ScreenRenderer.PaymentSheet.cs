@@ -136,14 +136,14 @@ namespace StarCartel.Presentation
             y += SheetGap;
 
             // The footer first: its height says how much room the body has.
-            var footerHeight = SheetFooterHeight(sheet);
+            var footerHeight = SheetFooterHeight(sheet, portrait);
             var footerTop = height - SheetPadding / 2f - footerHeight;
             var bodyHeight = Mathf.Max(100f, footerTop - SheetGap - y);
             var body = Ui.Place(Ui.Rect("Body", root), SheetPadding, y, inner, bodyHeight);
             view.Body = body;
             BuildSheetBody(screen, sheet, view, body, inner, bodyHeight, portrait);
             Divider(root, SheetPadding, footerTop - SheetGap / 2f, inner);
-            BuildSheetFooter(screen, sheet, view, root, side, margin, SheetPadding, footerTop, inner, footerHeight);
+            BuildSheetFooter(screen, sheet, view, root, side, margin, SheetPadding, footerTop, inner, footerHeight, portrait);
             return view;
         }
 
@@ -534,16 +534,24 @@ namespace StarCartel.Presentation
         private static float SheetReasonHeight(PaymentSheet sheet) =>
             sheet.RaiseShieldsReason != null ? Mathf.Ceil(Tokens.Type.Scaled(Tokens.Type.Small) * 1.4f) + 2f : 0f;
 
-        /// <summary>The footer's height: the buttons and, over Raise Shields, why it is dimmed; or the meter and its bar, whichever is taller.</summary>
-        private static float SheetFooterHeight(PaymentSheet sheet) =>
-            Mathf.Max(SheetButtonHeight + SheetReasonHeight(sheet), SheetMeterHeight + 6f + SheetMeterBarHeight) + 6f;
+        private const float SheetFooterRowGap = 8f;
+
+        /// <summary>
+        /// The footer's height. Landscape: one row, the buttons and, over Raise Shields, why it is dimmed, or the meter and its bar, whichever is
+        /// taller. Portrait: the meter and its bar over two rows of buttons (the room of a phone's width does not hold them all in one).
+        /// </summary>
+        private static float SheetFooterHeight(PaymentSheet sheet, bool portrait)
+        {
+            var meter = SheetMeterHeight + 6f + SheetMeterBarHeight;
+            if (!portrait) return Mathf.Max(SheetButtonHeight + SheetReasonHeight(sheet), meter) + 6f;
+            return meter + SheetFooterRowGap + SheetReasonHeight(sheet) + SheetButtonHeight + SheetFooterRowGap + SheetButtonHeight + 6f;
+        }
 
         private void BuildSheetFooter(ScreenModel screen, PaymentSheet sheet, PaymentSheetView view, RectTransform root, float sheetLeft, float sheetTop,
-            float x, float top, float inner, float height)
+            float x, float top, float inner, float height, bool portrait)
         {
             var footer = Ui.Place(Ui.Rect("Footer", root), x, top, inner, height);
             view.Footer = footer;
-            var buttonTop = height - SheetButtonHeight;
             var undo = Quiet("UNDO", () => Undone?.Invoke(), 0f, sheet.CanUndo);
             var autoPick = Outlined("AUTO-PICK", Tokens.Colors.Accent, () => PaymentAutoPicked?.Invoke(), 0f, sheet.CanAutoPick);
             var shieldsColour = sheet.CanRaiseShields ? CardPalette.Shield : Tokens.Colors.TextMuted;
@@ -558,35 +566,57 @@ namespace StarCartel.Presentation
 
             // Left to right: Undo, Auto-Pick, Raise Shields, HAND, Pay. The HAND button lies in the screen's own layer and is put in its slot.
             var handWidth = Mathf.Max(SheetHandMinWidth, MeasuredWidth(headingFont, Tokens.Type.Caption, $"HAND {screen.HandCount}") + 2f * ButtonPadding);
-            var buttons = shields != null ? new[] { undo, autoPick, shields, null, pay } : new[] { undo, autoPick, null, pay };
-            const float gap = 16f;
-            var wanted = buttons.Select(b => b == null ? handWidth : LabelRoom(b) + 2f * Tokens.Space.M).ToArray();
-            var room = inner - (buttons.Length - 1) * gap;
+            if (portrait)
+            {
+                // The meter across the footer, then the buttons in two rows: the three that decide, then HAND and Pay.
+                var meterBlock = SheetMeterHeight + 6f + SheetMeterBarHeight;
+                BuildSheetMeter(sheet, view, footer, inner, meterBlock);
+                var rowOne = meterBlock + SheetFooterRowGap + SheetReasonHeight(sheet);
+                var rowTwo = rowOne + SheetButtonHeight + SheetFooterRowGap;
+                PlaceSheetButtons(sheet, view, footer, sheetLeft, sheetTop + top, x, inner, rowOne,
+                    shields != null ? new[] { undo, autoPick, shields } : new[] { undo, autoPick }, handWidth);
+                PlaceSheetButtons(sheet, view, footer, sheetLeft, sheetTop + top, x, inner, rowTwo, new[] { null, pay }, handWidth);
+                return;
+            }
             // The meter keeps a share of the footer; the buttons take the rest, shrinking together when they do not fit.
             var meterRoom = Mathf.Min(inner * 0.34f, 420f);
-            var buttonsRoom = inner - meterRoom - SheetGap - (buttons.Length - 1) * gap;
-            var widths = SheetButtonWidths(wanted, buttonsRoom);
-            var buttonX = inner;
+            var buttonsRoom = inner - meterRoom - SheetGap;
+            var buttons = shields != null ? new[] { undo, autoPick, shields, null, pay } : new[] { undo, autoPick, null, pay };
+            PlaceSheetButtons(sheet, view, footer, sheetLeft, sheetTop + top, x, buttonsRoom, height - SheetButtonHeight, buttons, handWidth, inner);
+            BuildSheetMeter(sheet, view, footer, meterRoom, height);
+        }
+
+        /// <summary>
+        /// Lays one row of the footer's buttons from the right edge of the footer leftwards, a null standing for the HAND button's slot. They
+        /// shrink together when they do not fit <paramref name="room"/> wide.
+        /// </summary>
+        private void PlaceSheetButtons(PaymentSheet sheet, PaymentSheetView view, RectTransform footer, float sheetLeft, float footerTop, float x, float room,
+            float rowTop, HoloButton[] buttons, float handWidth, float rightEdge = -1f)
+        {
+            const float gap = 16f;
+            if (rightEdge < 0f) rightEdge = room;
+            var wanted = buttons.Select(b => b == null ? handWidth : LabelRoom(b) + 2f * Tokens.Space.M).ToArray();
+            var widths = SheetButtonWidths(wanted, room - (buttons.Length - 1) * gap);
+            var buttonX = rightEdge;
             for (var i = buttons.Length - 1; i >= 0; i--)
             {
                 buttonX -= widths[i];
                 if (buttons[i] == null)
-                    view.HandSlot = new Rect(x + sheetLeft + buttonX, sheetTop + top + buttonTop, widths[i], SheetButtonHeight);
+                    view.HandSlot = new Rect(x + sheetLeft + buttonX, footerTop + rowTop, widths[i], SheetButtonHeight);
                 else
                 {
                     buttons[i].transform.SetParent(footer, false);
-                    Ui.Place((RectTransform)buttons[i].transform, buttonX, buttonTop, widths[i], SheetButtonHeight);
-                    if (buttons[i] == shields && sheet.RaiseShieldsReason != null)
+                    Ui.Place((RectTransform)buttons[i].transform, buttonX, rowTop, widths[i], SheetButtonHeight);
+                    if (buttons[i] == view.RaiseShields && sheet.RaiseShieldsReason != null)
                     {
                         var reason = Ui.Text("Raise Shields reason", footer, bodyFont, Tokens.Type.Small, Tokens.Colors.TextMuted, TextAlignmentOptions.Center,
                             sheet.RaiseShieldsReason);
-                        Ui.Place(reason.rectTransform, buttonX, buttonTop - SheetReasonHeight(sheet), widths[i], SheetReasonHeight(sheet));
+                        Ui.Place(reason.rectTransform, buttonX, rowTop - SheetReasonHeight(sheet), widths[i], SheetReasonHeight(sheet));
                         view.RaiseShieldsReason = reason;
                     }
                 }
                 buttonX -= gap;
             }
-            BuildSheetMeter(sheet, view, footer, meterRoom, height);
         }
 
         private static float[] SheetButtonWidths(float[] wanted, float room)

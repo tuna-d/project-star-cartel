@@ -1818,8 +1818,91 @@ namespace StarCartel.Tests
         }
 
         /// <summary>
+        /// #604: the Payment Sheet in landscape (1920 x 1080), as <c>Logs/screenshot-604-*-landscape.png</c>: <c>sheet-empty</c> (nothing picked, Raise Shields
+        /// dimmed with "Not in hand"), <c>sheet-picked</c> (the Vault's 3 Cr and a Draco Planet picked: glowing, checked, the meter covered with the
+        /// overpay note), <c>sheet-crowded-130</c> (ten Vault cards and seven Planet Groups at 130 % Text Size, two picked), <c>sheet-hand-raised</c> (HAND
+        /// pressed with two Raise Shields in hand) and <c>ledger-after-pay</c> (after Pay the sheet is closed and the full-size Ledger shows the
+        /// remaining payer).
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesThePaymentSheet_InLandscape()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            var previousTextSize = GameLaunch.Settings.TextSize;
+            GameLaunch.Setup = new GameSetup(2, seed: 7UL);
+            yield return PlayModeWait.OpenGameScene();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            bool SheetUp() => renderer.Sheet != null;
+
+            // Nothing picked, no Raise Shields in hand.
+            var empty = HotSeatSession.Start(Scenarios.Find(Scenarios.PaymentDue).CreateGame(), new[] { "Nyra", "TUNA-D" }, openHands: true);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-604-sheet-empty-landscape.png",
+                () => renderer.Render(empty.Screen, false), ready: SheetUp);
+
+            // The Vault's 3 Cr and the Draco Planet picked.
+            var picked = HotSeatSession.Start(Scenarios.Find(Scenarios.PaymentDue).CreateGame(), new[] { "Nyra", "TUNA-D" }, openHands: true);
+            foreach (var id in new[] { "money.3", "planet.draco" })
+                picked.ClickCard(picked.Screen.SelectableCards.Select(c => picked.Screen.Vault.Concat(picked.Screen.View.Tables[picked.Screen.Viewer].SelectMany(g => g.Cards))
+                    .First(card => card.InstanceId == c)).First(card => card.Definition.Id == id).InstanceId);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-604-sheet-picked-landscape.png",
+                () => renderer.Render(picked.Screen, false), ready: SheetUp);
+
+            // A crowded Vault and seven Planet Groups at the largest Text Size.
+            try
+            {
+                GameLaunch.Settings.TextSize = TextSize.Percent130;
+                GameLaunch.ApplyTextSettings();
+                var cards = ValueStackScreenTests.CrowdedLandscape().Vault.Where(c => c.Definition.CashValue == 1).Take(2).Select(c => c.InstanceId).ToArray();
+                var crowded = ValueStackScreenTests.CrowdedLandscape();
+                crowded = ScreenModels.WithTable(crowded, crowded.View, crowded.Vault, crowded.Floor, crowded.SelectableCards.ToArray(), cards);
+                yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-604-sheet-crowded-130-landscape.png",
+                    () => renderer.Render(crowded, false), ready: SheetUp);
+            }
+            finally
+            {
+                GameLaunch.Settings.TextSize = previousTextSize;
+                GameLaunch.ApplyTextSettings();
+            }
+
+            // The raised hand over the sheet, with Raise Shields playable.
+            var shields = HotSeatSession.Start(Scenarios.Find(Scenarios.ShieldChainReady).CreateGame(), openHands: true);
+            shields.SelectCard(shields.Screen.Hand.First(c => c.Definition.ActionType == ActionType.Bounty).InstanceId);
+            shields.ChoosePlay(0);
+            if (shields.Screen.SelectablePlayers.Count > 0) shields.SelectPlayer(new PlayerId(1));
+            shields.Confirm();
+            shields.PlaybackFinished();
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-604-sheet-hand-raised-landscape.png", () =>
+            {
+                renderer.Render(shields.Screen, false);
+                renderer.ToggleHand();
+            }, ready: SheetUp);
+
+            // After Pay: the sheet is closed and the Ledger shows who has paid and who is still to.
+            var levy = Scenarios.Find(Scenarios.TaxesToLevy);
+            var tax = HotSeatSession.Start(levy.CreateGame(), new[] { "Vex", "Nyra", "Korr" }, openHands: true);
+            tax.DropCard(tax.Screen.Hand.First(c => c.Definition.Id == "tax.regional.draco-andromeda").InstanceId, DropZone.PlayedPile);
+            if (tax.Screen.SelectableSystems.Count > 0) tax.SelectSystem(StarSystemId.Draco);
+            tax.Confirm();
+            tax.PlaybackFinished();
+            tax.ClickCard(tax.Screen.Vault.First(c => c.Definition.Id == "money.5").InstanceId);
+            tax.Confirm();
+            LedgerView view = null;
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-604-ledger-after-pay-landscape.png", () =>
+            {
+                renderer.LowerRaisedHand();
+                renderer.Render(tax.Screen, false);
+                view = renderer.LedgerFor(tax.Screen.LedgersToPlay[0]);
+                view.Fill(0);
+            });
+            renderer.CloseLedger();
+        }
+
+        /// <summary>
         /// #570: a viewer paying a Bounty with two Raise Shields in hand, the hand lowered and raised, as
-        /// <c>Logs/screenshot-570-{lowered,raised}-{landscape,portrait}.png</c>: the HAND button glows, the raised hand dims the tray and the Ledger.
+        /// <c>Logs/screenshot-570-{lowered,raised}-{landscape,portrait}.png</c>: the HAND button glows, the raised hand dims the Payment Sheet.
         /// </summary>
         [UnityTest]
         public IEnumerator SavesThePaymentWithTheHandLoweredAndRaised_InLandscapeAndPortrait()

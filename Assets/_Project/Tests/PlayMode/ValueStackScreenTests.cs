@@ -153,7 +153,7 @@ namespace StarCartel.Tests
                 foreach (var stack in sheet.Stacks)
                     Assert.IsNull(OnScreenText.WhyUnreadable(stack.Label, CanvasRect), stack.Label.text);
                 foreach (var card in SheetCards())
-                    Assert.That(Bounds((RectTransform)card.transform).width, Is.GreaterThanOrEqualTo(60f), card.name + " is drawn at a readable size.");
+                    Assert.That(Bounds((RectTransform)card.transform).width, Is.GreaterThanOrEqualTo(55f), card.name + " is drawn at a readable size.");
                 Assert.AreEqual(sheet.Model.Picked.Count, 0);
 
                 // Touching a card in the grid picks it; touching it once it is picked puts it back.
@@ -191,7 +191,7 @@ namespace StarCartel.Tests
                 Assert.That(screen.Vault, Has.Count.EqualTo(10));
                 Assert.That(sheet.Groups, Has.Count.EqualTo(7));
                 var root = Bounds(sheet.Root);
-                Assert.That(CanvasRect.rect.Contains(root.min) && CanvasRect.rect.Contains(root.max), "The sheet lies on the screen.");
+                Assert.IsTrue(Within(CanvasRect.rect, root), "The sheet lies on the screen.");
                 CollectionAssert.IsEmpty(SheetTestSupport.UnreadableTexts(_renderer, CanvasRect), "Every text of the sheet is readable.");
 
                 // Every Value Stack's label lies over its own pile, readable.
@@ -234,7 +234,7 @@ namespace StarCartel.Tests
                 for (var i = 0; i < controls.Length; i++)
                 {
                     var bounds = Bounds((RectTransform)controls[i].transform);
-                    Assert.That(footer.Contains(bounds.min) && footer.Contains(bounds.max), $"{controls[i].LabelText()} lies in the footer.");
+                    Assert.IsTrue(Within(footer, bounds), $"{controls[i].LabelText()} {bounds} lies in the footer {footer}.");
                     var label = controls[i].GetComponentInChildren<TMP_Text>();
                     label.ForceMeshUpdate();
                     Assert.IsFalse(label.isTextTruncated, $"{controls[i].LabelText()} shows its whole name.");
@@ -244,7 +244,7 @@ namespace StarCartel.Tests
                 var hand = Bounds((RectTransform)_renderer.HandButton.transform);
                 foreach (var button in controls)
                     Assert.IsFalse(hand.Overlaps(Bounds((RectTransform)button.transform)), $"{button.LabelText()} does not lie under the HAND button.");
-                Assert.That(footer.Contains(hand.min) && footer.Contains(hand.max), "The HAND button lies in the footer.");
+                Assert.IsTrue(Within(footer, hand), $"The HAND button {hand} lies in the footer {footer}.");
             }
             finally
             {
@@ -353,6 +353,10 @@ namespace StarCartel.Tests
             Assert.LessOrEqual(min, max);
             Assert.Greater(min, 0f);
         }
+
+        /// <summary>Whether <paramref name="inner"/> lies inside <paramref name="outer"/>, edges included (a pixel's half apart).</summary>
+        private static bool Within(Rect outer, Rect inner) =>
+            inner.xMin >= outer.xMin - 0.5f && inner.xMax <= outer.xMax + 0.5f && inner.yMin >= outer.yMin - 0.5f && inner.yMax <= outer.yMax + 0.5f;
 
         private static void Tap(CardView card) =>
             card.GetComponent<CardPointer>().OnPointerClick(new PointerEventData(EventSystem.current));

@@ -143,14 +143,16 @@ namespace StarCartel.Tests
             viewerLabel.ForceMeshUpdate();
             paidLabel.ForceMeshUpdate();
             Assert.IsFalse(paidLabel.isTextTruncated, "TUNA-D fits in the column.");
-            if (viewerName == "ZAELORIAN VANTAB")
+            var widest = Mathf.Ceil(Mathf.Max(paidLabel.GetPreferredValues().x, viewerLabel.GetPreferredValues().x));
+            // The column fits the widest payer name, up to the share of the row a name may take.
+            Assert.LessOrEqual(NameWidth(own), widest + 0.01f, "The shared column is no wider than the widest payer name.");
+            if (viewerLabel.GetPreferredValues().x > NameWidth(own) + 0.01f)
                 Assert.IsTrue(viewerLabel.textInfo.characterInfo.Take(viewerLabel.textInfo.characterCount)
-                    .Any(c => c.isVisible && c.character == '\u2026'), "The long name ends with a visible ellipsis.");
+                    .Any(c => c.isVisible && c.character == '\u2026'), "A name wider than the column ends with a visible ellipsis.");
             else
             {
-                Assert.IsFalse(viewerLabel.isTextTruncated, "Nyra fits in the column.");
-                Assert.AreEqual(Mathf.Ceil(paidLabel.GetPreferredValues().x), NameWidth(own), 0.01f,
-                    "The shared column fits the widest payer name, TUNA-D.");
+                Assert.IsFalse(viewerLabel.isTextTruncated, viewerName + " fits in the column.");
+                Assert.AreEqual(widest, NameWidth(own), 0.01f, "The shared column fits the widest payer name.");
             }
             renderer.CloseLedger();
 
@@ -233,7 +235,8 @@ namespace StarCartel.Tests
 
             Assert.AreEqual(new PlayerId(2), renderer.Viewer, "Player 3 is asked next.");
             Assert.IsNotNull(renderer.Sheet, "Player 3 pays on their own sheet.");
-            Assert.IsNull(renderer.Ledger, "The Ledger holding Player 2's card stays out of sight while Player 3 pays.");
+            Assert.IsTrue(renderer.Ledger == null || (renderer.Ledger.Root.GetComponent<CanvasGroup>().alpha == 0f && !renderer.Ledger.Root.GetComponent<CanvasGroup>().blocksRaycasts),
+                "The Ledger holding Player 2's card stays out of sight, and out of the way of clicks, while Player 3 pays.");
 
             // The 4 Cr in the Vault, then Pay.
             yield return Tap(renderer, "money.4");
@@ -478,8 +481,10 @@ namespace StarCartel.Tests
             // This scenario verifies trails, independently of the player's saved motion setting.
             GameLaunch.Settings.ReduceMotion = false;
             yield return Open(SeatKind.HumanPlayer, SeatKind.HumanPlayer);
-            var money = IdOf(Asset("money.3"));
-            var planet = IdOf(Asset("planet.draco"));
+            var sheetRenderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            yield return PlayModeWait.Until(() => sheetRenderer.Sheet != null, "the Payment Sheet");
+            var money = IdOf(SheetTestSupport.CardOf(sheetRenderer, "money.3"));
+            var planet = IdOf(SheetTestSupport.CardOf(sheetRenderer, "planet.draco"));
             var chosen = new[] { money, planet };
 
             var watched = new Watched();
@@ -512,8 +517,10 @@ namespace StarCartel.Tests
         public IEnumerator WhenTheViewerPays_TheLedgerShowsTheSameRow_AndTheCardsEndWithTheReceiver()
         {
             yield return Open(SeatKind.AIPlayer, SeatKind.HumanPlayer);
-            var money = IdOf(Asset("money.3"));
-            var planet = IdOf(Asset("planet.draco"));
+            var sheetRenderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            yield return PlayModeWait.Until(() => sheetRenderer.Sheet != null, "the Payment Sheet");
+            var money = IdOf(SheetTestSupport.CardOf(sheetRenderer, "money.3"));
+            var planet = IdOf(SheetTestSupport.CardOf(sheetRenderer, "planet.draco"));
 
             var watched = new Watched();
             yield return PayAndWatch(watched);
@@ -536,8 +543,10 @@ namespace StarCartel.Tests
         {
             GameLaunch.Settings.ReduceMotion = true;
             yield return Open(SeatKind.HumanPlayer, SeatKind.HumanPlayer);
-            var money = IdOf(Asset("money.3"));
-            var planet = IdOf(Asset("planet.draco"));
+            var sheetRenderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            yield return PlayModeWait.Until(() => sheetRenderer.Sheet != null, "the Payment Sheet");
+            var money = IdOf(SheetTestSupport.CardOf(sheetRenderer, "money.3"));
+            var planet = IdOf(SheetTestSupport.CardOf(sheetRenderer, "planet.draco"));
 
             var watched = new Watched();
             yield return PayAndWatch(watched);
