@@ -30,9 +30,9 @@ namespace StarCartel.Presentation
             {
                 // The left edge follows the mission tab's right slant. Keep the dark cut
                 // inside this outline, so both tabs form a single strip.
-                Polygon(mesh, new[] { new Vector2(TabSlant, 0), new Vector2(TabSlant + TabSeam, 0),
+                SmoothPolygon(mesh, new[] { new Vector2(TabSlant, 0), new Vector2(TabSlant + TabSeam, 0),
                     new Vector2(TabSeam, h), new Vector2(0, h) }, Tokens.Colors.Background);
-                Polygon(mesh, new[] { new Vector2(TabSlant + TabSeam, 0), new Vector2(w, 0),
+                SmoothPolygon(mesh, new[] { new Vector2(TabSlant + TabSeam, 0), new Vector2(w, 0),
                     new Vector2(w - TabSlant, h), new Vector2(TabSeam, h) }, color);
                 return;
             }
@@ -55,7 +55,7 @@ namespace StarCartel.Presentation
             {
                 // A crew size chip's bar, chamfered at its corners, on the chip's top edge; the rest of the rect only takes the click.
                 const float side = 1f, barHeight = 8f, chamfer = 2f;
-                Polygon(mesh, new[] { new Vector2(side + chamfer, 0f), new Vector2(w - side - chamfer, 0f), new Vector2(w - side, chamfer),
+                SmoothPolygon(mesh, new[] { new Vector2(side + chamfer, 0f), new Vector2(w - side - chamfer, 0f), new Vector2(w - side, chamfer),
                     new Vector2(w - side, barHeight - chamfer), new Vector2(w - side - chamfer, barHeight),
                     new Vector2(side + chamfer, barHeight), new Vector2(side, barHeight - chamfer), new Vector2(side, chamfer) }, color);
                 return;
@@ -82,7 +82,7 @@ namespace StarCartel.Presentation
                 {
                     var end = centre + new Vector2(-direction * 4f, side * 9f);
                     var normal = new Vector2(-(end - tip).y, (end - tip).x).normalized * 1.3f;
-                    Polygon(mesh, new[] { tip + normal, end + normal, end - normal, tip - normal }, color);
+                    SmoothPolygon(mesh, new[] { tip - normal, end - normal, end + normal, tip + normal }, color);
                 }
                 return;
             }
@@ -109,23 +109,62 @@ namespace StarCartel.Presentation
                     break;
             }
             var frame = Drawing == Shape.Frame;
-            if (!frame) Polygon(mesh, points, color);
+            if (!frame) SmoothPolygon(mesh, points, color);
             if (Drawing == Shape.Tab || Drawing == Shape.Launch) return;
             var inset = new Vector2[points.Length];
             var centrePoint = new Vector2(w / 2f, h / 2f);
             for (var i = 0; i < points.Length; i++)
                 inset[i] = centrePoint + Vector2.Scale(points[i] - centrePoint, new Vector2((w - 4f) / w, (h - 4f) / h));
             if (frame)
+            {
+                var border = new Color32(47, 230, 196, 85);
+                Feather(mesh, points, border);
                 for (var i = 0; i < points.Length; i++)
                 {
                     var next = (i + 1) % points.Length;
-                    Polygon(mesh, new[] { points[i], points[next], inset[next], inset[i] }, new Color32(47, 230, 196, 85));
+                    Polygon(mesh, new[] { points[i], points[next], inset[next], inset[i] }, border);
                 }
+                Polygon(mesh, inset, new Color32(10, 15, 32, 184));
+                Polygon(mesh, new[] { new Vector2(0, 0), new Vector2(w, 0), new Vector2(w, 2), new Vector2(0, 2) }, Tokens.Colors.Accent);
+                return;
+            }
             var fill = Drawing == Shape.Card ? Tokens.Colors.Surface
                 : Color.Lerp(new Color32(10, 15, 32, 255), color, 0.12f);
-            Polygon(mesh, inset, frame ? new Color32(10, 15, 32, 184) : fill);
-            if (frame) Polygon(mesh, new[] { new Vector2(0, 0), new Vector2(w, 0), new Vector2(w, 2), new Vector2(0, 2) }, Tokens.Colors.Accent);
+            SmoothPolygon(mesh, inset, fill);
         }
+
+        private void SmoothPolygon(VertexHelper mesh, Vector2[] points, Color tint)
+        {
+            Polygon(mesh, points, tint);
+            Feather(mesh, points, tint);
+        }
+
+        /// <summary>Fades out across one canvas pixel around the clockwise outline, including at its corners.</summary>
+        private void Feather(VertexHelper mesh, Vector2[] points, Color tint)
+        {
+            var width = canvas != null ? 1f / canvas.scaleFactor : 1f;
+            var transparent = CardPalette.WithAlpha(tint, 0f);
+            var start = mesh.currentVertCount;
+            for (var i = 0; i < points.Length; i++)
+            {
+                var point = points[i];
+                var before = OutwardNormal(point - points[(i + points.Length - 1) % points.Length]);
+                var after = OutwardNormal(points[(i + 1) % points.Length] - point);
+                // Join the two offset edges at the corner while keeping the same perpendicular width on both.
+                var offset = (before + after) * (width / (1f + Vector2.Dot(before, after)));
+                mesh.AddVert(Position(point), tint, Vector2.zero);
+                mesh.AddVert(Position(point + offset), transparent, Vector2.zero);
+            }
+            for (var i = 0; i < points.Length; i++)
+            {
+                var inner = start + 2 * i;
+                var nextInner = start + 2 * ((i + 1) % points.Length);
+                mesh.AddTriangle(inner, inner + 1, nextInner + 1);
+                mesh.AddTriangle(inner, nextInner + 1, nextInner);
+            }
+        }
+
+        private static Vector2 OutwardNormal(Vector2 edge) => new Vector2(edge.y, -edge.x).normalized;
 
         private Vector3 Position(Vector2 point) => new Vector3(rectTransform.rect.xMin + point.x, rectTransform.rect.yMax - point.y);
 
