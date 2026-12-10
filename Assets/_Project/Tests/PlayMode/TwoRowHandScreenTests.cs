@@ -16,7 +16,8 @@ namespace StarCartel.Tests
 {
     /// <summary>
     /// A crowded hand lies in two rows, so every card shows its Cash Value and name without hovering: from 8 cards in landscape and
-    /// from 6 in portrait, split as evenly as possible with the odd card in the front row, no overlap inside a row, the back row higher.
+    /// from 6 in portrait or a narrow landscape window, split as evenly as possible with the odd card in the front row,
+    /// no overlap inside a row, the back row higher.
     /// The Hand order reads along the back row and then the front row; dragging within or between the rows reorders it, hovering lifts
     /// a card of either row and a card of either row can be dragged out to be played.
     /// </summary>
@@ -123,7 +124,22 @@ namespace StarCartel.Tests
             yield return Open(portrait);
             var screen = ScreenWithHand(Cards(count));
             yield return Draw(screen);
+            AssertTwoRows(screen);
+        }
 
+        [UnityTest]
+        public IEnumerator InNarrowLandscape_TheHandShowsEveryNamePlateInTwoRows([Values(6, 7)] int count)
+        {
+            yield return Open(false, 900, 1000);
+            Assert.AreEqual(ScreenLayout.Landscape, _layout.Layout);
+            var screen = ScreenWithHand(Cards(count));
+            yield return Draw(screen);
+            AssertTwoRows(screen);
+        }
+
+        private void AssertTwoRows(ScreenModel screen)
+        {
+            var count = screen.Hand.Count;
             var views = HandCards(screen);
             var cards = views.Select(c => (RectTransform)c.transform).ToArray();
             var back = HandRows.BackCount(count);
@@ -183,26 +199,28 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator PlayingBelowTheRowThreshold_KeepsTwoRowsUntilTheNextTurn([Values(false, true)] bool portrait)
+        public IEnumerator PlayingBelowTheRowThreshold_KeepsTwoRowsUntilTheNextTurn([Values(1920, 720, 900)] int width)
         {
-            yield return Open(portrait);
+            var portrait = width == 720;
+            var wide = width == 1920;
+            yield return Open(portrait, width, width == 900 ? 1000 : 0);
             var warp = DeckFactory.CreateDeck().First(d => d.Id == "action.warp-jump");
             var game = Game.Create(2, Enumerable.Repeat(warp, 50).ToArray(), new Pcg32(1));
             var viewer = game.ActivePlayer;
-            if (!portrait)
+            if (wide)
                 Assert.IsTrue(game.Execute(new PlayAction(viewer, game.ViewFor(viewer).Hand.First().InstanceId)).Accepted);
             var session = HotSeatSession.Start(game, openHands: true);
             session.PlaybackFinished();
-            if (portrait)
+            if (!wide)
                 session.DropCard(session.Screen.Hand[0].InstanceId, DropZone.Vault);
             session.PlaybackFinished();
-            Assert.AreEqual(portrait ? 6 : 8, session.Screen.HandCount);
+            Assert.AreEqual(wide ? 8 : 6, session.Screen.HandCount);
             yield return Draw(session.Screen);
             Assert.IsTrue(HandCards(session.Screen).All(c => c.transform.localEulerAngles.z == 0f));
 
             session.DropCard(session.Screen.Hand[0].InstanceId, DropZone.Vault);
             session.PlaybackFinished();
-            Assert.AreEqual(portrait ? 5 : 7, session.Screen.HandCount);
+            Assert.AreEqual(wide ? 7 : 5, session.Screen.HandCount);
             yield return Draw(session.Screen);
             var afterPlay = HandCards(session.Screen);
             Assert.IsTrue(afterPlay.All(c => c.transform.localEulerAngles.z == 0f), "The hand still has two rows after the play.");
@@ -218,7 +236,7 @@ namespace StarCartel.Tests
             // The next turn lays the hand out by its own size: this one starts from the cards it was dealt now, not from the last turn's peak.
             Assert.AreEqual(session.Screen.HandCount, session.Screen.HandPeakThisTurn);
             yield return Draw(session.Screen);
-            var crowded = HandRows.IsTwoRows(session.Screen.HandCount, portrait ? ScreenLayout.Portrait : ScreenLayout.Landscape);
+            var crowded = session.Screen.HandCount >= (wide ? 8 : 6);
             Assert.AreEqual(crowded, HandCards(session.Screen).All(c => c.transform.localEulerAngles.z == 0f),
                 "The new turn's hand is two rows or an arc by its size.");
         }

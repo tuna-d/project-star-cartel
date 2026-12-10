@@ -34,6 +34,7 @@ namespace StarCartel.Presentation
         private const float MatchPointWidth = 104f;
         private const float TagNameGap = 6f;
         private const float TagHeight = 16f;
+        private static float TurnTagFontSize => Tokens.Type.Interface(11f);
         private const float TabInset = 16f;
         /// <summary>The width of the dark outline that cuts the NEXT / MATCH POINT tab out of the pill's edge behind it.</summary>
         private const float TabOutlineWidth = 1.5f;
@@ -470,19 +471,25 @@ namespace StarCartel.Presentation
                 edge.effectColor = Tokens.Colors.Background;
                 edge.effectDistance = Vector2.one * TabOutlineWidth;
             }
-            var text = Ui.Text("Label", tag.transform, boldFont, Tokens.Type.Interface(11f), Tokens.Colors.Background, TextAlignmentOptions.Center,
-                table.IsMatchPoint ? "MATCH POINT" : "NEXT");
-            text.enableAutoSizing = true;
-            text.fontSizeMin = Tokens.Type.Interface(7f);
-            text.fontSizeMax = Tokens.Type.Scaled(Tokens.Type.Interface(11f));
-            text.textWrappingMode = TextWrappingModes.NoWrap;
-            text.overflowMode = TextOverflowModes.Overflow;
-            Ui.Stretch(text.rectTransform);
-            Ui.CentrePillText(text, tag.rectTransform);
+            TurnTagLabel(tag, table.IsMatchPoint ? "MATCH POINT" : "NEXT");
             if (!table.IsMatchPoint) return;
             var opacity = tag.gameObject.AddComponent<CanvasGroup>();
             if (!ReduceMotion)
                 Tween.Alpha(opacity, 1f, 0.45f, PulseDuration, Ease.InOutSine, cycles: -1, cycleMode: CycleMode.Yoyo, useUnscaledTime: true);
+        }
+
+        private TMP_Text TurnTagLabel(Image tag, string label)
+        {
+            var text = Ui.Text("Label", tag.transform, boldFont, TurnTagFontSize, Tokens.Colors.Background,
+                TextAlignmentOptions.Center, label);
+            text.enableAutoSizing = true;
+            text.fontSizeMin = Tokens.Type.Interface(7f);
+            text.fontSizeMax = Tokens.Type.Scaled(TurnTagFontSize);
+            text.textWrappingMode = TextWrappingModes.NoWrap;
+            text.overflowMode = TextOverflowModes.Overflow;
+            Ui.Stretch(text.rectTransform);
+            Ui.CentrePillText(text, tag.rectTransform);
+            return text;
         }
 
         /// <summary>

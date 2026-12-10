@@ -20,6 +20,8 @@ namespace StarCartel.Presentation
         /// <summary>The canvas units a portrait screen is designed in; a tall phone gets more height than this, never less width.</summary>
         public static readonly Vector2 PortraitReference = new Vector2(720f, 1280f);
 
+        private const float WideHandMinAspect = 1.5f;
+
         [Tooltip("Holds every control; sized to the safe area.")]
         [SerializeField] private RectTransform safeArea;
         [Tooltip("Holds the Handoff Screen and the pause menu over everything else; sized to the safe area like the other, so their controls stay inside it while their backdrops reach over the whole screen.")]
@@ -39,6 +41,9 @@ namespace StarCartel.Presentation
 
         /// <summary>The layout in use.</summary>
         public ScreenLayout Layout { get; private set; }
+
+        /// <summary>Whether the window uses landscape controls with less horizontal room for the hand.</summary>
+        public bool IsNarrowLandscape { get; private set; }
 
         /// <summary>The orientation the device is locked to, or <see cref="OrientationLock.None"/>.</summary>
         public OrientationLock Lock { get; private set; }
@@ -88,6 +93,12 @@ namespace StarCartel.Presentation
             {
                 Layout = choice.Layout;
                 ApplyLayout();
+                changed = true;
+            }
+            var narrowLandscape = Layout == ScreenLayout.Landscape && window.y > 0 && window.x < WideHandMinAspect * window.y;
+            if (narrowLandscape != IsNarrowLandscape)
+            {
+                IsNarrowLandscape = narrowLandscape;
                 changed = true;
             }
             if (!_applied) ApplyOrientationLock();
