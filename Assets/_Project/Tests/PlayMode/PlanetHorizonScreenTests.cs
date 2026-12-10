@@ -68,6 +68,12 @@ namespace StarCartel.Tests
                 .Concat(Enumerable.Range(1, 4).Select(i => renderer.CommPodOf(new PlayerId(i))))
                 .Concat(new[] { renderer.HoloFloor, renderer.HandOf(new PlayerId(0)), renderer.DrawPile, renderer.PlayedPile, renderer.VaultOf(new PlayerId(0)) })
                 .Concat(renderer.GetComponentsInChildren<Button>().Where(b => b.isActiveAndEnabled).Select(b => (RectTransform)b.transform)).ToArray();
+            if (portrait)
+            {
+                // The viewer's own Holo Floor band takes the strip the satellite crossed in portrait, so there it is not shown.
+                Assert.IsFalse(satellite.gameObject.activeInHierarchy, "The passing satellite is hidden in portrait.");
+                yield break;
+            }
             var before = Time.timeScale;
             try
             {
@@ -104,8 +110,7 @@ namespace StarCartel.Tests
                 Assert.Greater(rightmost - leftmost, 1f, "The clearance check follows a moving satellite.");
                 var satelliteSprite = satellite.GetComponent<Image>().sprite;
                 Assert.AreEqual(satelliteSprite.rect.width / satelliteSprite.rect.height, Bounds(satellite).width / Bounds(satellite).height, 0.001f, "The satellite keeps its picture's shape.");
-                if (!portrait || !longName || safeInset > 0f)
-                    Assert.AreEqual(portrait ? 37.2f : 62f, Bounds(satellite).width, 0.01f, "The normal sprite size is retained when it fits.");
+                Assert.AreEqual(62f, Bounds(satellite).width, 0.01f, "The normal sprite size is retained when it fits.");
                 renderer.ReduceMotion = true;
                 yield return null;
                 var frozen = satellite.anchoredPosition;
@@ -188,8 +193,13 @@ namespace StarCartel.Tests
             var sky = Object.FindFirstObjectByType<PlanetHorizon>().transform.Find("Ambient sky");
             Assert.IsNotNull(sky, "The distant planet, moon, asteroids, comets and satellite fill the sky.");
             var pictures = sky.GetComponentsInChildren<Image>();
-            foreach (var name in new[] { "Ringed planet", "Ambient moon", "Asteroid 1", "Comet 1", "Comet 2", "Satellite", "Satellite light", "Horizon glow" })
+            // Portrait has no open sky for the passing satellite (the viewer's own Holo Floor band takes its strip), so it is hidden there.
+            var satelliteParts = new[] { "Satellite", "Satellite light" };
+            foreach (var name in new[] { "Ringed planet", "Ambient moon", "Asteroid 1", "Comet 1", "Comet 2", "Horizon glow" }
+                .Concat(portrait ? new string[0] : satelliteParts))
                 Assert.IsTrue(pictures.Any(image => image.name == name && image.isActiveAndEnabled && image.sprite != null), name);
+            if (portrait)
+                Assert.IsFalse(pictures.Any(image => satelliteParts.Contains(image.name)), "The passing satellite is hidden in portrait.");
             Assert.IsTrue(pictures.All(image => !image.raycastTarget), "The sky leaves every control reachable.");
 
             var parts = sky.GetComponentsInChildren<RectTransform>();

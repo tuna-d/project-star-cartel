@@ -19,7 +19,10 @@ namespace StarCartel.GameCore
         private int _playsThisTurn;
         private readonly GameSummary _summary;
 
-        /// <summary>A snapshot of public Game Summary numbers, in seat order.</summary>
+        /// <summary>
+        /// The public Game Summary numbers, in seat order. Each read builds a new list from the game as it stands, so a list already read is a
+        /// snapshot that later moves do not change; read it when it is shown, not on every frame.
+        /// </summary>
         public IReadOnlyList<GameSummaryRow> Summary => Enumerable.Range(0, PlayerCount)
             .Select(i => _summary.Row(i, _tables[i].DistinctCompleteSystemCount(), VaultValue(i))).ToArray();
 
@@ -208,7 +211,7 @@ namespace StarCartel.GameCore
                 case DiscardDecision discard:
                     return GameCore.LegalMoves.OfDiscard(player, new DiscardChoice(_hands[player.Index].ToArray(), discard.Count));
                 case PaymentDecision payment:
-                    return GameCore.LegalMoves.OfPayment(player, new PaymentChoice(PayableCards(player).ToArray(), payment.Amount, CompleteSystemCards(player)));
+                    return GameCore.LegalMoves.OfPayment(player, PaymentChoiceFor(player, payment.Amount));
                 case ShieldDecision shield:
                     // On their own turn a Raise Shields uses one of the player's plays.
                     var raiseShieldsPlays = player != ActivePlayer || _playsThisTurn < CoreInfo.MaxPlaysPerTurn
@@ -218,7 +221,7 @@ namespace StarCartel.GameCore
                     // Declining a demand that stands asks its target to pay, unless they have nothing to pay with (see TakeEffect).
                     var payable = PayableCards(player);
                     var paymentOnDecline = !shield.ActionIsCancelled && DemandsPayment(shield.Action) && payable.Count > 0
-                        ? new PaymentChoice(payable.ToArray(), shield.Action.Amount, CompleteSystemCards(player))
+                        ? PaymentChoiceFor(player, shield.Action.Amount)
                         : null;
                     return GameCore.LegalMoves.OfShieldDecision(player, raiseShieldsPlays, new DeclineShields(player), paymentOnDecline);
                 case RoguePlanetDecision _:
@@ -1018,6 +1021,13 @@ namespace StarCartel.GameCore
                 .Concat(_tables[player.Index].AddOns)
                 .Concat(_tables[player.Index].Cards.Where(c => c.Definition.Kind != CardKind.RoguePlanet))
                 .ToList();
+
+        /// <summary>
+        /// The payment of <paramref name="amount"/> that <paramref name="player"/> would make now: the <see cref="PayableCards"/> to choose from, and which
+        /// of them belong to the Complete Systems of their Table (see <see cref="PaymentChoice.CompleteSystemCards"/>). It states a payment before GameCore asks for it.
+        /// </summary>
+        public PaymentChoice PaymentChoiceFor(PlayerId player, int amount) =>
+            new PaymentChoice(PayableCards(player).ToArray(), amount, CompleteSystemCards(player));
 
         /// <summary>The Planets and add-ons of the Complete Systems on the player's table.</summary>
         private IReadOnlyCollection<Card> CompleteSystemCards(PlayerId player) =>

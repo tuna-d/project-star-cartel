@@ -168,12 +168,12 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void TheOthersLine_IsEmpty_WhenTheViewerIsTheOnlyPayer()
+        public void TheOthersLine_SaysYouAreTheLast_WhenTheViewerIsTheOnlyPayer()
         {
             var session = Session(Nothing, new[] { Bounty }, new[] { new[] { Money5 } });
             Charge(session, Bounty, P1);
 
-            Assert.IsNull(session.Screen.PaymentSheet.OthersLine);
+            Assert.AreEqual("you are the last", session.Screen.PaymentSheet.OthersLine, "No other payer remains.");
         }
 
         // --- the footer ---

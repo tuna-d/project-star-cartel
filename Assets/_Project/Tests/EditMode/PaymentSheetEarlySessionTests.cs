@@ -166,6 +166,104 @@ namespace StarCartel.Tests
             Assert.AreEqual(G("Player 2 ✓ paid 5◆ · Player 3 ✓ paid 5◆ · you are the last"), session.Screen.PaymentSheet.OthersLine);
         }
 
+        // --- the sheet stays while the payers ahead have their payments played ---
+
+        [Test]
+        public void TheSheet_StaysOpenAndUsable_WhileAPayerAheadsPaymentPlays()
+        {
+            var session = TwoAIPayersAheadOfTheViewer();
+            Pick(session, Money3);
+
+            Assert.IsNotNull(UntilEvent<PaymentMade>(session, p => p.Payer == P1), "Player 2's payment is about to play.");
+
+            var sheet = session.Screen.PaymentSheet;
+            Assert.IsNotNull(sheet, "The viewer's sheet does not close while the payments ahead play.");
+            Assert.AreEqual(G("3 / 3◆"), sheet.Meter, "The picks survive.");
+            Assert.IsTrue(sheet.CanPay);
+            Assert.IsTrue(sheet.Payable.Count > 0);
+            Pick(session, Money1);
+            Assert.AreEqual(G("4 / 3◆"), session.Screen.PaymentSheet.Meter, "A card can be picked while the payment plays.");
+        }
+
+        [Test]
+        public void TheOthersLine_UpdatesWhileEachPaymentPlays()
+        {
+            var session = TwoAIPayersAheadOfTheViewer();
+
+            UntilEvent<PaymentMade>(session, p => p.Payer == P1);
+            Assert.AreEqual(G("Player 2 ✓ paid 5◆ · Player 3 deciding…"), session.Screen.PaymentSheet.OthersLine);
+            session.PlaybackFinished();
+
+            UntilEvent<PaymentMade>(session, p => p.Payer == P2);
+            Assert.AreEqual(G("Player 2 ✓ paid 5◆ · Player 3 ✓ paid 5◆ · you are the last"), session.Screen.PaymentSheet.OthersLine,
+                "The payment ahead of the viewer plays, and the sheet shows it.");
+        }
+
+        [Test]
+        public void TheSheet_StaysUpWithThePicks_WhileThePaymentRightAheadOfTheViewerPlays_AndIsTheViewersOwnWhenItEnds()
+        {
+            var session = TwoAIPayersAheadOfTheViewer();
+            Pick(session, Money3);
+            UntilEvent<PaymentMade>(session, p => p.Payer == P1);
+            session.PlaybackFinished();
+
+            UntilEvent<PaymentMade>(session, p => p.Payer == P2);
+
+            Assert.IsNotNull(session.Screen.PaymentSheet);
+            Assert.AreEqual(G("3 / 3◆"), session.Screen.PaymentSheet.Meter);
+            Assert.IsNotNull(session.Screen.EarlyPayment, "GameCore asks the viewer already, but the payment ahead is still on screen.");
+
+            session.PlaybackFinished();
+
+            Assert.IsNull(session.Screen.EarlyPayment, "Now it is the viewer's turn to pay.");
+            Assert.AreEqual(G("3 / 3◆"), session.Screen.PaymentSheet.Meter);
+            Assert.IsTrue(session.Screen.PaymentSheet.CanPay);
+        }
+
+        [Test]
+        public void ALockedPayment_SurvivesThePlaybackOfThePaymentsAhead_AndIsMadeWhenTheViewerIsAsked()
+        {
+            var session = TwoAIPayersAheadOfTheViewer();
+            Pick(session, Money5);
+            session.Confirm();
+
+            UntilEvent<PaymentMade>(session, p => p.Payer == P1);
+            Assert.IsTrue(session.Screen.PaymentSheet.Locked, "The lock stands while the payment ahead plays.");
+            Assert.AreEqual("Ready · waiting for Player 3", session.Screen.PaymentSheet.ReadyLine);
+            session.PlaybackFinished();
+
+            var paid = UntilTheViewerPays(session);
+
+            CollectionAssert.AreEqual(new[] { Money5 }, paid.Cards.Select(c => c.Definition));
+        }
+
+        [Test]
+        public void ThePaymentTime_GoesOnWhileAPaymentAheadPlays_AndRunningOutLocksTheAutoPickPayment()
+        {
+            var session = TwoAIPayersAheadOfTheViewer(turnTimerSeconds: Minute);
+            session.TimePassed(10);
+
+            UntilEvent<PaymentMade>(session, p => p.Payer == P1);
+            Assert.AreEqual(Minute / 2 - 10, session.Screen.TurnTimeLeft);
+            session.TimePassed(5);
+            Assert.AreEqual(Minute / 2 - 15, session.Screen.TurnTimeLeft, "The time counts from when the sheet opened, playback or not.");
+
+            session.TimePassed(Minute);
+
+            Assert.IsTrue(session.Screen.PaymentSheet.Locked);
+        }
+
+        [Test]
+        public void TheOpenSheet_ClosesAnActionSummary_AsAnyPaymentDoes()
+        {
+            var session = TwoAIPayersAheadOfTheViewer();
+
+            Assert.IsNotNull(session.Screen.EarlyPayment);
+            Assert.IsTrue(session.Screen.ClosesActionSummary, "A summary would stay over the sheet.");
+            UntilTheViewerIsAsked(session);
+            Assert.IsTrue(session.Screen.ClosesActionSummary, "The viewer's own turn to pay closes it as well.");
+        }
+
         // --- Pay before the viewer's turn locks the payment ---
 
         [Test]
