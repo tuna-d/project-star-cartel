@@ -122,6 +122,7 @@ namespace StarCartel.Presentation
 
         private void Dismiss()
         {
+            if (_recap == null) return;
             _closed = _recap;
             _recap = null;
             Hide();
@@ -137,6 +138,12 @@ namespace StarCartel.Presentation
 
         /// <summary>The Vault's area: in landscape the panel stands left of it and the LOG pill.</summary>
         public RectTransform VaultColumn { get; set; }
+
+        /// <summary>Closes the panel when it is open, as the player's click would: the Move Log opened on top of it. <see cref="Dismissed"/> is told.</summary>
+        public void DismissForMoveLog()
+        {
+            if (IsOpen) Dismiss();
+        }
 
         /// <summary>Closes the panel now, as when a hand card is picked up; <see cref="Dismissed"/> is not told.</summary>
         public void Close()
@@ -178,9 +185,6 @@ namespace StarCartel.Presentation
 
             for (var i = 0; i < recap.Lines.Count; i++)
             {
-                var player = recap.Players[i];
-                var name = _names != null && player.Index < _names.Count ? _names[player.Index] : "?";
-                var colour = _colourOf(player);
                 var text = Ui.Text("Line", _rect, _style.BodyFont, Tokens.Type.Caption, Tokens.Colors.Text, TextAlignmentOptions.TopLeft,
                     Crystals.ToTmp(recap.Lines[i]));
                 text.textWrappingMode = TextWrappingModes.Normal;
@@ -188,9 +192,13 @@ namespace StarCartel.Presentation
                 text.raycastTarget = false;
                 var textHeight = Mathf.Ceil(PreferredHeight(text, textWidth));
                 var height = Mathf.Max(AvatarSize, textHeight);
-                var avatar = PlayerAvatar.Create("Avatar", _rect, _style.HeadingFont, colour, PlayerAvatar.InitialOf(name), AvatarSize);
-                avatar.raycastTarget = false;
-                Ui.Place(avatar.rectTransform, Padding, top, AvatarSize, AvatarSize);
+                if (recap.Players[i] is PlayerId player)
+                {
+                    var name = _names != null && player.Index < _names.Count ? _names[player.Index] : "?";
+                    var avatar = PlayerAvatar.Create("Avatar", _rect, _style.HeadingFont, _colourOf(player), PlayerAvatar.InitialOf(name), AvatarSize);
+                    avatar.raycastTarget = false;
+                    Ui.Place(avatar.rectTransform, Padding, top, AvatarSize, AvatarSize);
+                }
                 Ui.Place(text.rectTransform, textLeft, top + (height - textHeight) / 2f, textWidth, textHeight);
                 top += height + RowGap;
             }

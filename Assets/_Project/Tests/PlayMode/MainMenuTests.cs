@@ -20,6 +20,80 @@ namespace StarCartel.Tests
         private string _playerName;
 
         [UnityTest]
+        public IEnumerator NewMissionLabelsHaveRoomAtEveryTextSize([Values] TextSize size, [Values(false, true)] bool portrait)
+        {
+            var settings = GameLaunch.Settings;
+            var previousSize = settings.TextSize;
+            var previousMotion = settings.ReduceMotion;
+            try
+            {
+                settings.ReduceMotion = true;
+                settings.TextSize = size;
+                GameLaunch.ApplyTextSettings();
+                SceneManager.LoadScene(GameLaunch.MainMenuScene);
+                yield return PlayModeWait.Until(() => GameObject.Find("Seat 1") != null, "New Mission to draw");
+
+                var menu = Object.FindFirstObjectByType<MainMenuScreen>();
+                menu.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
+                var root = (RectTransform)menu.transform;
+                root.sizeDelta = portrait ? new Vector2(720f, 1280f) : new Vector2(1920f, 1080f);
+                root.localScale = Vector3.one;
+                menu.Rebuild();
+                GameObject.Find("Crew seat 5").GetComponent<Button>().onClick.Invoke();
+                Canvas.ForceUpdateCanvases();
+
+                AssertGap("Mission tab", "CREW SIZE");
+                AssertGap("CREW SIZE", "Player count");
+                AssertGap("Crew size 2", "CREW");
+                if (portrait) AssertGap("You label", "CREW");
+                AssertGap("CREW", "Seat 1");
+                AssertGap("Seat 5", "TURN CLOCK");
+                Assert.Greater(Bottom(GameObject.Find("TURN CLOCK").transform), Top(ButtonLabelled("OFF").transform));
+                Assert.Greater(Bottom(ButtonLabelled("OFF").transform), Top(ButtonLabelled("LAUNCH").transform));
+                foreach (var name in new[] { "CREW SIZE", "CREW", "TURN CLOCK", "Player count" })
+                {
+                    var label = GameObject.Find(name).GetComponent<TMP_Text>();
+                    label.ForceMeshUpdate();
+                    Assert.IsFalse(label.isTextTruncated, name);
+                    var normalSize = name == "Player count" ? 63.8f : Tokens.Type.Label;
+                    Assert.AreEqual(Tokens.Type.Scaled(normalSize), label.fontSize, 0.01f, name + " keeps its selected Text Size.");
+                }
+            }
+            finally
+            {
+                settings.ReduceMotion = previousMotion;
+                settings.TextSize = previousSize;
+                GameLaunch.ApplyTextSettings();
+            }
+        }
+
+        private static void AssertGap(string above, string below) =>
+            Assert.Greater(Bottom(GameObject.Find(above).transform), Top(GameObject.Find(below).transform), $"{above} clears {below}.");
+
+        private static float Bottom(Transform item) => item.TransformPoint(((RectTransform)item).rect.min).y;
+        private static float Top(Transform item) => item.TransformPoint(((RectTransform)item).rect.max).y;
+
+        [UnityTest]
+        public IEnumerator SettingsSliderFillsStartAtTheTrackEdge([Values(0, 47)] int percent)
+        {
+            SceneManager.LoadScene(GameLaunch.MainMenuScene);
+            yield return PlayModeWait.Until(() => GameObject.Find("Version") != null, "the main menu to draw");
+            ButtonLabelled("SETTINGS").onClick.Invoke();
+            var sliders = Object.FindObjectsByType<Slider>(FindObjectsSortMode.None);
+            Assert.AreEqual(2, sliders.Length, "Music and Sound volume.");
+            foreach (var slider in sliders)
+            {
+                slider.SetValueWithoutNotify(percent);
+                Canvas.ForceUpdateCanvases();
+                var track = (RectTransform)slider.transform.Find("Track");
+                var fill = slider.fillRect;
+                var left = track.InverseTransformPoint(fill.TransformPoint(fill.rect.min)).x;
+                Assert.AreEqual(track.rect.xMin, left, 0.01f);
+                Assert.AreEqual(track.rect.width * percent / 100f, fill.rect.width, 0.01f);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator AReturningCrewKeepsDistinctNamesWhenSeatsChangeKindAndCrewSizeChanges()
         {
             GameLaunch.Setup = new GameSetup(2, new[] { "Ada", "Vex" });
@@ -204,7 +278,7 @@ namespace StarCartel.Tests
             Assert.LessOrEqual(online[2].x, panel[2].x);
             Assert.AreEqual(tab[1].y, online[1].y, 0.1f);
 
-            Assert.AreEqual("v0.7.9.1", GameObject.Find("Version").GetComponent<TMP_Text>().text);
+            Assert.AreEqual("v0.7.9.2", GameObject.Find("Version").GetComponent<TMP_Text>().text);
         }
 
         [UnityTest]
@@ -270,7 +344,7 @@ namespace StarCartel.Tests
             {
                 var vertices = mesh.vertices;
                 var colours = mesh.colors32;
-                var y = top ? vertices.Max(v => v.y) : vertices.Min(v => v.y);
+                var y = top ? graphic.rectTransform.rect.yMax : graphic.rectTransform.rect.yMin;
                 var xs = vertices.Select((v, i) => new { v, i })
                     .Where(p => Mathf.Abs(p.v.y - y) < 0.01f && colours[p.i].Equals(colour))
                     .Select(p => graphic.transform.TransformPoint(p.v).x).ToArray();

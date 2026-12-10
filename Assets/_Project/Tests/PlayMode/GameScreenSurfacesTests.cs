@@ -96,7 +96,7 @@ namespace StarCartel.Tests
             var traffic = Object.FindFirstObjectByType<SkyTraffic>().GetComponentInParent<Canvas>();
             foreach (var column in renderer.FloorColumns)
             {
-                var tax = column.Find("Tax").GetComponent<Image>();
+                var tax = column.Find("Group Header/Tax").GetComponent<Image>();
                 Assert.Greater(tax.canvas.sortingOrder, traffic.sortingOrder);
                 Assert.AreEqual(1f, tax.color.a, "A passing ship cannot show through the Tax readout.");
             }

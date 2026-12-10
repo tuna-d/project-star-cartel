@@ -82,6 +82,8 @@ namespace StarCartel.Presentation
                 Place(_asteroids[i], i == 1 ? 0.81f : 0.14f + i * 0.05f, 0.47f - i * 0.035f,
                     (18f + i * 4f) * scale, (16f + i * 4f) * scale);
             Place(_satellite, 0f, 0f, 62f * scale, 62f * scale * _satelliteShape);
+            // Portrait has no open sky for it: the viewer's own Holo Floor band takes the strip it used to cross.
+            _satellite.gameObject.SetActive(!_portrait);
             Place(_horizon, 0.5f, _portrait ? 0.24f : 0.33f, rect.width * 1.2f, rect.height * 0.14f);
             DrawMotion();
         }
@@ -120,9 +122,9 @@ namespace StarCartel.Presentation
 
         private void PositionSatellite()
         {
-            // Landscape: the open sky right of the map, between the pods above and the Move Log pill below.
-            // Portrait: the strip between Pause and the Move Log pill, below the banner and above the map.
-            // Both keep a clear gap to every control; the path is relative to the safe area.
+            // The open sky right of the map, between the pods above and the Move Log pill below; the path is relative to
+            // the safe area and keeps a clear gap to every control. Portrait hides the satellite (see Fit).
+            if (_portrait) return;
             var rect = (RectTransform)transform;
             var safe = _layout != null ? _layout.SafeArea : null;
             var topLeft = safe != null
@@ -130,8 +132,8 @@ namespace StarCartel.Presentation
                 : new Vector2(rect.rect.xMin, rect.rect.yMax);
             var width = safe != null ? safe.rect.width : rect.rect.width;
             _satellite.localScale = Vector3.one;
-            var centre = topLeft + (_portrait ? new Vector2(180f, -368f) : new Vector2(width - 230f, -293f));
-            var drift = _portrait ? 40f : 60f;
+            var centre = topLeft + new Vector2(width - 230f, -293f);
+            const float drift = 60f;
             centre += new Vector2((Mathf.PingPong(_elapsed / 8f, 1f) * 2f - 1f) * drift, Mathf.Sin(_elapsed * 0.08f) * 4f);
             _satellite.anchoredPosition = centre - rect.rect.min;
         }

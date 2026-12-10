@@ -34,6 +34,7 @@ namespace StarCartel.Presentation
         private const float MatchPointWidth = 104f;
         private const float TagNameGap = 6f;
         private const float TagHeight = 16f;
+        private static float TurnTagFontSize => Tokens.Type.Interface(11f);
         private const float TabInset = 16f;
         /// <summary>The width of the dark outline that cuts the NEXT / MATCH POINT tab out of the pill's edge behind it.</summary>
         private const float TabOutlineWidth = 1.5f;
@@ -71,6 +72,14 @@ namespace StarCartel.Presentation
         /// <summary>The room between a Last Move Tag and the miniature floor under it in landscape.</summary>
         private const float LastMoveTagFloorGap = 1f;
         internal const string LastMoveTagName = "Last Move Tag";
+        private const float LastMoveTagEnter = 0.22f;
+        private const float LastMoveTagHold = 4f;
+        private const float LastMoveTagFade = 0.25f;
+        private const float LastMoveTagRise = 12f;
+        private readonly Dictionary<PlayerId, (int? Sequence, string Text, float Started)> _lastMoveTagTimes =
+            new Dictionary<PlayerId, (int?, string, float)>();
+        private readonly List<(RectTransform Rect, CanvasGroup Fade, Vector2 Position, float Started)> _visibleLastMoveTags =
+            new List<(RectTransform, CanvasGroup, Vector2, float)>();
         private const float PlayingPodLift = 6f;
 
         private const float DrawerMinWidth = 460f;
@@ -124,8 +133,11 @@ namespace StarCartel.Presentation
         private const float ZoomMinScale = 0.35f;
         private const float ZoomPadding = 14f;
         private const float ZoomGap = 14f;
-        private const float ZoomLabelHeight = 22f;
         private const float ZoomMaxTableHeight = 340f;
+        private const float DrawerGroupHeaderTop = Tokens.Space.S;
+        private const float DrawerCardTop = DrawerGroupHeaderTop + GroupHeaderHeight + Tokens.Space.Xs;
+        private const float TableScrollbarHeight = 8f;
+        private const float TableScrollSensitivity = 40f;
 
         /// <summary>
         /// Closes the newest open drawer before the back action cancels or opens Pause; a zoomed Comm Pod shrinks back to
@@ -353,13 +365,13 @@ namespace StarCartel.Presentation
             hand.fontSizeMax = Tokens.Type.Scaled(Tokens.Type.Interface(handSize));
             Ui.Place(hand.rectTransform, handX, handTop - 4f, portrait ? 64f : 72f, portrait ? PortraitVaultHeight : 20f);
             ShowCommPodTags(table, body.transform, width, portrait, x, seat, screen.Opponents.Count);
-            ShowLastMoveTag(table, body.transform, pillX, pillWidth, width, portrait);
             // Lift only the badge inside its existing area; the miniature floor keeps its size and position.
             // Landscape has six pixels before the floor; portrait uses all its height and has no lift room.
             var headerRoom = portrait ? 0f : PlayingPodLift;
             var lift = playingAI && !ReduceMotion ? Mathf.Min(PlayingPodLift, headerRoom) : 0f;
             foreach (RectTransform child in body.transform)
                 child.anchoredPosition += Vector2.down * (headerRoom - lift);
+            ShowLastMoveTag(table, body.transform, pillX, pillWidth, width, portrait, headerRoom - lift);
             ShowCommPodFloor(table, body.transform, width, height, portrait);
             var holdsTargets = HoldsTargets(screen, table);
             if (Targeting(screen) && holdsTargets) outline.effectDistance = Vector2.one * 3f;
@@ -459,29 +471,43 @@ namespace StarCartel.Presentation
                 edge.effectColor = Tokens.Colors.Background;
                 edge.effectDistance = Vector2.one * TabOutlineWidth;
             }
-            var text = Ui.Text("Label", tag.transform, boldFont, Tokens.Type.Interface(11f), Tokens.Colors.Background, TextAlignmentOptions.Center,
-                table.IsMatchPoint ? "MATCH POINT" : "NEXT");
-            text.enableAutoSizing = true;
-            text.fontSizeMin = Tokens.Type.Interface(7f);
-            text.fontSizeMax = Tokens.Type.Scaled(Tokens.Type.Interface(11f));
-            text.textWrappingMode = TextWrappingModes.NoWrap;
-            text.overflowMode = TextOverflowModes.Overflow;
-            Ui.Stretch(text.rectTransform);
-            Ui.CentrePillText(text, tag.rectTransform);
+            TurnTagLabel(tag, table.IsMatchPoint ? "MATCH POINT" : "NEXT");
             if (!table.IsMatchPoint) return;
             var opacity = tag.gameObject.AddComponent<CanvasGroup>();
             if (!ReduceMotion)
                 Tween.Alpha(opacity, 1f, 0.45f, PulseDuration, Ease.InOutSine, cycles: -1, cycleMode: CycleMode.Yoyo, useUnscaledTime: true);
         }
 
+        private TMP_Text TurnTagLabel(Image tag, string label)
+        {
+            var text = Ui.Text("Label", tag.transform, boldFont, TurnTagFontSize, Tokens.Colors.Background,
+                TextAlignmentOptions.Center, label);
+            text.enableAutoSizing = true;
+            text.fontSizeMin = Tokens.Type.Interface(7f);
+            text.fontSizeMax = Tokens.Type.Scaled(TurnTagFontSize);
+            text.textWrappingMode = TextWrappingModes.NoWrap;
+            text.overflowMode = TextOverflowModes.Overflow;
+            Ui.Stretch(text.rectTransform);
+            Ui.CentrePillText(text, tag.rectTransform);
+            return text;
+        }
+
         /// <summary>
         /// The Last Move Tag of the opponent's latest move, centred on the pill's bottom edge so that half of it lies inside the pill.
         /// In landscape it stands right of the avatar, under the Vault and hand size; in portrait it is centred under the avatar,
-        /// above the name, which starts below it. Nothing when they have not moved since their turn started.
+        /// above the name, which starts below it. Its clock is preserved when the pod is redrawn.
         /// </summary>
-        private void ShowLastMoveTag(OpponentTable table, Transform parent, float pillX, float pillWidth, float width, bool portrait)
+        private void ShowLastMoveTag(OpponentTable table, Transform parent, float pillX, float pillWidth, float width, bool portrait, float headerTop)
         {
             if (string.IsNullOrEmpty(table.LastMoveTag)) return;
+            if (!_lastMoveTagTimes.TryGetValue(table.Player, out var timing) || timing.Sequence != table.LastMoveTagSequence
+                || (timing.Sequence == null && timing.Text != table.LastMoveTag))
+            {
+                timing = (table.LastMoveTagSequence, table.LastMoveTag, Time.unscaledTime);
+                _lastMoveTagTimes[table.Player] = timing;
+            }
+            if (Time.unscaledTime - timing.Started >= LastMoveTagEnter + LastMoveTagHold + LastMoveTagFade) return;
+
             var tag = Ui.Panel(LastMoveTagName, parent, Tokens.Colors.Surface, roundedSprite);
             tag.raycastTarget = false;
             var rim = tag.gameObject.AddComponent<Outline>();
@@ -493,7 +519,7 @@ namespace StarCartel.Presentation
             text.overflowMode = TextOverflowModes.Ellipsis;
             text.raycastTarget = false;
             Ui.Stretch(text.rectTransform);
-            // A tag longer than its room shrinks its words before it is cut, so the target at its end ("→ YOU") stays; in portrait the
+            // A tag longer than its room shrinks its words before it is cut; in portrait the
             // pill's padding is all the height the tag has inside the pill, so a long tag or a larger Text Size shrinks the words too.
             text.enableAutoSizing = true;
             text.fontSizeMin = Tokens.Type.Interface(7f);
@@ -506,9 +532,41 @@ namespace StarCartel.Presentation
             var tagWidth = Mathf.Min(room, Mathf.Ceil(preferred.x) + 2f * LastMoveTagPaddingX);
             var height = portrait ? PortraitLastMoveTagHeight : LastMoveTagHeight();
             var left = portrait ? (width - tagWidth) / 2f : pillX + CommPodTextLeft;
-            Ui.Place(tag.rectTransform, left, CommPodPillHeight - height / 2f, tagWidth, height);
+            Ui.Place(tag.rectTransform, left, headerTop + CommPodPillHeight - height / 2f, tagWidth, height);
             Ui.CentrePillText(text, tag.rectTransform);
+
+            var fade = tag.gameObject.AddComponent<CanvasGroup>();
+            fade.blocksRaycasts = false;
+            var rest = tag.rectTransform.anchoredPosition;
+            _visibleLastMoveTags.Add((tag.rectTransform, fade, rest, timing.Started));
+            AnimateLastMoveTag(tag.rectTransform, fade, rest, Time.unscaledTime - timing.Started);
         }
+
+        private void LateUpdate()
+        {
+            for (var i = _visibleLastMoveTags.Count - 1; i >= 0; i--)
+            {
+                var (rect, fade, rest, started) = _visibleLastMoveTags[i];
+                var age = Time.unscaledTime - started;
+                if (age >= LastMoveTagEnter + LastMoveTagHold + LastMoveTagFade)
+                {
+                    Destroy(rect.gameObject);
+                    _visibleLastMoveTags.RemoveAt(i);
+                }
+                else AnimateLastMoveTag(rect, fade, rest, age);
+            }
+        }
+
+        private void AnimateLastMoveTag(RectTransform rect, CanvasGroup fade, Vector2 rest, float age)
+        {
+            var enter = Mathf.Clamp01(age / LastMoveTagEnter);
+            var exit = Mathf.Clamp01((age - LastMoveTagEnter - LastMoveTagHold) / LastMoveTagFade);
+            fade.alpha = enter * (1f - exit);
+            var rise = ReduceMotion ? 0f : LastMoveTagRise * (1f - Mathf.SmoothStep(0f, 1f, enter));
+            rect.anchoredPosition = rest - Vector2.up * rise;
+        }
+
+        internal void ResetLastMoveTagTiming() => _lastMoveTagTimes.Clear();
 
         /// <summary>The height of a landscape Last Move Tag: one line of its words at the type scale and the room around it.</summary>
         private float LastMoveTagHeight()
@@ -598,6 +656,8 @@ namespace StarCartel.Presentation
                     view.transform.localScale = new Vector3(scale, scale, 1f);
                     _pool.Show(view, card.Definition, visual, placement);
                     view.PlateOnTop = false;
+                    _podCards[card.InstanceId] = view;
+                    MarkForShields(view, card.InstanceId, ShieldsMarkWidth / Mathf.Max(scale, 0.1f));
                     cardScope.Dispose();
                     // The miniature belongs to the pod's button; touching a card still opens the drawer.
                     _pool.IgnorePointer(view);
@@ -759,10 +819,11 @@ namespace StarCartel.Presentation
             var spectating = screen.IsSpectatorView;
             var headerHeight = spectating ? DrawerSpectatorHeaderHeight : DrawerHeaderHeight;
             // A zoomed Comm Pod shows its Holo Floor at full card size, as wide as the cards need.
-            var confirmingSwap = screen.CanConfirm && screen.SelectedCard is int selected
-                && screen.Hand.Any(card => card.InstanceId == selected && card.Definition.ActionType == ActionType.PlanetSwap)
+            var confirmingTarget = screen.CanConfirm && screen.SelectedCard is int selected
+                && screen.Hand.Any(card => card.InstanceId == selected
+                    && (card.Definition.ActionType == ActionType.PlanetSwap || card.Definition.ActionType == ActionType.SpySatellite))
                 && HoldsPicked(screen, table);
-            var zoomed = (Targeting(screen) || confirmingSwap) && !spectating && table.Floor.Count > 0;
+            var zoomed = (Targeting(screen) || confirmingTarget) && !spectating && table.Floor.Count > 0;
             var zoomScale = zoomed ? ZoomScaleFor(table, OneCommPodAtATime ? commPodsArea.rect.width : commPodDrawersArea.rect.width) : 0f;
             var tableHeight = zoomed ? ZoomTableHeight(table, zoomScale) : DrawerTableHeight;
             var vaultTop = headerHeight + tableHeight + 8f;
@@ -793,7 +854,7 @@ namespace StarCartel.Presentation
                 var none = _style.Body("No Planets", drawer.transform, "No Planets yet", Tokens.Type.Caption, TextAlignmentOptions.Left, Tokens.Colors.TextMuted);
                 Ui.Place(none.rectTransform, 16f, headerHeight + 8f, width - 32f, 28f);
             }
-            else if (zoomed) ShowZoomedTable(screen, table, drawer.rectTransform, headerHeight, width, tableHeight, zoomScale, confirmingSwap);
+            else if (zoomed) ShowZoomedTable(screen, table, drawer.rectTransform, headerHeight, width, tableHeight, zoomScale, confirmingTarget);
             else ShowOpponentTable(screen, table, drawer.rectTransform, headerHeight, width, DrawerTableHeight);
             ShowCommPodVault(screen, table, drawer.rectTransform, vaultTop, width);
 
@@ -818,12 +879,12 @@ namespace StarCartel.Presentation
         }
 
         private static float ZoomStep(int cards, float scale) =>
-            OverlapStep(TableCardStep, ZoomMaxTableHeight - 2f * ZoomPadding - ZoomLabelHeight - CardHeight * scale, cards, scale);
+            OverlapStep(TableCardStep, ZoomMaxTableHeight - ZoomPadding - DrawerCardTop - CardHeight * scale, cards, scale);
 
         private static float ZoomTableHeight(OpponentTable table, float scale)
         {
             var tallest = table.Floor.Max(c => c.Stack.Count);
-            return 2f * ZoomPadding + CardHeight * scale + Mathf.Max(0, tallest - 1) * ZoomStep(tallest, scale) + ZoomLabelHeight;
+            return DrawerCardTop + CardHeight * scale + Mathf.Max(0, tallest - 1) * ZoomStep(tallest, scale) + ZoomPadding;
         }
 
         /// <summary>
@@ -835,7 +896,7 @@ namespace StarCartel.Presentation
             var columns = table.Floor;
             var cardWidth = CardWidth * scale;
             var contentWidth = 2f * ZoomPadding + columns.Count * cardWidth + (columns.Count - 1) * ZoomGap;
-            var content = HorizontalScroll(panel, "Table viewport", 0f, viewportTop, width, height, contentWidth);
+            var content = ScrollableTable(panel, viewportTop, width, height, contentWidth);
             var left = Mathf.Max(0f, (width - contentWidth) / 2f);
             for (var i = 0; i < columns.Count; i++)
             {
@@ -848,24 +909,46 @@ namespace StarCartel.Presentation
                     scroll.horizontalNormalizedPosition = Mathf.Clamp01((x + cardWidth / 2f - width / 2f) / (contentWidth - width));
                 }
                 var step = ZoomStep(cards.Count, scale);
+                if (column.IsUnassigned) MiniCaption(content, "Unassigned", Tokens.Colors.TextMuted, x, 0f, cardWidth);
+                else ShowGroupHeader(content, column, x + cardWidth / 2f, DrawerGroupHeaderTop);
                 if (!column.IsUnassigned && column.IsComplete)
                 {
                     var frame = Ui.Panel("Complete", content, Tokens.Colors.Accent, roundedSprite);
                     frame.raycastTarget = false;
-                    Ui.Place(frame.rectTransform, x - 3f, ZoomPadding - 3f, cardWidth + 6f, CardHeight * scale + (cards.Count - 1) * step + 6f);
+                    Ui.Place(frame.rectTransform, x - 3f, DrawerCardTop - 3f, cardWidth + 6f, CardHeight * scale + (cards.Count - 1) * step + 6f);
                 }
                 for (var c = 0; c < cards.Count; c++)
                 {
                     var card = cards[c];
                     var placement = column.IsUnassigned ? CardPlacement.Unassigned : CardPlacement.In(column.Group, card);
-                    var view = AddCard(content, card, x, ZoomPadding + c * step, scale, ClickFor(screen, card), placement, plateOnTop: true);
+                    var view = AddCard(content, card, x, DrawerCardTop + c * step, scale, ClickFor(screen, card), placement, plateOnTop: true);
                     if (screen.TargetedCards.Contains(card.InstanceId)) Highlight(view.gameObject, 8f, CardPalette.Action);
                     else if (screen.HighlightedCards.Contains(card.InstanceId)) Highlight(view.gameObject, 8f, Tokens.Colors.Accent);
                     else if (ChoosingCards(screen)) Dim(view.gameObject);
                 }
-                GroupCaption(content, column, x,
-                    ZoomPadding + CardHeight * scale + (cards.Count - 1) * step + 4f, cardWidth);
             }
+        }
+
+        private RectTransform ScrollableTable(Transform parent, float top, float width, float height, float contentWidth)
+        {
+            var needsScrollbar = contentWidth > width + 0.01f;
+            var viewHeight = needsScrollbar ? height - TableScrollbarHeight : height;
+            var content = HorizontalScroll(parent, "Table viewport", 0f, top, width, viewHeight,
+                needsScrollbar ? contentWidth : width);
+            if (!needsScrollbar) return content;
+
+            var track = Ui.Panel("Table scroll", parent, Tokens.Colors.SurfaceRaised, roundedSprite);
+            track.raycastTarget = true;
+            Ui.Place(track.rectTransform, ZoomPadding, top + viewHeight, width - 2f * ZoomPadding, TableScrollbarHeight);
+            var handle = Ui.Panel("Handle", track.transform, Tokens.Colors.Accent, roundedSprite);
+            Ui.Stretch(handle.rectTransform);
+            var scrollbar = track.gameObject.AddComponent<Scrollbar>();
+            scrollbar.handleRect = handle.rectTransform;
+            scrollbar.targetGraphic = handle;
+            var scroll = content.parent.GetComponent<ScrollRect>();
+            scroll.horizontalScrollbar = scrollbar;
+            scroll.scrollSensitivity = TableScrollSensitivity;
+            return content;
         }
 
         /// <summary>The cards of an opponent's Vault in a row, from the highest Cash Value, scrolling sideways when they do not fit.</summary>

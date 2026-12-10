@@ -62,9 +62,11 @@ namespace StarCartel.Tests
             session.Confirm();
             session.PlaybackFinished();
             _renderer.Render(session.Screen, false);
-            Assert.AreSame(view, _renderer.FindCard(planet.InstanceId), "The same Planet view returns to the Holo Floor.");
-            Assert.Less(badge.anchoredPosition.y, -CardView.BadgeInset, "The Holo Floor value returns below the name band.");
-            Assert.AreEqual(badge.anchoredPosition.y, payingPosition.y, 0.01f, "Payment and Holo Floor share the value position.");
+            var back = _renderer.FindCard(planet.InstanceId);
+            Assert.IsNotNull(back, "The Planet is drawn on the Holo Floor again.");
+            var backBadge = (RectTransform)back.transform.Find("CashBadge");
+            Assert.Less(backBadge.anchoredPosition.y, -CardView.BadgeInset, "The Holo Floor value returns below the name band.");
+            Assert.AreEqual(backBadge.anchoredPosition.y, payingPosition.y, 0.01f, "The Payment Sheet and Holo Floor share the value position.");
         }
 
         [UnityTest]

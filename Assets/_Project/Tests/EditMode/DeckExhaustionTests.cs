@@ -136,5 +136,67 @@ namespace StarCartel.Tests
 
             CollectionAssert.AreEqual(new[] { P1 }, game.Outcome.Winners);
         }
+
+        // --- GameOutcome.WonByVault: whether the Vault broke a tie on Complete Systems ---
+
+        [Test]
+        public void WonByVault_IsTrue_WhenPlayersTiedOnCompleteSystemsAndTheVaultBrokeIt()
+        {
+            var game = GameOfTwelveCards(
+                Cards(Lyra, Lyra, Money1, Money1, Money1, Money1, Money1),
+                Cards(Draco, Draco, Money5, Money5, Money5));
+
+            PlayEveryCardOut(game);
+
+            CollectionAssert.AreEqual(new[] { P1 }, game.Outcome.Winners);
+            Assert.IsTrue(game.Outcome.WonByVault);
+        }
+
+        [Test]
+        public void WonByVault_IsTrue_WhenNobodyHasACompleteSystemAndTheVaultDecided()
+        {
+            var game = GameOfTwelveCards(
+                Cards(Money1, Money1, Money1, Money1, Money1, Money1, Money1),
+                Cards(Money5, Money1, Money1, Money1, Money1));
+
+            PlayEveryCardOut(game);
+
+            Assert.IsTrue(game.Outcome.WonByVault, "Everyone is level on 0 Complete Systems, so the Vault decided.");
+        }
+
+        [Test]
+        public void WonByVault_IsFalse_WhenOnePlayerLedOnCompleteSystems_ThoughAnotherHadTheLargerVault()
+        {
+            var game = GameOfTwelveCards(
+                Cards(Lyra, Lyra, Money1, Money1, Money1, Money1, Money1),
+                Cards(Money5, Money5, Money5, Money5, Money5));
+
+            PlayEveryCardOut(game);
+
+            CollectionAssert.AreEqual(new[] { P0 }, game.Outcome.Winners);
+            Assert.IsFalse(game.Outcome.WonByVault, "No tie on Complete Systems to break.");
+        }
+
+        [Test]
+        public void WonByVault_IsFalse_WhenTheTieOnCompleteSystemsWasNotBroken()
+        {
+            var game = GameOfTwelveCards(
+                Cards(Lyra, Lyra, Money5, Money1, Money1, Money1, Money1),
+                Cards(Draco, Draco, Money5, Money3, Money1));
+
+            PlayEveryCardOut(game);
+
+            Assert.IsTrue(game.Outcome.IsTie);
+            Assert.IsFalse(game.Outcome.WonByVault, "The Vaults were level too, so the win is shared.");
+        }
+
+        [Test]
+        public void WonByVault_IsFalse_WhenTheGameEndedWithThreeCompleteSystems()
+        {
+            var game = GameWhereP0HasWon();
+
+            Assert.AreEqual(GameEnding.ThreeCompleteSystems, game.Outcome.Ending);
+            Assert.IsFalse(game.Outcome.WonByVault);
+        }
     }
 }

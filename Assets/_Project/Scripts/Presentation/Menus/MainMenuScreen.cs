@@ -113,6 +113,7 @@ namespace StarCartel.Presentation
         private readonly List<TMP_InputField> _nameFields = new List<TMP_InputField>();
         private readonly List<PlayerAvatar> _avatars = new List<PlayerAvatar>();
         private RectTransform _crewPanel;
+        private float _crewTop;
         private RectTransform _developerPanel;
         private RectTransform _clock;
         private RectTransform _launch;
@@ -488,6 +489,7 @@ namespace StarCartel.Presentation
 
         private const float TabHeight = 46f;
         private const float TabPadding = 26f;
+        private const float SectionGap = Tokens.Space.S;
 
         private static float PlaceTabLabel(TMP_Text label, float left)
         {
@@ -556,20 +558,27 @@ namespace StarCartel.Presentation
             var missionWidth = PlaceTabLabel(mission, TabPadding);
             Ui.Place(tab.rectTransform, 0f, 0f, missionWidth, TabHeight);
             BuildOnlineTab(panel, missionWidth - CommandDeckGraphic.TabSlant);
-            Label(panel, "CREW SIZE", 36f, 76f);
+            var stepperTop = PlaceDeckLabel(panel, "CREW SIZE", 36f, TabHeight + Gap) + SectionGap;
             var portrait = LayoutRule.ForShape(root.rect.width, root.rect.height) == ScreenLayout.Portrait;
             var arrowSize = portrait ? 60f : 52f;
             var stepperLeft = portrait ? (width - 270f) / 2f : 36f;
+            const float countWidth = 110f;
+            _playerCountLabel = _style.Heading("Player count", panel, _playerCount.ToString(), Tokens.Type.Interface(58f),
+                TextAlignmentOptions.Center, Tokens.Colors.Text);
+            _playerCountLabel.enableAutoSizing = false;
+            var stepperHeight = Mathf.Max(arrowSize, Mathf.Ceil(_playerCountLabel.preferredHeight));
+            Ui.Place(_playerCountLabel.rectTransform, stepperLeft + arrowSize + 20f, stepperTop, countWidth, stepperHeight);
+            var arrowTop = stepperTop + (stepperHeight - arrowSize) / 2f;
             _fewerPlayers = StepperArrow(panel, "Fewer players", CommandDeckGraphic.Shape.Previous, -1);
-            Ui.Place((RectTransform)_fewerPlayers.transform, stepperLeft, 122f, arrowSize, arrowSize);
-            _playerCountLabel = _style.Heading("Player count", panel, "", Tokens.Type.Interface(58f), TextAlignmentOptions.Center, Tokens.Colors.Text);
-            Ui.Place(_playerCountLabel.rectTransform, stepperLeft + arrowSize + 20f, 88f, 110f, 90f);
+            Ui.Place((RectTransform)_fewerPlayers.transform, stepperLeft, arrowTop, arrowSize, arrowSize);
+            var segmentTop = stepperTop + stepperHeight;
+            const float segmentHeight = 32f;
             for (var count = CoreInfo.MinPlayers; count <= CoreInfo.MaxPlayers; count++)
             {
                 var selectedCount = count;
                 // Drawn as a shape of the deck, like the stepper arrows and seats, so the shape is also the click target.
                 var segment = DeckGraphic("Crew size " + count, panel, CommandDeckGraphic.Shape.Segment, Tokens.Colors.Accent);
-                Ui.Place(segment.rectTransform, stepperLeft + 52f + (count - CoreInfo.MinPlayers) * 44f, 176f, 40f, 40f);
+                Ui.Place(segment.rectTransform, stepperLeft + 52f + (count - CoreInfo.MinPlayers) * 44f, segmentTop, 40f, segmentHeight);
                 segment.raycastTarget = true;
                 var button = segment.gameObject.AddComponent<Button>();
                 button.targetGraphic = segment;
@@ -577,13 +586,15 @@ namespace StarCartel.Presentation
                 button.onClick.AddListener(() => SetPlayerCount(selectedCount));
                 _crewSegments.Add(segment);
                 var label = _style.Heading("Size", segment.transform, count.ToString(), Tokens.Type.Interface(10f), TextAlignmentOptions.Center);
-                Ui.Place(label.rectTransform, 0f, 12f, 40f, 22f);
+                Ui.Place(label.rectTransform, 0f, 8f, 40f, segmentHeight - 8f);
                 _crewSegmentLabels.Add(label);
             }
             _morePlayers = StepperArrow(panel, "More players", CommandDeckGraphic.Shape.Next, 1);
-            Ui.Place((RectTransform)_morePlayers.transform, stepperLeft + arrowSize + 150f, 122f, arrowSize, arrowSize);
+            Ui.Place((RectTransform)_morePlayers.transform, stepperLeft + arrowSize + 150f, arrowTop, arrowSize, arrowSize);
+            var segmentBottom = segmentTop + segmentHeight;
             var seats = Ui.Rect("Crew seats", panel);
-            Ui.Place(seats, portrait ? (width - 248f) / 2f : width - 284f, portrait ? 210f : 132f, 248f, 62f);
+            var seatsTop = portrait ? segmentBottom + SectionGap : arrowTop;
+            Ui.Place(seats, portrait ? (width - 248f) / 2f : width - 284f, seatsTop, 248f, 62f);
             for (var seat = 0; seat < CoreInfo.MaxPlayers; seat++)
             {
                 var index = seat;
@@ -611,7 +622,8 @@ namespace StarCartel.Presentation
                 Ui.Place(you.rectTransform, -4f, 46f, 48f, 16f);
             }
 
-            Label(panel, "CREW", 36f, portrait ? 286f : 214f);
+            var crewLabelTop = Mathf.Max(segmentBottom, seatsTop + seats.rect.height) + SectionGap;
+            _crewTop = PlaceDeckLabel(panel, "CREW", 36f, crewLabelTop) + SectionGap;
             var cardWidth = (width - 72f - 20f) / 2f;
             for (var seat = 0; seat < CoreInfo.MaxPlayers; seat++)
             {
@@ -665,8 +677,9 @@ namespace StarCartel.Presentation
             ShowSeats();
 
             _clock = Ui.Rect("Turn Clock", panel);
-            Ui.Place(_clock, 36f, 390f, width - 72f, 90f);
-            Label(_clock, "TURN CLOCK", 0f, 0f);
+            Ui.Place(_clock, 36f, 0f, width - 72f, 0f);
+            var timerTop = PlaceDeckLabel(_clock, "TURN CLOCK", 0f, 0f) + SectionGap;
+            _clock.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, timerTop + ButtonHeight);
             var timerWidth = (_clock.rect.width - (GameSetup.TurnTimers.Count - 1) * 12f) / GameSetup.TurnTimers.Count;
             for (var i = 0; i < GameSetup.TurnTimers.Count; i++)
             {
@@ -676,7 +689,7 @@ namespace StarCartel.Presentation
                     _turnTimer = seconds;
                     ShowTurnTimer();
                 }, CommandDeckGraphic.Shape.Key);
-                Ui.Place((RectTransform)button.transform, i * (timerWidth + 12f), 36f, timerWidth, 56f);
+                Ui.Place((RectTransform)button.transform, i * (timerWidth + 12f), timerTop, timerWidth, ButtonHeight);
                 _turnTimerButtons.Add(button);
             }
             ShowTurnTimer();
@@ -877,12 +890,6 @@ namespace StarCartel.Presentation
             ShowNames(commitEdits: true);
             var width = _crewPanel.rect.width;
             var portrait = LayoutRule.ForShape(root.rect.width, root.rect.height) == ScreenLayout.Portrait;
-            var crewTop = portrait ? 316f : 244f;
-            var height = (_playerCount <= 2 ? 700f : 760f) + (portrait ? 72f : 0f);
-            _crewPanel.sizeDelta = new Vector2(width, height);
-            if (portrait && _developerPanel != null)
-                _developerPanel.anchoredPosition = new Vector2(_developerPanel.anchoredPosition.x,
-                    _crewPanel.anchoredPosition.y - height - Gap);
             var cardWidth = (width - 92f) / 2f;
             var cardHeight = _playerCount > 4 ? 72f : _playerCount > 2 ? 98f : 110f;
             for (var seat = 0; seat < _nameRows.Count; seat++)
@@ -891,7 +898,7 @@ namespace StarCartel.Presentation
                 var wasVisible = row.gameObject.activeSelf;
                 var visible = seat < _playerCount;
                 var from = row.anchoredPosition;
-                Ui.Place(row, 36f + seat % 2 * (cardWidth + 20f), crewTop + seat / 2 * (cardHeight + 10f), cardWidth, cardHeight);
+                Ui.Place(row, 36f + seat % 2 * (cardWidth + 20f), _crewTop + seat / 2 * (cardHeight + 10f), cardWidth, cardHeight);
                 var target = row.anchoredPosition;
                 var group = row.GetComponent<CanvasGroup>();
                 if (group == null) group = row.gameObject.AddComponent<CanvasGroup>();
@@ -920,10 +927,19 @@ namespace StarCartel.Presentation
             }
             var rows = (_playerCount + 1) / 2;
             _crewShown = true;
-            var clockTop = Mathf.Max(crewTop + 146f, crewTop + rows * cardHeight + (rows - 1) * 10f + 28f);
-            Ui.Place(_clock, 36f, clockTop, width - 72f, 92f);
-            Ui.Place(_launch, 36f, height - 136f, width - 112f, 92f);
-            PlaceLaunchLabel(width - 112f, 92f);
+            var clockTop = _crewTop + rows * cardHeight + (rows - 1) * 10f + 2f * SectionGap;
+            _clock.anchoredPosition = new Vector2(36f, -clockTop);
+            const float launchHeight = 92f;
+            var nominalHeight = (_playerCount <= 2 ? 700f : 760f) + (portrait ? 72f : 0f);
+            var launchTop = Mathf.Max(nominalHeight - 136f, clockTop + _clock.rect.height + SectionGap);
+            Ui.Place(_launch, 36f, launchTop, width - 112f, launchHeight);
+            PlaceLaunchLabel(width - 112f, launchHeight);
+
+            var height = Mathf.Max(nominalHeight, launchTop + launchHeight + Gap);
+            _crewPanel.sizeDelta = new Vector2(width, height);
+            if (portrait && _developerPanel != null)
+                _developerPanel.anchoredPosition = new Vector2(_developerPanel.anchoredPosition.x,
+                    _crewPanel.anchoredPosition.y - height - Gap);
         }
 
         /// <summary>The air between LAUNCH and its chevrons, and the depth of the bar's arrow tip.</summary>
@@ -1002,6 +1018,15 @@ namespace StarCartel.Presentation
         {
             var label = _style.SectionLabel(text, parent, text);
             Ui.Place(label.rectTransform, x, y, parent.rect.width - 2f * x, 30f);
+        }
+
+        private float PlaceDeckLabel(RectTransform parent, string text, float x, float y)
+        {
+            var label = _style.SectionLabel(text, parent, text);
+            label.enableAutoSizing = false;
+            var height = Mathf.Ceil(label.preferredHeight);
+            Ui.Place(label.rectTransform, x, y, parent.rect.width - 2f * x, height);
+            return y + height;
         }
 
         /// <summary>A checkbox with a label; <paramref name="changed"/> runs when it is switched.</summary>

@@ -29,7 +29,7 @@ namespace StarCartel.Presentation
         public const float PortraitCommPodsBottom = PortraitCommPodsTop + PortraitCommPodsHeight;
 
         /// <summary>The Pause button's top in portrait, from the top of the screen; the Move Log pill shares its row.</summary>
-        private const float PortraitPauseTop = 350f;
+        private const float PortraitPauseTop = 300f;
         private const float PauseSize = 48f;
 
         /// <summary>The Pause button's and the Move Log pill's distance from the screen's sides, and the pill's width.</summary>
@@ -51,14 +51,18 @@ namespace StarCartel.Presentation
         /// <summary>The foot of the row of the Pause button and the Move Log pill in portrait, from the top of the screen: the first free place under the Comm Pods.</summary>
         public const float PortraitPauseRowBottom = PortraitPauseTop + PauseSize;
 
-        /// <summary>
-        /// Where a portrait hand area's top lies: <see cref="PortraitHandTopShare"/> of the screen's height plus <see cref="PortraitHandTopOffset"/>
-        /// (the offset is negative). That is about the bottom 40 % of a tall phone (38 % of 720 × 1560) and less of the shortest
-        /// one (30 % of 720 × 1280), where the Holo Floor of two rows of columns, which lies between the Comm Pods and the row of piles
-        /// above the hand, would shrink its columns to a few pixels and its labels with them. The hand area has room for the HAND readout
-        /// and two rows of cards, or a larger arc.
-        /// </summary>
-        public const float PortraitHandTopShare = 0.75f, PortraitHandTopOffset = -572f;
+        // The fixed part covers the hand strip and foot margins. Card room grows with the height on screen.
+        private const float PortraitHandTopShare = 0.25f;
+
+        private float PortraitHandTopOffset
+        {
+            get
+            {
+                // Tall screens have room to give the hand a larger share without crowding the Holo Floor.
+                var height = ((RectTransform)hand.parent).rect.height;
+                return Mathf.Max(78f, height * 0.5f - 600f);
+            }
+        }
 
         /// <summary>
         /// The share the hand area takes while the viewer has raised it with the HAND button.
@@ -68,14 +72,17 @@ namespace StarCartel.Presentation
         /// <summary>The row above the hand: how far its foot lies over the hand area's top, and its size.</summary>
         private const float PortraitPileRise = 40f;
         private const float PortraitPileWidth = 92f;
-        private const float PortraitPileHeight = 128f;
+        private const float PortraitPileHeight = 98f;
         private const float PortraitPileMargin = 24f;
         private const float PortraitPileGap = 34f;
 
         /// <summary>The Vault sits right of the middle, leaving the gap between the Played Pile and the Vault for the Auto-sort control.</summary>
         private const float PortraitVaultCentreShift = 56f;
+        private const float PortraitVaultRise = 50f;
+        private static readonly Vector2 PortraitVaultSize = new Vector2(144f, 98f);
+        private static readonly Vector2 PortraitEndTurnSize = new Vector2(152f, 100f);
 
-        /// <summary>The air between the Holo Floor's band and the Comm Pods above it and the row below it.</summary>
+        /// <summary>The air around the portrait viewer's Holo Floor band.</summary>
         private const float PortraitBandGap = 10f;
 
         /// <summary>The deck and the Played Pile in landscape: on the left above the rim, their captions under them.</summary>
@@ -93,6 +100,23 @@ namespace StarCartel.Presentation
         private const float VaultClearance = 16f;
 
         private const float LandscapeVaultHeight = 156f;
+        private const float LandscapeVaultWidth = 210f;
+        private const float LandscapeVaultMargin = 36f;
+
+        /// <summary>The widest panel that opens under the LOG pill: the Turn Recap and the Action Summary card, which share a width.</summary>
+        private const float PanelColumnWidth = TurnRecapView.Width > SummaryCardView.Width ? TurnRecapView.Width : SummaryCardView.Width;
+
+        /// <summary>The air between the Holo Floor and the column of panels that opens right of it.</summary>
+        private const float FloorPanelClearance = 16f;
+
+        /// <summary>
+        /// How far in from the screen's right edge the landscape Holo Floor stops, so its Planet Groups never lie under the Turn Recap and
+        /// the Action Summary: they open left of the Vault and the LOG pill (see <see cref="LogPillSide"/>), top level with the pill, over
+        /// the rows of a floor that reached further. The room is kept whether or not one is open, so the floor never moves when they
+        /// come and go. The left side keeps its own margin, clear of the piles.
+        /// </summary>
+        public const float LandscapeFloorRightInset =
+            LandscapeVaultMargin + LandscapeVaultWidth + LogPillSide.GapLeftOfColumn + PanelColumnWidth + FloorPanelClearance;
 
         /// <summary>The middle band (turn heading, status line, SYSTEMS) from the top of the screen.</summary>
         private const float LandscapeMiddleTop = 256f, PortraitMiddleTop = 250f;
@@ -102,7 +126,10 @@ namespace StarCartel.Presentation
 
         /// <summary>The Holo Floor's top from the top of the screen at rest: its headers start <see cref="Tokens.Space.S"/> below it.</summary>
         private const float LandscapeTableTop = 352f;
-        private const float PortraitTableTop = PortraitCommPodsTop + PortraitCommPodsHeight + PortraitBandGap + 160f;
+        private const float PortraitHoloFloorTop = PortraitPauseRowBottom + PortraitBandGap;
+
+        /// <summary>The portrait viewer's own Holo Floor band, between the status line and the Vault and piles row.</summary>
+        public RectTransform PortraitHoloFloorBand => table;
 
         /// <summary>
         /// How far the Holo Floor's headers must move down so a status line of <paramref name="statusLineHeight"/> (one line or
@@ -113,7 +140,7 @@ namespace StarCartel.Presentation
         {
             var portrait = layout == ScreenLayout.Portrait;
             var statusBottom = (portrait ? PortraitMiddleTop : LandscapeMiddleTop) + StatusLineTop + statusLineHeight;
-            var headersTop = (portrait ? PortraitTableTop : LandscapeTableTop) + Tokens.Space.S;
+            var headersTop = (portrait ? PortraitHoloFloorTop : LandscapeTableTop) + Tokens.Space.S;
             return Mathf.Max(0f, statusBottom - headersTop);
         }
 
@@ -137,15 +164,7 @@ namespace StarCartel.Presentation
             BannerRow(prompt, middle.Find("Systems count") as RectTransform, portrait ? 300f : 450f, 200f, StatusLineTop, 34f);
             Top(rejection, 64f, 108f, 64f, 26f);
 
-            if (portrait)
-            {
-                var pileSize = new Vector2(PortraitPileWidth, PortraitPileHeight);
-                AboveHand(drawPile, 0f, PortraitPileMargin, PortraitPileRise, pileSize);
-                AboveHand(playedPile, 0f, PortraitPileMargin + PortraitPileWidth + PortraitPileGap, PortraitPileRise, pileSize);
-                AboveHand(endTurn, 1f, -16f, PortraitPileRise + 4f, new Vector2(152f, 120f));
-                TopRight(moveLog, ControlsMargin, PortraitPauseTop, MoveLogWidth, MoveLogHeight);
-            }
-            else
+            if (!portrait)
             {
                 var pileSize = new Vector2(LandscapePileWidth, LandscapePileHeight);
                 Bottom(drawPile, Vector2.zero, new Vector2(LandscapePileMargin, LandscapePileBottom), pileSize);
@@ -169,20 +188,7 @@ namespace StarCartel.Presentation
         /// <summary>How far the hand travels between its place and where it lies while the viewer pays (its bottom is 6 px above the screen's foot at home).</summary>
         public float HandTravel => hand.rect.height + SunkHandClearance + HandHome;
 
-        /// <summary>The Table in landscape while the viewer pays: right of the piles, left of the Vault icon, from under the Ledger to near the screen's foot.</summary>
-        private const float LandscapePaymentTableLeft = 330f;
-        private const float LandscapePaymentTableRight = 270f;
-        private const float LandscapePaymentTableTop = 566f;
-
-        /// <summary>
-        /// How far higher than <see cref="LandscapePaymentTableTop"/> the tray starts when the Table holds Planets, so the Planet row gets the
-        /// room. The paying viewer's compact Ledger (ScreenRenderer's <c>LedgerCompactHeader</c>) draws about 247 px tall at 130 % Text Size with
-        /// a Raise Shields reason line, and the tray starts under it: the Ledger shrinks to the room it is given, as far as 0.89 (its buttons
-        /// stay at least 38 px tall). The Value Stacks row keeps its size; the whole gain is the Planet row's.
-        /// </summary>
-        internal const float LandscapePaymentPlanetRoom = 90f;
-
-        /// <summary>The foot margin of the HAND button that raises the hand while the viewer pays, at the screen's bottom centre.</summary>
+        /// <summary>The foot margin of the HAND button that raises the hand while the viewer pays, in the Payment Sheet's footer.</summary>
         public const float HandButtonBottom = 12f;
 
         /// <summary>The HAND button's height at the default Text Size; it grows with the player's Text Size like its label.</summary>
@@ -191,29 +197,14 @@ namespace StarCartel.Presentation
         /// <summary>The HAND button's height: its label's type size grown by the player's Text Size, so the label always fits.</summary>
         public static float HandButtonHeight => Tokens.Type.Scaled(HandButtonBaseHeight);
 
-        /// <summary>The air between the HAND button's top and the Table tray above it (and the raised hand above the button).</summary>
+        /// <summary>The air between the HAND button's top and the footer above it (and the raised hand above the button).</summary>
         private const float HandButtonGap = 8f;
 
         /// <summary>How far the raised hand's foot lies above the screen's: over the HAND button, which stays on top of it.</summary>
         private static float RaisedHandBottom => HandButtonBottom + HandButtonHeight + HandButtonGap;
 
-        /// <summary>The Table tray keeps clear of the HAND button under it.</summary>
-        private static float LandscapePaymentTableHeight =>
-            DeviceLayout.LandscapeReference.y - LandscapePaymentTableTop - (HandButtonBottom + HandButtonHeight + HandButtonGap);
-
-        /// <summary>The paying viewer's Ledger starts below the top row of controls, in the space normally used by the Comm Pods.</summary>
-        internal const float PortraitPayingLedgerTop = 80f;
-
-        /// <summary>
-        /// The room the paying viewer's Ledger has in portrait, and the air under it. The Ledger draws at its natural size and shrinks
-        /// to fit this room when its rows and the Text Size need more (<c>ScreenRenderer.BuildLedger</c>), so the Table tray under it never moves.
-        /// </summary>
-        private const float PortraitPayingLedgerRoom = 380f, PortraitPayingLedgerGap = 16f;
-
-        /// <summary>The Table in portrait while the viewer pays: from under the Ledger down to the bottom controls.</summary>
-        private const float PortraitPaymentTableTop = PortraitPayingLedgerTop + PortraitPayingLedgerRoom + PortraitPayingLedgerGap;
-        private static readonly Vector2 PortraitPaymentVaultSize = new Vector2(112f, 104f);
-        private static float PortraitPaymentTableBottom => HandButtonBottom + HandButtonHeight + HandButtonGap;
+        /// <summary>The Payment Sheet's top in portrait: under the Pause button and the Move Log pill, which stay in the top row while the viewer pays.</summary>
+        public const float PortraitPaymentSheetTop = 80f;
 
         // Reserve END TURN's room on both sides so a wide fan narrows around the screen centre.
         private const float LandscapeHandSide = 220f;
@@ -224,74 +215,58 @@ namespace StarCartel.Presentation
 
         /// <summary>
         /// Places the Holo Floor, the hand, the Vault and the rest of the screen's lower half, as usual or while the viewer
-        /// pays (<paramref name="viewerPays"/>), when the Payment Ledger takes the top and the Table lies in one row (a grid in
-        /// portrait) under it. The hand sinks off the screen; in portrait the row of deck, Played Pile and End Turn gives way and
-        /// the Vault icon shrinks into the corner. While paying, <paramref name="handRaised"/> lifts the hand back to its place over the Table
-        /// (the viewer pressed the HAND button). A status line of <paramref name="statusLineHeight"/> that wraps down to the
-        /// Holo Floor's headers pushes them down (see <see cref="StatusLineDrop"/>): in landscape the Floor moves down whole, in
-        /// portrait, which has no room under it, it loses that height from its top.
+        /// pays (<paramref name="viewerPays"/>): the Payment Sheet then covers the screen, so the Vault icon goes (its cards lie on the
+        /// sheet) and the hand sinks off the screen, and in portrait the rest of the stack gives way and the Pause button and the Move Log pill
+        /// keep to the top row. While paying, <paramref name="handRaised"/> lifts the hand back to its place over the sheet (the viewer pressed
+        /// the HAND button). A status line of <paramref name="statusLineHeight"/> that wraps down to the Holo Floor's headers pushes them down
+        /// (see <see cref="StatusLineDrop"/>): in landscape the Floor moves down whole, in portrait, which has no room under it, it loses that
+        /// height from its top. <paramref name="timed"/> is kept for the callers' sake: the Turn Timer's seconds show on the sheet itself.
         /// </summary>
-        public void PlaceForPayment(ScreenLayout layout, bool viewerPays, bool timed = false, float statusLineHeight = 0f,
-            bool handRaised = false, bool paymentHasPlanets = false)
+        public void PlaceForPayment(ScreenLayout layout, bool viewerPays, bool timed = false, float statusLineHeight = 0f, bool handRaised = false)
         {
-            // While the viewer pays, the Floor lies below the Ledger, so no status line drop applies there.
             var portraitPayment = layout == ScreenLayout.Portrait && viewerPays;
             piles.gameObject.SetActive(!portraitPayment);
             opponents.gameObject.SetActive(!portraitPayment);
             middle.gameObject.SetActive(!portraitPayment);
-            vault.gameObject.SetActive(!portraitPayment);
+            vault.gameObject.SetActive(!viewerPays);
+            endTurn.gameObject.SetActive(!viewerPays);
             if (layout == ScreenLayout.Portrait)
             {
                 var controlsTop = portraitPayment ? PortraitCommPodsTop : PortraitPauseTop;
                 Ui.Place(pause, ControlsMargin, controlsTop, PauseSize, PauseSize);
                 TopRight(moveLog, ControlsMargin, controlsTop, MoveLogWidth, MoveLogHeight);
-            }
-            endTurn.gameObject.SetActive(!portraitPayment || timed);
-            if (portraitPayment && timed)
-                Bottom(endTurn, new Vector2(1f, 0f), new Vector2(-16f, 140f), new Vector2(152f, 120f));
-            else if (layout == ScreenLayout.Portrait)
-                AboveHand(endTurn, 1f, -16f, PortraitPileRise + 4f, new Vector2(152f, 120f));
-            if (layout == ScreenLayout.Portrait)
-            {
                 if (viewerPays)
                 {
-                    // The Table lies between the Ledger and the bottom controls; the hand sinks off the screen.
-                    table.anchorMin = Vector2.zero;
-                    table.anchorMax = Vector2.one;
-                    table.pivot = new Vector2(0.5f, 0.5f);
-                    // A timed payment reserves a row above the Vault for END TURN and its ring.
-                    table.offsetMin = new Vector2(16f, timed ? 260f : PortraitPaymentTableBottom);
-                    table.offsetMax = new Vector2(-16f, -PortraitPaymentTableTop);
-                    Bottom(vault, new Vector2(1f, 0f), new Vector2(-16f, 24f), PortraitPaymentVaultSize);
+                    PlacePortraitHoloFloorBand(statusLineHeight);
                     PortraitHand(handRaised ? RaisedHandBottom : HandHome, !handRaised, handRaised);
                     return;
                 }
-                // The band between the bottom of the Comm Pods and the top of the row of piles; the Holo Floor fills it. The row, the
-                // Holo Floor and everything above sit on the hand area's top, so the hand keeps its share of the screen.
-                var rowTop = PortraitPileRise + PortraitPileHeight;
-                table.anchorMin = new Vector2(0f, PortraitHandTopShare);
-                table.anchorMax = Vector2.one;
-                table.pivot = new Vector2(0.5f, 0.5f);
-                table.offsetMin = new Vector2(16f, rowTop + PortraitBandGap + PortraitHandTopOffset);
-                table.offsetMax = new Vector2(-16f, -(PortraitTableTop + StatusLineDrop(layout, statusLineHeight)));
-                AboveHand(vault, 0.5f, PortraitVaultCentreShift, rowTop - 132f, new Vector2(168f, 156f));
+                PlacePortraitHoloFloorBand(statusLineHeight);
+                var pileSize = new Vector2(PortraitPileWidth, PortraitPileHeight);
+                AboveHand(drawPile, 0f, PortraitPileMargin, PortraitPileRise, pileSize);
+                AboveHand(playedPile, 0f, PortraitPileMargin + PortraitPileWidth + PortraitPileGap, PortraitPileRise, pileSize);
+                AboveHand(endTurn, 1f, -16f, PortraitPileRise + 4f, PortraitEndTurnSize);
+                AboveHand(vault, 0.5f, PortraitVaultCentreShift, PortraitVaultRise, PortraitVaultSize);
                 PortraitHand(HandHome, false);
                 return;
             }
 
-            Bottom(vault, new Vector2(1f, 0f), new Vector2(-36f, LandscapeVaultBottom), new Vector2(210f, LandscapeVaultHeight));
-            if (!viewerPays)
-            {
-                // Move the Holo Floor up under the banner, then trim its lower room so even the
-                // tallest column's reflection clears the HAND strip. FloorGeometry fits the columns.
-                Top(table, 380f, LandscapeTableTop + StatusLineDrop(layout, statusLineHeight), 380f, 336f);
-                BottomStretch(hand, LandscapeHandSide, 6f, LandscapeHandSide, HandHeight);
-                return;
-            }
-            // Grow the tray upward to give the Planet Groups more room while keeping its foot above HAND.
-            var extra = paymentHasPlanets ? LandscapePaymentPlanetRoom : 0f;
-            Top(table, LandscapePaymentTableLeft, LandscapePaymentTableTop - extra, LandscapePaymentTableRight, LandscapePaymentTableHeight + extra);
-            BottomStretch(hand, LandscapeHandSide, handRaised ? RaisedHandBottom : -SunkHandBottom, LandscapeHandSide, HandHeight);
+            Bottom(vault, new Vector2(1f, 0f), new Vector2(-LandscapeVaultMargin, LandscapeVaultBottom), new Vector2(LandscapeVaultWidth, LandscapeVaultHeight));
+            // Move the Holo Floor up under the banner, then trim its lower room so even the
+            // tallest column's reflection clears the HAND strip. FloorGeometry fits the columns.
+            Top(table, 380f, LandscapeTableTop + StatusLineDrop(layout, statusLineHeight), LandscapeFloorRightInset, 336f);
+            BottomStretch(hand, LandscapeHandSide, viewerPays ? (handRaised ? RaisedHandBottom : -SunkHandBottom) : 6f, LandscapeHandSide, HandHeight);
+        }
+
+        private void PlacePortraitHoloFloorBand(float statusLineHeight)
+        {
+            var band = PortraitHoloFloorBand;
+            var rowTop = PortraitVaultRise + PortraitVaultSize.y;
+            band.anchorMin = new Vector2(0f, PortraitHandTopShare);
+            band.anchorMax = Vector2.one;
+            band.pivot = new Vector2(0.5f, 0.5f);
+            band.offsetMin = new Vector2(16f, PortraitHandTopOffset + rowTop + PortraitBandGap);
+            band.offsetMax = new Vector2(-16f, -(PortraitHoloFloorTop + StatusLineDrop(ScreenLayout.Portrait, statusLineHeight)));
         }
 
         /// <summary>The air between the Vault icon's foot and the drawer under it, and the least air between a drawer and the screen edge.</summary>
@@ -385,7 +360,7 @@ namespace StarCartel.Presentation
         /// Places <paramref name="rect"/> of <paramref name="size"/> in the portrait stack above the hand area: <paramref name="rise"/> over the
         /// hand area's top, <paramref name="x"/> from the side of the screen it is anchored to (<paramref name="anchorX"/>: 0 left, 0.5 middle, 1 right).
         /// </summary>
-        private static void AboveHand(RectTransform rect, float anchorX, float x, float rise, Vector2 size)
+        private void AboveHand(RectTransform rect, float anchorX, float x, float rise, Vector2 size)
         {
             rect.anchorMin = rect.anchorMax = new Vector2(anchorX, PortraitHandTopShare);
             rect.pivot = new Vector2(anchorX, 0f);

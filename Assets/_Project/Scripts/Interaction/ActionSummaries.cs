@@ -94,6 +94,7 @@ namespace StarCartel.Interaction
 
             var total = payment.Cards.Sum(c => c.Definition.CashValue);
             var given = AssetsGiven(payment, "you");
+            if (payment.EmptiedVault) given = "Vault empty, " + given;
             if (cause != null && total > cause.Owed) given += $", overpaid by {Crystals.Format(total - cause.Owed)}, no change";
             return given;
         }
@@ -107,8 +108,7 @@ namespace StarCartel.Interaction
                 parts.Add($"paid {Notifications.Phrases(payment.VaultCards.Select(card => Crystals.Format(card.Definition.CashValue)))}");
             if (tableCards.Length > 0)
                 parts.Add($"gave {Notifications.Phrases(tableCards.Select(Given))}");
-            var note = payment.EmptiedVault ? "Vault empty, " : "";
-            return $"{note}{payer} {string.Join(" and ", parts)}";
+            return $"{payer} {string.Join(" and ", parts)}";
         }
 
         /// <summary>A card handed over in payment: a Planet by its Star System ("Lyra", "Cygnus / Lyra"), an add-on by its name.</summary>

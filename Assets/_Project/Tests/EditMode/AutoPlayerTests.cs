@@ -176,6 +176,8 @@ namespace StarCartel.Tests
                     {
                         session.SetSpeedUpHeld(intents % 3 == 0);
                         session.PlaybackFinished();
+                        // The screen holds for a summary the player closes once they have read it.
+                        session.CloseActionSummary();
                         continue;
                     }
 

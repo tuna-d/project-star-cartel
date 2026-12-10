@@ -238,7 +238,7 @@ namespace StarCartel.Tests
         }
 
         /// <summary>Ada (P0, the Human Player) holds two Andromeda Planets she places before ending her turn; Vex (P1, an AI Player) holds the <paramref name="action"/> and a Draco Planet.</summary>
-        private static Scenario VexActsAgainstAda(ActionType action)
+        internal static Scenario VexActsAgainstAda(ActionType action, bool played = false)
         {
             var deck = DeckFactory.CreateDeck().ToList();
             var andromedas = deck.Where(c => c.Id == "planet.andromeda").Take(2).ToArray();
@@ -249,12 +249,18 @@ namespace StarCartel.Tests
             deck.Insert(1, actionCard);
             deck.Insert(2, andromedas[1]);
             deck.Insert(3, draco);
-            return new Scenario("Vex acts against Ada", "Vex plays an action against Ada.", 2, deck, new System.Func<Game, Command>[]
+            var script = new System.Collections.Generic.List<System.Func<Game, Command>>
             {
                 game => new PlacePlanet(new PlayerId(0), game.ViewFor(new PlayerId(0)).Hand.First(c => c.Definition.Id == "planet.andromeda").InstanceId, StarSystemId.Andromeda),
                 game => new PlacePlanet(new PlayerId(0), game.ViewFor(new PlayerId(0)).Hand.First(c => c.Definition.Id == "planet.andromeda").InstanceId, StarSystemId.Andromeda),
                 game => new EndTurn(new PlayerId(0)),
-            });
+            };
+            // Vex has played the Spy Satellite against Ada's first Planet, and Ada is to answer it.
+            if (played)
+                script.Add(game => new PlaySpySatellite(new PlayerId(1),
+                    game.ViewFor(new PlayerId(1)).Hand.First(c => c.Definition.ActionType == ActionType.SpySatellite).InstanceId,
+                    game.ViewFor(new PlayerId(0)).Tables[new PlayerId(0)].SelectMany(g => g.Cards).First().InstanceId));
+            return new Scenario("Vex acts against Ada", "Vex plays an action against Ada.", 2, deck, script.ToArray());
         }
 
         [UnityTest]
@@ -280,6 +286,93 @@ namespace StarCartel.Tests
             Assert.AreSame(shown, Renderer.SummaryCard.Shown, "The summary holds its five seconds.");
             Assert.IsTrue(Renderer.SummaryCard.IsOpen);
             GameLaunch.Settings.Tips.On = tipsWereOn;
+        }
+
+        /// <summary>QA N-04: in hot-seat the victim's Action Summary stays up, over the Handoff Screen's wait, until it is tapped.</summary>
+        [UnityTest]
+        public IEnumerator InHotSeat_TheVictimsSummaryHoldsTheHandoffScreen_UntilItIsTapped([Values(false, true)] bool reduceMotion)
+        {
+            GameLaunch.Settings.ReduceMotion = reduceMotion;
+            GameLaunch.Settings.ActionSummaryOn = true;
+            var tipsWereOn = GameLaunch.Settings.Tips.On;
+            GameLaunch.Settings.Tips.On = false;
+            GameLaunch.Setup = new GameSetup(VexActsAgainstAda(ActionType.SpySatellite, played: true), new[] { "Ada", "Vex" },
+                seats: new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer });
+            SceneManager.LoadScene(GameLaunch.GameScene);
+            yield return PlayModeWait.Until(() => ConfirmHandoffButton("ADA") != null, "the Handoff Screen for Ada");
+            AddMouse();
+            yield return null;
+            ConfirmHandoffButton("ADA").onClick.Invoke();
+            yield return PlayModeWait.Until(() => LetItThroughButton() != null, "the Shields Window to ask Ada");
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+            yield return PlayModeWait.Until(() => !playback.IsPlaying, "the playback to end");
+
+            LetItThroughButton().onClick.Invoke();
+
+            yield return PlayModeWait.Until(() => Renderer.SummaryCard.IsOpen, "the Action Summary of the steal to slide in");
+            var card = Renderer.SummaryCard;
+            var shown = card.Shown;
+            StringAssert.Contains("stole your", shown.Text);
+            // It holds longer than a summary does, and the Handoff Screen does not come.
+            yield return new WaitForSecondsRealtime(SummaryQueue.HoldSeconds + 1.5f);
+            Assert.AreSame(shown, card.Shown, "The summary waits for a tap.");
+            Assert.IsTrue(card.IsOpen);
+            Assert.IsNull(ConfirmHandoffButton("VEX"), "The Handoff Screen waits for the summary.");
+
+            yield return ClickCard(card);
+
+            yield return PlayModeWait.Until(() => ConfirmHandoffButton("VEX") != null, "the Handoff Screen for Vex once the summary is closed");
+            Assert.IsFalse(card.IsOpen, "The summary is gone.");
+            GameLaunch.Settings.Tips.On = tipsWereOn;
+        }
+
+        /// <summary>QA N-07: a payment or a choice opening takes the Action Summary off the screen at once.</summary>
+        [UnityTest]
+        public IEnumerator AnActionSummary_ClosesWhenAPaymentOpens()
+        {
+            GameLaunch.Settings.ReduceMotion = true;
+            yield return OpenGame();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var card = Renderer.SummaryCard;
+            card.Offer(new[] { Summary("Vex stole your Draco Planet.", 0) });
+            yield return PlayModeWait.Until(() => card.IsOpen, "the Action Summary to open");
+            // Player 2, the only Human Player, was charged 5 Cr by the AI Player's Bounty.
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PaymentDue).CreateGame(), new[] { "Vex", "Ada" },
+                seats: new[] { SeatKind.AIPlayer, SeatKind.HumanPlayer });
+            session.PlaybackFinished();
+            Assert.IsTrue(session.Screen.ViewerPays);
+
+            Renderer.Render(session.Screen, false);
+
+            Assert.IsFalse(card.IsOpen, "The payment closes the Action Summary.");
+            Assert.IsNull(card.Shown);
+            Assert.AreEqual(0, card.Waiting);
+        }
+
+        private static Button ConfirmHandoffButton(string name) => Object.FindObjectsByType<Button>(FindObjectsSortMode.None)
+            .FirstOrDefault(b => b.isActiveAndEnabled && b.LabelText() == $"I'M {name}");
+
+        private void AddMouse()
+        {
+            _mouse = InputSystem.AddDevice<Mouse>();
+            var module = Object.FindFirstObjectByType<InputSystemUIInputModule>();
+            module.enabled = false;
+            module.enabled = true;
+        }
+
+        /// <summary>Taps the card's middle, away from VIEW IN LOG.</summary>
+        private IEnumerator ClickCard(SummaryCardView card)
+        {
+            Canvas.ForceUpdateCanvases();
+            var rect = card.Rect;
+            var middle = rect.TransformPoint(new Vector3(rect.rect.center.x, rect.rect.center.y + rect.rect.height * 0.2f, 0f));
+            Set(_mouse.position, RectTransformUtility.WorldToScreenPoint(null, middle));
+            yield return null;
+            Press(_mouse.leftButton);
+            yield return null;
+            Release(_mouse.leftButton);
+            yield return null;
+            yield return null;
         }
 
         private static Button LetItThroughButton() => Object.FindObjectsByType<Button>(FindObjectsSortMode.None)

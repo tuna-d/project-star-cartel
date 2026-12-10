@@ -19,8 +19,12 @@ namespace StarCartel.GameCore
         private int _playsThisTurn;
         private readonly GameSummary _summary;
 
-        /// <summary>A snapshot of public Game Summary numbers, in seat order.</summary>
-        public IReadOnlyList<GameSummaryRow> Summary => _summary.Snapshot();
+        /// <summary>
+        /// The public Game Summary numbers, in seat order. Each read builds a new list from the game as it stands, so a list already read is a
+        /// snapshot that later moves do not change; read it when it is shown, not on every frame.
+        /// </summary>
+        public IReadOnlyList<GameSummaryRow> Summary => Enumerable.Range(0, PlayerCount)
+            .Select(i => _summary.Row(i, _tables[i].DistinctCompleteSystemCount(), VaultValue(i))).ToArray();
 
         /// <summary>The action being resolved, once for each target still to be asked for a <see cref="ShieldDecision"/>, in order.</summary>
         private readonly Queue<TargetedAction> _actionsToResolve = new Queue<TargetedAction>();
@@ -207,7 +211,7 @@ namespace StarCartel.GameCore
                 case DiscardDecision discard:
                     return GameCore.LegalMoves.OfDiscard(player, new DiscardChoice(_hands[player.Index].ToArray(), discard.Count));
                 case PaymentDecision payment:
-                    return GameCore.LegalMoves.OfPayment(player, new PaymentChoice(PayableCards(player).ToArray(), payment.Amount, CompleteSystemCards(player)));
+                    return GameCore.LegalMoves.OfPayment(player, PaymentChoiceFor(player, payment.Amount));
                 case ShieldDecision shield:
                     // On their own turn a Raise Shields uses one of the player's plays.
                     var raiseShieldsPlays = player != ActivePlayer || _playsThisTurn < CoreInfo.MaxPlaysPerTurn
@@ -217,7 +221,7 @@ namespace StarCartel.GameCore
                     // Declining a demand that stands asks its target to pay, unless they have nothing to pay with (see TakeEffect).
                     var payable = PayableCards(player);
                     var paymentOnDecline = !shield.ActionIsCancelled && DemandsPayment(shield.Action) && payable.Count > 0
-                        ? new PaymentChoice(payable.ToArray(), shield.Action.Amount, CompleteSystemCards(player))
+                        ? PaymentChoiceFor(player, shield.Action.Amount)
                         : null;
                     return GameCore.LegalMoves.OfShieldDecision(player, raiseShieldsPlays, new DeclineShields(player), paymentOnDecline);
                 case RoguePlanetDecision _:
@@ -478,20 +482,23 @@ namespace StarCartel.GameCore
 
             var standings = Enumerable.Range(0, PlayerCount)
                 .Select(i => (Player: new PlayerId(i), Systems: _tables[i].DistinctCompleteSystemCount(),
-                    Vault: _vaults[i].Sum(c => c.Definition.CashValue)))
+                    Vault: VaultValue(i)))
                 .ToList();
             var best = standings.OrderByDescending(s => s.Systems).ThenByDescending(s => s.Vault).First();
-            var winners = standings.Where(s => s.Systems == best.Systems && s.Vault == best.Vault).Select(s => s.Player);
-            return End(winners.ToArray(), GameEnding.DeckExhaustion);
+            var leaders = standings.Where(s => s.Systems == best.Systems).ToArray();
+            var winners = leaders.Where(s => s.Vault == best.Vault).Select(s => s.Player).ToArray();
+            return End(winners, GameEnding.DeckExhaustion, wonByVault: winners.Length == 1 && leaders.Length > 1);
         }
 
-        private GameEnded End(IReadOnlyList<PlayerId> winners, GameEnding ending)
+        private GameEnded End(IReadOnlyList<PlayerId> winners, GameEnding ending, bool wonByVault = false)
         {
-            Outcome = new GameOutcome(winners, ending);
+            Outcome = new GameOutcome(winners, ending, wonByVault);
             return new GameEnded(Outcome);
         }
 
         private bool HasWon(int index) => _tables[index].DistinctCompleteSystemCount() >= CoreInfo.CompleteSystemsToWin;
+
+        private int VaultValue(int index) => _vaults[index].Sum(c => c.Definition.CashValue);
 
         private bool AnyoneHasWon() => Enumerable.Range(0, PlayerCount).Any(HasWon);
 
@@ -1014,6 +1021,13 @@ namespace StarCartel.GameCore
                 .Concat(_tables[player.Index].AddOns)
                 .Concat(_tables[player.Index].Cards.Where(c => c.Definition.Kind != CardKind.RoguePlanet))
                 .ToList();
+
+        /// <summary>
+        /// The payment of <paramref name="amount"/> that <paramref name="player"/> would make now: the <see cref="PayableCards"/> to choose from, and which
+        /// of them belong to the Complete Systems of their Table (see <see cref="PaymentChoice.CompleteSystemCards"/>). It states a payment before GameCore asks for it.
+        /// </summary>
+        public PaymentChoice PaymentChoiceFor(PlayerId player, int amount) =>
+            new PaymentChoice(PayableCards(player).ToArray(), amount, CompleteSystemCards(player));
 
         /// <summary>The Planets and add-ons of the Complete Systems on the player's table.</summary>
         private IReadOnlyCollection<Card> CompleteSystemCards(PlayerId player) =>

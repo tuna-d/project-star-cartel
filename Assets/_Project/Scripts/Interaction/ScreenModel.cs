@@ -46,8 +46,14 @@ namespace StarCartel.Interaction
         /// <summary>How many Double Taxes the amount already includes.</summary>
         public int DoubleTaxes { get; }
 
-        /// <summary>How many times the Tax is multiplied by the Double Taxes chosen: each one doubles it.</summary>
-        public int Multiplier => 1 << DoubleTaxes;
+        /// <summary>The final amount on the Star System strip, with a note for any Double Taxes already included.</summary>
+        public string AmountText => Crystals.Format(Tax) + (DoubleTaxes switch
+        {
+            0 => "",
+            1 => " (doubled)",
+            2 => " (doubled twice)",
+            _ => $" (doubled {DoubleTaxes} times)"
+        });
 
         public SystemTaxOffer(StarSystemId system, int tax, TaxPayers payers, int doubleTaxes = 0)
         {
@@ -169,7 +175,7 @@ namespace StarCartel.Interaction
         public int HandCount => Hand.Count;
 
         /// <summary>
-        /// The most cards the viewer's hand held since this turn started (the turn of whoever is active), for <see cref="HandRows.IsTwoRows(int, int, ScreenLayout)"/>
+        /// The most cards the viewer's hand held since this turn started (the turn of whoever is active), for <see cref="HandRows.IsTwoRows(int, int, ScreenLayout, bool)"/>
         /// to keep a crowded hand in two rows until the turn ends.
         /// </summary>
         public int HandPeakThisTurn { get; }
@@ -244,6 +250,21 @@ namespace StarCartel.Interaction
         public IReadOnlyList<ActionSummary> SummariesToPlay { get; }
 
         /// <summary>
+        /// Whether the Handoff Screen waits for the viewer to close the Action Summary: in hot-seat, a Human Player who let a steal,
+        /// swap or invasion through keeps the screen, from the moment their summary is offered until they close it
+        /// (<see cref="HotSeatSession.CloseActionSummary"/>), so the next player's Handoff Screen does not replace it unread. The
+        /// summary then stays up until it is tapped instead of leaving by itself. Input is locked while it holds the screen.
+        /// </summary>
+        public bool HoldsForActionSummary { get; }
+
+        /// <summary>
+        /// Whether an Action Summary on screen leaves now: a payment or a choice (the Shields Window, a discard, a received
+        /// Planet's placement) is open and asks the viewer, who has no room for the summary as well. The Payment Sheet open before
+        /// GameCore asks the viewer to pay (<see cref="EarlyPayment"/>) is a payment open too.
+        /// </summary>
+        public bool ClosesActionSummary => Panel != DecisionPanel.None || EarlyPayment != null;
+
+        /// <summary>
         /// The Turn Recap the screen opens under the LOG pill once the Action Summary cards have played: what the opponents did
         /// since the viewer's previous turn. Present from the start of a Human Player's turn when at least one opponent moved,
         /// until the viewer closes it or plays; null otherwise, with the Action Summary setting off, while the Handoff Screen
@@ -287,8 +308,34 @@ namespace StarCartel.Interaction
         /// </summary>
         public PaymentLedger Ledger { get; }
 
-        /// <summary>Whether it is the viewer's turn to pay: the Payment Ledger is open and their row of the ledger is the one paying.</summary>
-        public bool ViewerPays => Panel == DecisionPanel.Payment && Ledger?.RowOf(Viewer)?.State == PayerState.Paying;
+        /// <summary>
+        /// Whether the viewer pays, on the Payment Sheet: it is their turn to pay (the Payment Ledger is open and their row of it is the one
+        /// paying), or the payers ahead of them are still being asked and the sheet is open for them to prepare their payment
+        /// (<see cref="EarlyPayment"/>).
+        /// </summary>
+        public bool ViewerPays => EarlyPayment != null || (Panel == DecisionPanel.Payment && Ledger?.RowOf(Viewer)?.State == PayerState.Paying);
+
+        /// <summary>
+        /// While the payers ahead of the viewer are still being asked and the viewer has cards to pay with, what the Payment Sheet holds
+        /// for them until GameCore asks them; null otherwise, including when it is their turn to pay.
+        /// </summary>
+        public EarlyPayment EarlyPayment { get; }
+
+        /// <summary>
+        /// The Payment Sheet the viewer pays on while it is their turn to pay and they have cards to pay with; null otherwise, so
+        /// a payer with nothing to pay gets no sheet.
+        /// </summary>
+        public PaymentSheet PaymentSheet => _paymentSheetBuilt ? _paymentSheet : BuildPaymentSheet();
+
+        private PaymentSheet _paymentSheet;
+        private bool _paymentSheetBuilt;
+
+        private PaymentSheet BuildPaymentSheet()
+        {
+            _paymentSheet = PaymentSheet.Of(this);
+            _paymentSheetBuilt = true;
+            return _paymentSheet;
+        }
 
         /// <summary>Whether the viewer has cards they can choose for Auto-Pick in their Payment Ledger row.</summary>
         public bool CanAutoPickPayment => ViewerPays && SelectableCards.Count > 0;
@@ -462,7 +509,7 @@ namespace StarCartel.Interaction
         /// Shields Window (<see cref="DecisionPanel.Shields"/>): the only hand cards usable right then are the ones of
         /// <see cref="UsableSpecialCards"/>, a Raise Shields that can answer, and every other hand card is dimmed and takes no click.
         /// </summary>
-        public bool HandAnswersOnly => Panel == DecisionPanel.Payment || Panel == DecisionPanel.Shields;
+        public bool HandAnswersOnly => Panel == DecisionPanel.Payment || Panel == DecisionPanel.Shields || EarlyPayment != null;
 
         /// <summary>
         /// Whether the hand holds a card the viewer can play right now while they answer (see <see cref="HandAnswersOnly"/>): a Raise
@@ -497,10 +544,15 @@ namespace StarCartel.Interaction
         public DecisionPanel Panel { get; }
 
         /// <summary>
-        /// The seconds left before the Shields Window lets the action through, out of
-        /// <see cref="HotSeatSession.ShieldsWindowSeconds"/>; null while it is not open.
+        /// The seconds left before the Shields Window lets the action through, out of <see cref="ShieldsWindowTimeLimit"/>;
+        /// null while it is not open and, without a Turn Timer, always: the window then waits for the player's answer.
         /// </summary>
         public float? ShieldsWindowTimeLeft { get; }
+
+        /// <summary>
+        /// How many seconds the open Shields Window lasts, half the Turn Timer; null while it is not open or has no time limit.
+        /// </summary>
+        public float? ShieldsWindowTimeLimit { get; }
 
         /// <summary>
         /// The whole seconds the Turn Timer has left for the decision waiting on the Human Player at the screen, rounded
@@ -648,7 +700,10 @@ namespace StarCartel.Interaction
                 raiseShieldsDisabledReason: RaiseShieldsDisabledReason,
                 playerPaymentOffers: PlayerPaymentOffers,
                 turnRecap: TurnRecap,
-                coachRefusals: CoachRefusals);
+                coachRefusals: CoachRefusals,
+                holdsForActionSummary: HoldsForActionSummary,
+                shieldsWindowTimeLimit: ShieldsWindowTimeLimit,
+                earlyPayment: EarlyPayment);
         }
 
         public ScreenModel(
@@ -727,8 +782,12 @@ namespace StarCartel.Interaction
             IReadOnlyList<PlayerPaymentOffer> playerPaymentOffers = null,
             TurnRecap turnRecap = null,
             int handPeakThisTurn = 0,
-            int coachRefusals = 0)
+            int coachRefusals = 0,
+            bool holdsForActionSummary = false,
+            float? shieldsWindowTimeLimit = null,
+            EarlyPayment earlyPayment = null)
         {
+            HoldsForActionSummary = holdsForActionSummary;
             CoachRefusals = coachRefusals;
             TurnRecap = turnRecap;
             HandPeakThisTurn = handPeakThisTurn;
@@ -793,6 +852,8 @@ namespace StarCartel.Interaction
             Panel = panel;
             PanelText = panelText;
             ShieldsWindowTimeLeft = shieldsWindowTimeLeft;
+            ShieldsWindowTimeLimit = shieldsWindowTimeLimit;
+            EarlyPayment = earlyPayment;
             TurnTimeLeft = turnTimeLeft;
             TurnTimeLimit = turnTimeLimit;
             TurnTimerExpirations = turnTimerExpirations;
@@ -851,15 +912,19 @@ namespace StarCartel.Interaction
         public bool IsActive => PlaysLeft != null;
 
         /// <summary>
-        /// The Last Move Tag of their latest move that has played on the screen ("BOUNTY → YOU", see <see cref="MovePhrasing"/>),
-        /// for the tag on their Comm Pod; null until they move, and again once their next turn starts.
+        /// The Last Move Tag of their latest resolved move ("CHARGED YOU 5◆", see <see cref="MovePhrasing"/>).
         /// </summary>
         public string LastMoveTag { get; }
 
+        /// <summary>The position of the event behind the tag, stable across redraws.</summary>
+        public int? LastMoveTagSequence { get; }
+
         public OpponentTable(PlayerId player, IReadOnlyList<FloorColumn> floor, int handSize, int vaultTotal,
-            IReadOnlyList<Card> vaultCards, int completeSystems, int? playsLeft, bool isNext, string lastMoveTag = null)
+            IReadOnlyList<Card> vaultCards, int completeSystems, int? playsLeft, bool isNext, string lastMoveTag = null,
+            int? lastMoveTagSequence = null)
         {
             LastMoveTag = lastMoveTag;
+            LastMoveTagSequence = lastMoveTagSequence;
             Player = player;
             Floor = floor;
             HandSize = handSize;
@@ -963,7 +1028,37 @@ namespace StarCartel.Interaction
         /// </summary>
         public string Target { get; }
 
-        public ShieldPrompt(IReadOnlyList<string> chain, string status, bool actionIsCancelled, string source, string action, string target)
+        /// <summary>
+        /// The other player of the action, the one the decision bar shows: the player who acted when the viewer is its target,
+        /// the target who raised shields when the viewer is the player who acted.
+        /// </summary>
+        public PlayerId Counterpart { get; }
+
+        /// <summary>The action card as played; it shows beside the Counterpart's Comm Pod.</summary>
+        public Card PlayedCard { get; }
+
+        /// <summary>
+        /// The ids of the Planets the action would take, wherever they lie on the table: the one Planet of a Spy Satellite or
+        /// Planet Swap, every card of the Planet Group a System Invasion takes. Empty for an action that demands Crystals.
+        /// They glow red.
+        /// </summary>
+        public IReadOnlyCollection<int> TakenPlanets { get; }
+
+        /// <summary>The id of the Planet a Planet Swap would give the target, which glows teal; null for any other action.</summary>
+        public int? GivenPlanet { get; }
+
+        /// <summary>The bar's first line: who it is about and what: "VEX · PLANET SWAP", "ADA · SHIELDS RAISED".</summary>
+        public string BarTitle { get; }
+
+        /// <summary>
+        /// The bar's second line. At the first link what the action would do ("Your Centaurus ⇄ Vex's Lyra"), at every later
+        /// link the question for the viewer, which is <see cref="Status"/>.
+        /// </summary>
+        public string BarText { get; }
+
+        public ShieldPrompt(IReadOnlyList<string> chain, string status, bool actionIsCancelled, string source, string action, string target,
+            PlayerId counterpart = default, Card playedCard = null, IReadOnlyCollection<int> takenPlanets = null, int? givenPlanet = null,
+            string barTitle = null, string barText = null)
         {
             Source = source;
             Action = action;
@@ -971,6 +1066,12 @@ namespace StarCartel.Interaction
             Chain = chain;
             Status = status;
             ActionIsCancelled = actionIsCancelled;
+            Counterpart = counterpart;
+            PlayedCard = playedCard;
+            TakenPlanets = takenPlanets ?? new int[0];
+            GivenPlanet = givenPlanet;
+            BarTitle = barTitle ?? Source;
+            BarText = barText ?? Status;
         }
     }
 
@@ -983,6 +1084,8 @@ namespace StarCartel.Interaction
         public int CrystalsCollected => _summary.CrystalsCollected;
         public int PlanetsTaken => _summary.PlanetsTaken;
         public int ActionsBlocked => _summary.ActionsBlocked;
+        public int CompleteSystems => _summary.CompleteSystems;
+        public int VaultValue => _summary.VaultValue;
         public bool IsWinner { get; }
 
         public WinnerSummaryRow(GameSummaryRow summary, bool isWinner)

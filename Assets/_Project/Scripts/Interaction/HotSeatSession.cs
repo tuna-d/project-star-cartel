@@ -39,7 +39,8 @@ namespace StarCartel.Interaction
     /// is asked about an action against them, or about restoring their own when the Shield Chain comes back to them,
     /// whether or not they hold a Raise Shields, so the question never gives their hand away; without one, Raise Shields
     /// is shown but not enabled. Against a demand they choose the cards to pay with straight away, beside a Raise
-    /// Shields button; otherwise the Shields Window lets the action through on Continue or once <see cref="ShieldsWindowSeconds"/> of <see cref="TimePassed"/> have passed. AI
+    /// Shields button; otherwise the Shields Window waits for Raise Shields or Let it through, with no time limit unless the
+    /// Turn Timer is on, when it lets the action through after half the Turn Timer of <see cref="TimePassed"/>. AI
     /// Players answer on their own step. An action against every opponent asks each target in turn. A payer chooses
     /// the cards to pay with. A player who received a Planet is asked whether it goes on an Unassigned Rogue Planet. The events of each accepted command join a queue the
     /// screen plays, as the viewer may see them; every intent but speeding playback up is ignored until the screen
@@ -48,8 +49,8 @@ namespace StarCartel.Interaction
     /// </para>
     /// <para>
     /// With a Turn Timer, <see cref="TimePassed"/> counts each Human Player's turn down while they can act, a discard,
-    /// a received Planet and a payment on another player's turn each having their own time; when it runs out the session answers for
-    /// them. AI Players have no Turn Timer.
+    /// a received Planet and a payment on another player's turn each having their own time, and the Shields Window half the Turn
+    /// Timer; when it runs out the session answers for them. AI Players have no Turn Timer.
     /// </para>
     /// </remarks>
     public sealed class HotSeatSession
@@ -72,9 +73,6 @@ namespace StarCartel.Interaction
 
         /// <summary>The first of the AI Players' random streams; each seat's is this plus its index.</summary>
         private const ulong AIStreamBase = 1000UL;
-
-        /// <summary>How long the Shields Window stays open, in seconds of <see cref="TimePassed"/>, before the action goes through.</summary>
-        public const float ShieldsWindowSeconds = 8f;
 
         /// <summary>From how many seconds left the Turn Timer stands out on the screen.</summary>
         public const int TurnTimerWarningSeconds = 10;
@@ -123,6 +121,12 @@ namespace StarCartel.Interaction
         /// Action Summary shows before the Handoff Screen passes it on; null otherwise.
         /// </summary>
         private PlayerId? _answeredAtScreen;
+
+        /// <summary>
+        /// Whether <see cref="_answeredAtScreen"/> has seen their events play and now holds the screen until they close their
+        /// Action Summary (<see cref="CloseActionSummary"/>), so the Handoff Screen does not replace it unread.
+        /// </summary>
+        private bool _summaryHeld;
 
         /// <summary>The queue of events the screen is still to play, as the viewer may see them; input is locked until it is empty.</summary>
         private IReadOnlyList<GameEvent> _eventsToPlay;
@@ -178,7 +182,7 @@ namespace StarCartel.Interaction
         private readonly List<GameEvent>[] _seenEvents;
 
         /// <summary>The Last Move Tags of each player's played events, and how many events they were phrased from, so Refresh phrases again only when more have played.</summary>
-        private readonly (int Played, int Seen, IReadOnlyDictionary<PlayerId, string> Tags)[] _lastMoveTags;
+        private readonly (int Played, int Seen, IReadOnlyDictionary<PlayerId, SequencedTag> Tags)[] _lastMoveTags;
 
         /// <summary>Whether each player closed the Turn Recap of their current turn, by a click, its × or their first play; reset when their next turn starts.</summary>
         private readonly bool[] _recapClosed;
@@ -217,8 +221,14 @@ namespace StarCartel.Interaction
         /// <summary>The seconds the Tip showing has been up.</summary>
         private float _tipTime;
 
-        /// <summary>The seconds passed since the last accepted command, which the Shields Window counts while it is open.</summary>
+        /// <summary>The seconds the Shields Window has been open, counted only with a Turn Timer (see <see cref="ShieldsWindowLimit"/>).</summary>
         private float _shieldsWindowTime;
+
+        /// <summary>Whether the Shields Window was open at the last drawing of the screen model; a window opening starts its time again.</summary>
+        private bool _shieldsWindowOpen;
+
+        /// <summary>Whether the Pause menu is open (see <see cref="SetPaused"/>), which stops every clock of the session.</summary>
+        private bool _paused;
 
         /// <summary>The seconds of the Turn Timer the active player has used this turn.</summary>
         private float _turnTime;
@@ -229,6 +239,9 @@ namespace StarCartel.Interaction
 
         /// <summary>The seconds of the Turn Timer used since the last accepted command, by a discard or a decision on another player's turn.</summary>
         private float _decisionTime;
+
+        /// <summary>What the viewer holds on the Payment Sheet while GameCore still asks the payers ahead of them.</summary>
+        private readonly EarlyPaymentState _early = new EarlyPaymentState();
 
         /// <summary>
         /// The seconds the decision waiting now has on the Turn Timer, and whether they are the turn's own; null when no
@@ -379,7 +392,7 @@ namespace StarCartel.Interaction
             _autoSorts = new bool[game.PlayerCount];
             _moveLogs = Enumerable.Range(0, game.PlayerCount).Select(_ => new List<string>()).ToArray();
             _seenEvents = Enumerable.Range(0, game.PlayerCount).Select(_ => new List<GameEvent>()).ToArray();
-            _lastMoveTags = new (int, int, IReadOnlyDictionary<PlayerId, string>)[game.PlayerCount];
+            _lastMoveTags = new (int, int, IReadOnlyDictionary<PlayerId, SequencedTag>)[game.PlayerCount];
             _recapClosed = new bool[game.PlayerCount];
             _turnRecaps = new (int, TurnRecap)[game.PlayerCount];
             _eventsToPlay = NoEvents;
@@ -627,11 +640,16 @@ namespace StarCartel.Interaction
         public void Confirm()
         {
             if (!Screen.CanConfirm) return;
-            if (_step == Step.Confirming) Submit(CommandToConfirm);
+            if (_early.IsOpen)
+            {
+                // Not yet asked: the payment is locked in and made when GameCore asks the viewer.
+                _early.Locked = true;
+                _early.ShieldsHeld = false;
+                Refresh();
+            }
+            else if (_step == Step.Confirming) Submit(CommandToConfirm);
             else if (_moves.Discard != null) Submit(new DiscardCards(Screen.Viewer, _chosen.ToArray()));
-            else if (_moves.Payment != null) Submit(new PayDebt(Screen.Viewer, _chosen.ToArray()));
-            else if (_moves.PaymentOnDecline != null)
-                Submit(new DeclineShields(Screen.Viewer), new PayDebt(Screen.Viewer, _chosen.ToArray()));
+            else if (_moves.Payment != null || _moves.PaymentOnDecline != null) Submit(PayCommands(Screen.Viewer, _chosen.ToArray()));
         }
 
         /// <summary>
@@ -658,6 +676,15 @@ namespace StarCartel.Interaction
         /// </summary>
         public void RaiseShields()
         {
+            if (_early.IsOpen)
+            {
+                // Not yet asked: Raise Shields is chosen, or taken back, and played when GameCore asks the viewer. It replaces a locked payment.
+                if (_early.LockedByTimer || Screen.View.Hand.All(c => c.Definition.ActionType != ActionType.RaiseShields)) return;
+                _early.ShieldsHeld = !_early.ShieldsHeld;
+                if (_early.ShieldsHeld) _early.Locked = false;
+                Refresh();
+                return;
+            }
             // Every Raise Shields in hand is alike, so the first will do.
             if (Screen.CanRaiseShields) Submit(_moves.Commands.OfType<PlayRaiseShields>().First());
         }
@@ -708,7 +735,7 @@ namespace StarCartel.Interaction
         /// </summary>
         public void ToggleCard(int cardId)
         {
-            if (Choosable == null || Choosable.All(c => c.InstanceId != cardId)) return;
+            if (Choosable == null || Choosable.All(c => c.InstanceId != cardId) || _early.IsOpen && _early.Locked) return;
             if (!_chosen.Remove(cardId)) _chosen.Add(cardId);
             Refresh();
         }
@@ -719,6 +746,14 @@ namespace StarCartel.Interaction
         /// </summary>
         public void UnchooseAll()
         {
+            if (_early.IsOpen && _early.HoldsChoice)
+            {
+                // Undo takes back what is held first, the picks stay; the next Undo takes the picks back. A payment the time ran out for stands.
+                if (_early.LockedByTimer) return;
+                _early.ForgetHeld();
+                Refresh();
+                return;
+            }
             if (Choosable == null || _chosen.Count == 0) return;
             _chosen.Clear();
             Refresh();
@@ -861,29 +896,31 @@ namespace StarCartel.Interaction
 
         /// <summary>
         /// <paramref name="seconds"/> of real time passed. The Unity layer reports it every frame, in unscaled time, while
-        /// the Pause menu is closed and no Handoff Screen waits. Counts the Shields Window down, and lets the action
-        /// through once it is over; counts the Turn Timer down while the Human Player it times can act, and once it has
-        /// run out answers for them (see <see cref="TimeRanOut"/>). Ignored while neither counts.
+        /// no Handoff Screen waits. With a Turn Timer it counts the Shields Window down, while the window is open and
+        /// nothing plays over it, and lets the action through once half the Turn Timer is over; without one the window
+        /// has no time limit. Counts the Turn Timer down while the Human Player it times can act, and once it has run out
+        /// answers for them (see <see cref="TimeRanOut"/>). Ignored while the game is paused (see <see cref="SetPaused"/>)
+        /// and while nothing counts.
         /// </summary>
         public void TimePassed(float seconds)
         {
-            if (seconds <= 0f) return;
+            if (seconds <= 0f || _paused) return;
             if (_tip != null)
             {
                 _tipTime += seconds;
                 if (_tipTime >= TipSeconds) DismissTip();
             }
-            var shieldsWindow = Screen.ShieldsWindowTimeLeft != null;
+            var shieldsWindow = _shieldsWindowOpen && ShieldsWindowLimit != null;
             if (shieldsWindow)
             {
                 _shieldsWindowTime += seconds;
-                if (_shieldsWindowTime >= ShieldsWindowSeconds)
+                if (_shieldsWindowTime >= ShieldsWindowLimit.Value)
                 {
                     Submit(new DeclineShields(Screen.Viewer));
                     return;
                 }
             }
-            if (_moves != null && _timed is { } timed)
+            if ((_moves != null || _early.IsOpen) && _timed is { } timed)
             {
                 if (timed.Turn) _turnTime += seconds;
                 else _decisionTime += seconds;
@@ -899,6 +936,19 @@ namespace StarCartel.Interaction
         }
 
         /// <summary>
+        /// The Pause menu opened or closed. While it is open no time passes for the session: the Shields Window, the Turn
+        /// Timer and the Tip it shows all stand still. Reporting the state it already has changes nothing.
+        /// </summary>
+        public void SetPaused(bool paused) => _paused = paused;
+
+        /// <summary>
+        /// How long the Shields Window lasts, in seconds of <see cref="TimePassed"/>: half the Turn Timer, the same share as a
+        /// payment owed on another player's turn. Null without a Turn Timer, and in a Tutorial Game: the window then has no
+        /// time limit and waits for the player's answer.
+        /// </summary>
+        private float? ShieldsWindowLimit => _turnTimer > 0 && _tutorial == null ? HalfTurnTimer : (float?)null;
+
+        /// <summary>
         /// The next fixed move of the Tutorial Game's opponent, chosen from what is legal now; null in a real game and when
         /// the script has no move left or leaves this one to the AI Player.
         /// </summary>
@@ -908,6 +958,9 @@ namespace StarCartel.Interaction
             var move = _tutorial.OpponentMoves[_scriptedOpponentMoves++];
             return move(_game.LegalMoves());
         }
+
+        /// <summary>The share of the Turn Timer a decision owed on another player's turn has: a payment, a received Planet and the Shields Window.</summary>
+        private float HalfTurnTimer => _turnTimer / 2f;
 
         private float TimeUsed((float Limit, bool Turn) timed) => timed.Turn ? _turnTime : _decisionTime;
 
@@ -924,11 +977,20 @@ namespace StarCartel.Interaction
         private void TimeRanOut()
         {
             var player = Screen.Viewer;
+            if (_early.IsOpen)
+            {
+                // Not yet asked: the Auto-Pick payment is locked in, and made, with its note, when GameCore asks the viewer.
+                _chosen.Clear();
+                _chosen.AddRange(AutoPickedCards(_early.Choice));
+                _early.Locked = _early.LockedByTimer = true;
+                _early.ShieldsHeld = false;
+                Refresh();
+                return;
+            }
             if (_moves.Discard is DiscardChoice discard)
                 Submit(new DiscardCards(player, Ids(Screen.Hand.Skip(Screen.Hand.Count - discard.Count))));
-            else if (_moves.Payment is PaymentChoice payment) SubmitTimedOutPayment(new PayDebt(player, AutoPickedCards(payment)));
-            else if (_moves.PaymentOnDecline is PaymentChoice onDecline)
-                SubmitTimedOutPayment(new DeclineShields(player), new PayDebt(player, AutoPickedCards(onDecline)));
+            else if ((_moves.Payment ?? _moves.PaymentOnDecline) is PaymentChoice payment)
+                SubmitTimedOutPayment(PayCommands(player, AutoPickedCards(payment)));
             else if (_game.PendingDecision is ShieldDecision) Submit(new DeclineShields(player));
             else if (_game.PendingDecision is RoguePlanetDecision) Submit(new PlaceReceivedPlanet(player, false));
             else Submit(new EndTurn(player, forced: true));
@@ -956,20 +1018,39 @@ namespace StarCartel.Interaction
         /// </summary>
         private (float Limit, bool Turn)? Timed(bool hidden)
         {
-            if (_turnTimer == 0 || hidden || _game.Outcome != null || IsAI(Decider)) return null;
+            if (_turnTimer == 0 || hidden || _game.Outcome != null) return null;
+            // The sheet opened early counts the payment time from when it opened until Pay locks the payment, whoever GameCore asks meanwhile.
+            if (_early.IsOpen) return _early.Locked ? ((float, bool)?)null : (HalfTurnTimer, false);
+            if (IsAI(Decider)) return null;
             var decision = _game.PendingDecision;
             if (decision is DiscardDecision || (decision is RoguePlanetDecision && Decider == _game.ActivePlayer)) return (_turnTimer, false);
             if (Decider == _game.ActivePlayer) return (_turnTimer, true);
             if (decision is ShieldDecision && (_moves ?? _game.LegalMoves()).PaymentOnDecline == null) return null;
-            return (_turnTimer / 2f, false);
+            return (HalfTurnTimer, false);
         }
 
         /// <summary>The screen finished playing <see cref="ScreenModel.EventsToPlay"/>, which unlocks input. Ignored when nothing plays.</summary>
         public void PlaybackFinished()
         {
             if (_eventsToPlay.Count == 0) return;
+            // The Unity layer offers the summaries of these events right before it reports them played, in the same frame: the
+            // next player's Handoff Screen would clear them unread, so the viewer who answered keeps the screen until they close them.
+            var holdsScreen = _answeredAtScreen != null && SummariesToPlay(Viewer).Count > 0;
             _eventsToPlay = NoEvents;
             _alertsToPlay.Clear();
+            if (holdsScreen) _summaryHeld = true;
+            else _answeredAtScreen = null;
+            Refresh();
+        }
+
+        /// <summary>
+        /// The player who let a steal, swap or invasion through closes the Action Summary of it, and the screen goes on to the
+        /// next player's Handoff Screen. Ignored unless <see cref="ScreenModel.HoldsForActionSummary"/> and the events have played.
+        /// </summary>
+        public void CloseActionSummary()
+        {
+            if (!_summaryHeld) return;
+            _summaryHeld = false;
             _answeredAtScreen = null;
             Refresh();
         }
@@ -1038,9 +1119,12 @@ namespace StarCartel.Interaction
             }
             if (events.Count > 0)
             {
-                _chosen.Clear();
-                _shieldsWindowTime = 0f;
-                _decisionTime = 0f;
+                // A payment of a payer ahead of the viewer leaves what the viewer chose on the sheet, and the time it has taken, alone.
+                if (!_early.IsOpen)
+                {
+                    _chosen.Clear();
+                    _decisionTime = 0f;
+                }
                 if (events.OfType<TurnStarted>().Any()) _turnTime = 0f;
                 Show(events);
             }
@@ -1131,22 +1215,22 @@ namespace StarCartel.Interaction
         /// The Last Move Tag of each player as <paramref name="viewer"/> sees it, from the events that have played on their
         /// screen: the events still to play, the last ones of what they may see, join once they have played (as the Move Log does).
         /// </summary>
-        private IReadOnlyDictionary<PlayerId, string> LastMoveTagsFor(PlayerId viewer)
+        private IReadOnlyDictionary<PlayerId, SequencedTag> LastMoveTagsFor(PlayerId viewer)
         {
             var seen = _seenEvents[viewer.Index];
             var played = Math.Max(0, seen.Count - _eventsToPlay.Count);
             var cached = _lastMoveTags[viewer.Index];
             if (cached.Tags != null && cached.Played == played && cached.Seen == seen.Count) return cached.Tags;
 
-            var tags = new MovePhrasing(Spectating ? (PlayerId?)null : viewer, _names).LastMoveTags(seen, played);
+            var tags = new MovePhrasing(Spectating ? (PlayerId?)null : viewer, _names).LastMoveTagsWithSequence(seen, played);
             _lastMoveTags[viewer.Index] = (played, seen.Count, tags);
             return tags;
         }
 
         /// <summary>
-        /// The Turn Recap of <paramref name="viewer"/>: the opponents' moves among the events that have played since the viewer's
+        /// The Turn Recap of <paramref name="viewer"/>: the opponents' moves and reshuffles that have played since the viewer's
         /// previous turn ended (or since the game started), once the viewer's turn has started and until they close it or
-        /// play. Null when none moved, with the Action Summary setting off, in the Spectator View and in a Tutorial Game.
+        /// play. Null when there are no entries, with the Action Summary setting off, in the Spectator View and in a Tutorial Game.
         /// </summary>
         private TurnRecap TurnRecapFor(PlayerId viewer)
         {
@@ -1164,7 +1248,7 @@ namespace StarCartel.Interaction
                 if (seen[i] is TurnEnded ended && ended.Player == viewer) since = i + 1;
             var slice = seen.Skip(since).Take(played - since).ToArray();
             var turnStarted = slice.OfType<TurnStarted>().Any(e => e.Player == viewer);
-            var recap = turnStarted ? TurnRecap.Of(new MovePhrasing(viewer, _names, _payments.IsTimedOut).MovesOf(slice), viewer) : null;
+            var recap = turnStarted ? TurnRecap.Of(new MovePhrasing(viewer, _names, _payments.IsTimedOut).RecapEntries(slice), viewer) : null;
             _turnRecaps[viewer.Index] = (played, recap);
             return recap;
         }
@@ -1359,9 +1443,8 @@ namespace StarCartel.Interaction
                     break;
                 case ActionType.GalacticGala:
                     // Like Bounty and the Tax Levies, it asks to confirm before it charges anyone.
-                    var gala = Crystals.Format(CoreInfo.GalacticGalaAmount);
-                    options.AddRange(actions.Select(p => new MenuEntry($"Charge every opponent {gala}",
-                        new[] { Target.Confirm(p, $"Charge every other player {gala}") })));
+                    var gala = $"Charge every opponent {Crystals.Format(CoreInfo.GalacticGalaAmount)}";
+                    options.AddRange(actions.Select(p => new MenuEntry(gala, new[] { Target.Confirm(p, gala) })));
                     break;
                 case ActionType.Bounty when actions.Count > 0:
                     var amount = Crystals.Format(CoreInfo.BountyAmount);
@@ -1571,9 +1654,10 @@ namespace StarCartel.Interaction
 
         /// <summary>
         /// The payment the viewer chooses the cards for: the one they owe, or the one letting a demand through leads to
-        /// while they can still raise shields against it instead. Null without either.
+        /// while they can still raise shields against it instead; while the payers ahead of them are asked, the one they prepare on the
+        /// Payment Sheet (<see cref="EarlyPaymentState.Choice"/>). Null without any.
         /// </summary>
-        private PaymentChoice PaymentToMake => _moves?.Payment ?? _moves?.PaymentOnDecline;
+        private PaymentChoice PaymentToMake => _moves?.Payment ?? _moves?.PaymentOnDecline ?? _early.Choice;
 
         /// <summary>
         /// Whether the Shields Window is open: the Human Player at the screen answers an action in a Shield Chain, and
@@ -1732,11 +1816,12 @@ namespace StarCartel.Interaction
             var waitingOnAI = WaitingOnAI;
             var playing = _eventsToPlay.Count > 0;
             var tutorialComplete = TutorialIsComplete;
-            var inputLocked = playing || waitingOnAI != null || tutorialComplete;
+            var inputLocked = playing || waitingOnAI != null || tutorialComplete || _summaryHeld;
             var aiStepDue = waitingOnAI != null && !hidden && !playing && !tutorialComplete;
             var aiThinking = _aiThinking = _aiThinking && aiStepDue;
             // Only the Human Player a decision waits on has moves, and only they see the game.
             _moves = inputLocked || hidden ? null : OpenMoves(_game.LegalMoves());
+            _early.Choice = hidden ? null : EarlyPaymentOf(viewer, waitingOnAI != null, playing);
             var winningHint = WinningHint.Of(view, viewer, hidden ? NoHandCards : view.Hand, _moves);
             // An AI Player's decision is theirs to answer: the viewer gets no panel for it.
             var decision = hidden || waitingOnAI != null || _answeredAtScreen != null ? null : view.PendingDecision;
@@ -1749,11 +1834,15 @@ namespace StarCartel.Interaction
             var cardsToPlayFirst = _moves != null ? _game.CardsToPlayBeforeEndingTurn(viewer) : 0;
             var endTurnBlocked = cardsToPlayFirst > 0;
             var shieldsWindow = ShieldsWindowOpen;
+            // A window that opens starts its time from nothing: nothing counted while the events leading to it played or a Handoff Screen waited.
+            if (shieldsWindow && !_shieldsWindowOpen) _shieldsWindowTime = 0f;
+            _shieldsWindowOpen = shieldsWindow;
+            var shieldsWindowLimit = shieldsWindow ? ShieldsWindowLimit : null;
             var canRaiseShields = _moves != null && _moves.Commands.OfType<PlayRaiseShields>().Any();
             var shield = decision as ShieldDecision;
             var canConfirm = _step == Step.Confirming
                 || (discard != null && _chosen.Count == discard.Count)
-                || (payment != null && payment.Accepts(ChosenCards));
+                || (payment != null && !(_early.IsOpen && _early.Locked) && payment.Accepts(ChosenCards));
             var choosing = _step == Step.ChoosingTarget;
             var targetCards = TargetCards;
             var systems = choosing ? _targets.Where(t => t.System != null).Select(t => t.System.Value).ToArray()
@@ -1767,6 +1856,7 @@ namespace StarCartel.Interaction
             _timed = Timed(hidden || _answeredAtScreen != null);
             var tip = TipToShow(view, viewer, hidden, playing, shieldsWindow, payment != null);
 
+            var summaries = hidden ? null : SummariesToPlay(viewer);
             var ledgersToPlay = hidden ? null : _payments.LedgersOf(_eventsToPlay);
             var openLedger = _payments.Open(viewer, payment != null ? ChosenCards : NoHandCards);
             var received = hidden ? NoReceived : ReceivedBy(viewer, ledgersToPlay, openLedger);
@@ -1804,7 +1894,7 @@ namespace StarCartel.Interaction
                     : Prompt(view),
                 PanelFor(decision, _moves),
                 decision == null ? null : PanelText(view),
-                shieldsWindow && _tutorial == null ? ShieldsWindowSeconds - _shieldsWindowTime : (float?)null,
+                shieldsWindowLimit - _shieldsWindowTime,
                 _timed is { } timed ? SecondsLeft(timed) : (int?)null,
                 _eventsToPlay, playing && _speedUpHeld && _game.Outcome?.Ending != GameEnding.ThreeCompleteSystems
                     ? PlaybackSpeed.Fast : PlaybackSpeed.Normal, hidden, inputLocked, _rejection,
@@ -1837,7 +1927,7 @@ namespace StarCartel.Interaction
                 confirmationOutcome: ConfirmationOutcome(view),
                 confirmLabel: BountyAgainstNothing(view) ? "CHARGE ANYWAY" : DualMoveToConfirm(view) != null ? "MOVE" : "CONFIRM",
                 confirmationGroups: ConfirmationGroups(view),
-                summariesToPlay: hidden ? null : SummariesToPlay(viewer),
+                summariesToPlay: summaries,
                 matchPointAlerts: hidden ? null : _alertsToPlay.ToArray(),
                 aiStepInstant: aiStepDue && !aiThinking && (_speedUpHeld || _game.LegalMoves().HasSingleOption),
                 tip: tip,
@@ -1848,8 +1938,13 @@ namespace StarCartel.Interaction
                 raiseShieldsDisabledReason: RaiseShieldsDisabledReason(view, shield, canRaiseShields),
                 playerPaymentOffers: choosing && !hidden ? PlayerPaymentOffers(view) : null,
                 turnRecap: hidden ? null : TurnRecapFor(viewer),
-                coachRefusals: _coachRefusals);
+                coachRefusals: _coachRefusals,
+                holdsForActionSummary: _summaryHeld || (_answeredAtScreen != null && summaries?.Count > 0),
+                shieldsWindowTimeLimit: shieldsWindowLimit,
+                earlyPayment: !_early.IsOpen ? null : new EarlyPayment(_early.Locked, _early.LockedByTimer, _early.ShieldsHeld,
+                    view.Hand.Any(c => c.Definition.ActionType == ActionType.RaiseShields), _payments.AskedNow));
 
+            MakeHeldChoice();
             EndTurnIfNothingElseLeft();
         }
 
@@ -1903,6 +1998,52 @@ namespace StarCartel.Interaction
         }
 
         /// <summary>
+        /// The payment the viewer prepares on the Payment Sheet while GameCore still asks the payers ahead of them: what they owe the open
+        /// demand and the cards they may pay with. Null when they owe it already and GameCore asks them now, when they are not among those
+        /// still waiting, when they have nothing to pay with, and when no Human Player has the screen to pay on (a Tutorial Game, the
+        /// Spectator View, a held Action Summary). Forgets what was held for a demand that is over.
+        /// The sheet that is open stays open, with what was chosen on it and the time it has run, while the payments of the payers
+        /// ahead play (<paramref name="playing"/>), even the one right before the viewer's own turn to pay; one not open yet waits for
+        /// the events that played the charge to finish.
+        /// </summary>
+        private PaymentChoice EarlyPaymentOf(PlayerId viewer, bool waitingOnAI, bool playing)
+        {
+            var demand = _payments.OpenDemand ?? 0;
+            if (demand != _early.Demand) _early.Begin(demand);
+            var payerAheadPlaying = playing && _payments.AskedNow == viewer;
+            if (!(waitingOnAI || payerAheadPlaying) || Spectating || IsAI(viewer) || _tutorial != null || _summaryHeld || _answeredAtScreen != null
+                || _game.Outcome != null || (playing && !_early.Opened))
+                return null;
+            var owed = payerAheadPlaying ? _payments.OwedWhenAsked(viewer) : _payments.OwedWhileWaiting(viewer);
+            if (owed == null || _game.PayableCards(viewer).Count == 0) return null;
+            _early.Opened = true;
+            return _game.PaymentChoiceFor(viewer, owed.Value);
+        }
+
+        /// <summary>
+        /// Once GameCore asks the viewer to pay, makes what they held on the Payment Sheet: the Raise Shields they chose, or the payment
+        /// they locked in (with the note of a payment the Turn Timer made when it ran out). What cannot be made as it was held, because the
+        /// card or the amount changed, is dropped and left to the viewer.
+        /// </summary>
+        private void MakeHeldChoice()
+        {
+            if (!_early.HoldsChoice) return;
+            if (_moves == null || (_moves.Payment ?? _moves.PaymentOnDecline) is not PaymentChoice payment) return;
+            var viewer = Screen.Viewer;
+            var raise = _early.ShieldsHeld ? _moves.Commands.OfType<PlayRaiseShields>().FirstOrDefault() : null;
+            var pay = _early.Locked && payment.Accepts(ChosenCards) ? _early.LockedByTimer : (bool?)null;
+            _early.ForgetHeld();
+            if (raise != null) Submit(raise);
+            else if (pay == true) SubmitTimedOutPayment(PayCommands(viewer, _chosen.ToArray()));
+            else if (pay == false) Submit(PayCommands(viewer, _chosen.ToArray()));
+        }
+
+        /// <summary>What paying with <paramref name="cards"/> submits: the payment, after letting the demand through when it is still to be answered.</summary>
+        private Command[] PayCommands(PlayerId payer, int[] cards) => _moves.Payment != null
+            ? new Command[] { new PayDebt(payer, cards) }
+            : new Command[] { new DeclineShields(payer), new PayDebt(payer, cards) };
+
+        /// <summary>
         /// With <see cref="AutoEndTurn"/> on, ends the turn of the Human Player at the screen when ending it is their only
         /// legal move. Their moves are null while events play, the game is hidden or an AI Player decides, so the turn
         /// ends once the last play has played, and the turn passed on never ends again here at once.
@@ -1935,20 +2076,24 @@ namespace StarCartel.Interaction
         /// <summary>
         /// Every opponent's Table in <paramref name="view"/>, in turn order from the player after its viewer.
         /// </summary>
-        private static IReadOnlyList<OpponentTable> OpponentTables(PlayerView view, IReadOnlyDictionary<PlayerId, string> lastMoveTags)
+        private static IReadOnlyList<OpponentTable> OpponentTables(PlayerView view,
+            IReadOnlyDictionary<PlayerId, SequencedTag> lastMoveTags)
         {
             var count = view.Tables.Count;
             return Enumerable.Range(1, count - 1)
                 .Select(i => new PlayerId((view.Viewer.Index + i) % count))
-                .Select(player => new OpponentTable(player,
-                    FloorColumn.Of(view, player),
-                    view.OpponentHandSizes[player],
-                    view.VaultValue(player),
-                    view.Vaults[player].OrderByDescending(c => c.Definition.CashValue).ToArray(),
-                    view.CountedCompleteSystems(player).Count,
-                    player == view.ActivePlayer ? view.PlaysLeft : (int?)null,
-                    player == view.NextPlayer,
-                    lastMoveTags.TryGetValue(player, out var lastMoveTag) ? lastMoveTag : null))
+                .Select(player =>
+                {
+                    var hasTag = lastMoveTags.TryGetValue(player, out var tag);
+                    return new OpponentTable(player,
+                        FloorColumn.Of(view, player),
+                        view.OpponentHandSizes[player],
+                        view.VaultValue(player),
+                        view.Vaults[player].OrderByDescending(c => c.Definition.CashValue).ToArray(),
+                        view.CountedCompleteSystems(player).Count,
+                        player == view.ActivePlayer ? view.PlaysLeft : (int?)null,
+                        player == view.NextPlayer, tag.Text, hasTag ? tag.Sequence : (int?)null);
+                })
                 .ToArray();
         }
 
@@ -1979,21 +2124,20 @@ namespace StarCartel.Interaction
             var outcome = _game.Outcome;
             if (outcome == null) return null;
             var completeSystems = outcome.Winners.ToDictionary(p => p, view.CountedCompleteSystems);
+            var summary = _game.Summary.Select(row => new WinnerSummaryRow(row, outcome.Winners.Contains(row.Player))).ToArray();
             return new WinnerScreen(outcome.Winners, outcome.Ending, Prompts.Result(outcome, _names),
-                WinnerNote(view, outcome, completeSystems), completeSystems,
-                _game.Summary.Select(row => new WinnerSummaryRow(row, outcome.Winners.Contains(row.Player))).ToArray(), _winningMove);
+                WinnerNote(outcome, summary[outcome.Winners[0].Index]), completeSystems, summary, _winningMove);
         }
 
         /// <summary>The line under the winner screen's heading (see <see cref="WinnerScreen.Note"/>).</summary>
-        private static string WinnerNote(PlayerView view, GameOutcome outcome,
-            IReadOnlyDictionary<PlayerId, IReadOnlyList<PlanetGroup>> completeSystems)
+        private string WinnerNote(GameOutcome outcome, WinnerSummaryRow winner)
         {
-            var winner = outcome.Winners[0];
-            var systems = completeSystems[winner].Count;
+            var systems = winner.CompleteSystems;
             var count = systems == 1 ? "1 Complete System" : $"{systems} Complete Systems";
             if (outcome.Ending == GameEnding.ThreeCompleteSystems) return $"with {count}";
+            if (outcome.WonByVault) return $"Tied on {count}; {_names[winner.Player.Index]} had the larger Vault";
             // Every winner of a Tie holds as many Complete Systems and as much in the Vault.
-            return $"The cards ran out: {count} and {Crystals.Format(view.VaultValue(winner))} in the Vault{(outcome.IsTie ? " each" : "")}";
+            return $"The cards ran out: {count} and {Crystals.Format(winner.VaultValue)} in the Vault{(outcome.IsTie ? " each" : "")}";
         }
 
         private static string RaiseShieldsDisabledReason(PlayerView view, ShieldDecision shield, bool canRaiseShields)
@@ -2010,6 +2154,9 @@ namespace StarCartel.Interaction
         /// </summary>
         private IReadOnlyCollection<int> UsableSpecialCards(PlayerView view, bool canRaiseShields)
         {
+            // The sheet open before the viewer is asked takes a Raise Shields from the hand, held until they are.
+            if (_early.IsOpen)
+                return _early.LockedByTimer ? NoCards : view.Hand.Where(c => c.Definition.ActionType == ActionType.RaiseShields).Select(c => c.InstanceId).ToArray();
             if (_moves == null) return NoCards;
             var usable = new List<int>();
             if (canRaiseShields)
@@ -2022,6 +2169,7 @@ namespace StarCartel.Interaction
 
         private IReadOnlyCollection<int> SelectableCards(PlayerView view)
         {
+            if (_early.IsOpen) return _early.Locked ? NoCards : _early.Choice.Cards.Select(c => c.InstanceId).ToArray();
             if (_moves == null) return NoCards;
             if (Choosable != null) return Choosable.Select(c => c.InstanceId).ToArray();
             if (_picks.Length > 0) return TargetCards.Concat(TargetedCards).ToArray();
@@ -2347,7 +2495,43 @@ namespace StarCartel.Interaction
                 status = $"{_names[action.Player.Index]} {play}, so {WhatItTakes(view, action)} unless you raise shields.";
             }
             var source = answeringTarget ? $"Incoming · {_names[action.Player.Index]}" : $"Shields raised · {_names[action.Target.Index]}";
-            return new ShieldPrompt(chain, status, shield.ActionIsCancelled, source, ActionName(action), AimedAt(view, shield));
+            var counterpart = answeringTarget ? action.Player : action.Target;
+            var title = answeringTarget
+                ? $"{_names[action.Player.Index]} · {card}".ToUpperInvariant()
+                : $"{_names[action.Target.Index]} · shields raised".ToUpperInvariant();
+            var text = answeringTarget && chain.Length == 0 ? FirstLinkText(view, action) : status;
+            return new ShieldPrompt(chain, status, shield.ActionIsCancelled, source, ActionName(action), AimedAt(view, shield),
+                counterpart, action.Card, PlanetsTaken(view, action), action.GivenPlanet?.InstanceId, title, text);
+        }
+
+        /// <summary>The ids of the cards <paramref name="action"/> would take: its Planet, or the whole Planet Group of a System Invasion.</summary>
+        private static IReadOnlyCollection<int> PlanetsTaken(PlayerView view, TargetedAction action)
+        {
+            if (action.Planet == null) return new int[0];
+            if (action.Card.Definition.ActionType != ActionType.SystemInvasion) return new[] { action.Planet.InstanceId };
+            var group = Locate(view, action.Planet.InstanceId).Group;
+            return group.Cards.Concat(group.AddOns).Select(c => c.InstanceId).ToArray();
+        }
+
+        /// <summary>A Planet as the decision bar names it: its Star System ("Centaurus"), "Cygnus/Lyra" for a Dual Planet, "Rogue Planet".</summary>
+        private static string ShortPlanet(CardDefinition planet) =>
+            planet.Kind == CardKind.RoguePlanet ? "Rogue Planet"
+            : string.Join("/", planet.Systems.Select(s => StarSystems.Get(s).Name));
+
+        /// <summary>What the action would do, in a line for the decision bar of the first link of a Shield Chain, as the target reads it.</summary>
+        private string FirstLinkText(PlayerView view, TargetedAction action)
+        {
+            var actor = _names[action.Player.Index];
+            if (action.Planet == null) return $"{actor} charges you {Crystals.Format(action.Amount)}";
+            switch (action.Card.Definition.ActionType)
+            {
+                case ActionType.PlanetSwap:
+                    return $"Your {ShortPlanet(action.Planet.Definition)} ⇄ {actor}'s {ShortPlanet(action.GivenPlanet.Definition)}";
+                case ActionType.SystemInvasion:
+                    return $"{actor} takes your Complete System {StarSystems.Get(Locate(view, action.Planet.InstanceId).Group.System).Name}";
+                default:
+                    return $"{actor} takes your {ShortPlanet(action.Planet.Definition)}";
+            }
         }
 
         /// <summary>The status line while the confirm bar asks the question: "Confirm the Tax Levy", "Confirm the Galactic Gala".</summary>
@@ -2415,6 +2599,48 @@ namespace StarCartel.Interaction
                 case ShieldDecision _: return DecisionPanel.Shields;
                 case RoguePlanetDecision _: return DecisionPanel.RoguePlanet;
                 default: return DecisionPanel.None;
+            }
+        }
+
+        /// <summary>
+        /// What the viewer holds on the Payment Sheet while GameCore still asks the payers ahead of them: the payment they prepare, and what
+        /// they chose on the sheet, kept until GameCore asks them (see <see cref="EarlyPayment"/>).
+        /// </summary>
+        private sealed class EarlyPaymentState
+        {
+            /// <summary>The cards the viewer may pay with and what they owe; set at each drawing of the screen, null when the sheet is not open for them.</summary>
+            public PaymentChoice Choice { get; set; }
+
+            /// <summary>Whether the sheet is open: the viewer pays before GameCore asks them.</summary>
+            public bool IsOpen => Choice != null;
+
+            /// <summary>Whether Pay locked the picks in: they are paid when GameCore asks the viewer.</summary>
+            public bool Locked { get; set; }
+
+            /// <summary>Whether the lock was made by the Turn Timer running out (an Auto-Pick payment, which cannot be undone).</summary>
+            public bool LockedByTimer { get; set; }
+
+            /// <summary>Whether Raise Shields was chosen on the sheet: it is played when GameCore asks the viewer.</summary>
+            public bool ShieldsHeld { get; set; }
+
+            /// <summary>The demand what is held belongs to (see <see cref="PaymentBreakdown.OpenDemand"/>); 0 for none.</summary>
+            public int Demand { get; private set; }
+
+            /// <summary>Whether the sheet has been open for <see cref="Demand"/>: it stays open while payments play, unlike a sheet not opened yet.</summary>
+            public bool Opened { get; set; }
+
+            /// <summary>Whether a payment is locked in or a Raise Shields is held.</summary>
+            public bool HoldsChoice => Locked || ShieldsHeld;
+
+            /// <summary>Takes back what is held, the picks stay.</summary>
+            public void ForgetHeld() => Locked = LockedByTimer = ShieldsHeld = false;
+
+            /// <summary>Starts over for <paramref name="demand"/>: nothing is held, and its sheet has not been open.</summary>
+            public void Begin(int demand)
+            {
+                Demand = demand;
+                Opened = false;
+                ForgetHeld();
             }
         }
 
@@ -2531,7 +2757,7 @@ namespace StarCartel.Interaction
             public static Target ToUnassigned(Command command, string label) =>
                 new Target(null, null, null, command, label) { Unassigned = true };
 
-            /// <summary>The play to confirm as it stands, read as <paramref name="label"/>, such as "Charge every other player 2 Cr".</summary>
+            /// <summary>The play to confirm as it stands, read as <paramref name="label"/>, such as "Charge every opponent 2 Cr".</summary>
             public static Target Confirm(Command command, string label) => new Target(null, null, null, command, label);
 
             /// <summary>A player, the play read as <paramref name="label"/>, such as "Charge Player 2 5 Cr".</summary>

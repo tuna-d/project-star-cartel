@@ -92,7 +92,7 @@ namespace StarCartel.Tests
             GameAssert.Accepted(game, new PlaySpySatellite(P0, InHand(game, P0, SpySatellite).InstanceId, orion));
             var session = Start(game, new TipBook());
 
-            Assert.IsNotNull(session.Screen.ShieldsWindowTimeLeft);
+            Assert.AreEqual(DecisionPanel.Shields, session.Screen.Panel);
             Assert.AreEqual(Tip.ShieldsWindow, session.Screen.Tip);
         }
 

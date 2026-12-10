@@ -6,8 +6,8 @@ using UnityEngine.UI;
 namespace StarCartel.Presentation
 {
     /// <summary>
-    /// The HAND button while the viewer pays: the hand stays below the screen so the Table tray keeps its room, and the button at the
-    /// bottom raises the whole hand over the tray, dimming the tray and the Payment Ledger behind it. The button again, Esc, a click on
+    /// The HAND button while the viewer pays: the hand stays below the screen so the Payment Sheet keeps its room, and the button in the
+    /// sheet's footer raises the whole hand over the sheet, dimming it. The button again, Esc, a click on
     /// the dimmed area or playing Raise Shields lowers it; choosing a Table card to pay with needs it lowered. The hand starts lowered at
     /// every new payment. Whether the hand is raised is this screen's own state (like a Comm Pod's drawer): the session knows nothing
     /// of it, only which hand cards can be played right then and whether one is in hand (the button glows with it).
@@ -96,10 +96,12 @@ namespace StarCartel.Presentation
             _handButton.transform.Find(HandButtonFrameName).GetComponent<Image>().color = lit ? Tokens.Colors.Accent : HandButtonPlainBorder;
             label.color = lit ? Tokens.Colors.Accent : Tokens.Colors.Text;
             var rect = (RectTransform)_handButton.transform;
+            var glowRect = _handButtonGlow.rectTransform;
+            // It lies in its slot of the Payment Sheet's footer; without a sheet (a test's bare screen) at the screen's bottom centre.
+            if (PlaceHandButtonInSheet(rect, glowRect)) return;
             rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0f);
             rect.sizeDelta = new Vector2(Mathf.Max(HandButtonMinWidth, label.GetPreferredValues(label.text).x + 2f * ButtonPadding), GameAreas.HandButtonHeight);
             rect.anchoredPosition = new Vector2(0f, GameAreas.HandButtonBottom);
-            var glowRect = _handButtonGlow.rectTransform;
             glowRect.anchorMin = glowRect.anchorMax = glowRect.pivot = new Vector2(0.5f, 0f);
             glowRect.sizeDelta = rect.sizeDelta + 2f * HandButtonGlowReach * Vector2.one;
             glowRect.anchoredPosition = new Vector2(0f, GameAreas.HandButtonBottom - HandButtonGlowReach);

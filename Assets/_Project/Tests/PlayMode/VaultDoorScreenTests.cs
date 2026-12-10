@@ -25,13 +25,13 @@ namespace StarCartel.Tests
         }
 
         /// <summary>
-        /// While the viewer pays in portrait the Table tray takes the whole screen under the Ledger and shows the Vault as its row of Value
-        /// Stacks with the total, so the Vault door itself is not drawn (nor the Comm Pods and the piles).
+        /// While the viewer pays the Payment Sheet takes the screen and shows the Vault as Value Stacks with the total, so the Vault door
+        /// itself is not drawn (nor the Comm Pods and the piles).
         /// </summary>
-        private static IEnumerator PortraitPayingHidesTheVaultDoor(ScreenRenderer renderer, RectTransform vault)
+        private static IEnumerator PayingHidesTheVaultDoor(ScreenRenderer renderer, RectTransform vault)
         {
-            yield return PlayModeWait.Until(() => renderer.PaymentVaultColumn != null, "the payment tray with the Vault as Value Stacks");
-            Assert.IsFalse(vault.gameObject.activeInHierarchy, "The Vault door gives way to the Value Stacks while the viewer pays in portrait.");
+            yield return PlayModeWait.Until(() => renderer.Sheet?.VaultColumn != null, "the Payment Sheet with the Vault as Value Stacks");
+            Assert.IsFalse(vault.gameObject.activeInHierarchy, "The Vault door gives way to the Value Stacks while the viewer pays.");
         }
 
         [UnityTest]
@@ -47,9 +47,9 @@ namespace StarCartel.Tests
                 : HotSeatSession.Start(2, 7UL, openHands: true);
             renderer.Render(session.Screen, false);
             var vault = renderer.VaultOf(renderer.Viewer);
-            if (portrait && paying)
+            if (paying)
             {
-                yield return PortraitPayingHidesTheVaultDoor(renderer, vault);
+                yield return PayingHidesTheVaultDoor(renderer, vault);
                 yield break;
             }
             yield return PlayModeWait.Until(() => vault.Find("Vault crystal").gameObject.activeInHierarchy, "the Vault draw");
@@ -82,9 +82,9 @@ namespace StarCartel.Tests
                 : HotSeatSession.Start(2, 7UL, openHands: true);
             renderer.Render(session.Screen, false);
             var vault = renderer.VaultOf(renderer.Viewer);
-            if (portrait && paying)
+            if (paying)
             {
-                yield return PortraitPayingHidesTheVaultDoor(renderer, vault);
+                yield return PayingHidesTheVaultDoor(renderer, vault);
                 yield break;
             }
             yield return PlayModeWait.Until(() => vault.Find("Vault crystal").gameObject.activeInHierarchy, "the Vault draw");
@@ -98,10 +98,10 @@ namespace StarCartel.Tests
             Object.Destroy(probe.gameObject);
             var label = GameAreas.LocalRect(layout.SafeArea, (RectTransform)vault.Find("Vault label"));
             var oldCaption = Rect.MinMaxRect(label.xMin, label.yMin - room, label.xMax, label.yMin);
-            if (portrait || paying)
+            if (portrait)
                 Assert.GreaterOrEqual(oldCaption.yMin, layout.SafeArea.rect.yMin + Tokens.Space.M - 0.5f,
                     "The room of the removed caption stays above the foot of the safe area, as the caption did.");
-            if (portrait && !paying)
+            if (portrait)
             {
                 var strip = (RectTransform)renderer.HandOf(renderer.Viewer).Find("Hand pip strip");
                 Assert.IsFalse(oldCaption.Overlaps(GameAreas.LocalRect(layout.SafeArea, strip)),

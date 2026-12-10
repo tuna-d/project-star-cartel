@@ -26,10 +26,14 @@ namespace StarCartel.GameCore
         /// <summary>Whether several players share the win.</summary>
         public bool IsTie => Winners.Count > 1;
 
-        public GameOutcome(IReadOnlyList<PlayerId> winners, GameEnding ending)
+        /// <summary>Whether the Vault decided a sole winner among players tied for the most Complete Systems.</summary>
+        public bool WonByVault { get; }
+
+        public GameOutcome(IReadOnlyList<PlayerId> winners, GameEnding ending, bool wonByVault = false)
         {
             Winners = winners;
             Ending = ending;
+            WonByVault = wonByVault;
         }
 
         public override string ToString() => $"{Ending}: {string.Join(", ", Winners)}";

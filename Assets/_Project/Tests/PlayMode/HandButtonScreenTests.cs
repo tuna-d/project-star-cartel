@@ -16,8 +16,8 @@ using Object = UnityEngine.Object;
 namespace StarCartel.Tests
 {
     /// <summary>
-    /// While the viewer pays the hand stays below the screen and a "HAND n" button at the bottom raises it over the Table tray, dimming
-    /// the tray and the Payment Ledger. Raised, every hand card is on screen, and only a Raise Shields that can answer takes a click;
+    /// While the viewer pays the hand stays below the screen and a "HAND n" button in the Payment Sheet's footer raises it over the sheet, dimming
+    /// the sheet. Raised, every hand card is on screen, and only a Raise Shields that can answer takes a click;
     /// the button glows with such a card in hand. The button again, a click on the dimmed area or playing Raise Shields lowers the hand,
     /// and a new payment starts with it lowered.
     /// </summary>
@@ -143,15 +143,20 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator TheHandButtonDoesNotCoverTheTableTray([Values(false, true)] bool portrait)
+        public IEnumerator TheHandButtonLiesInTheSheetsFooter_AndCoversNoControl([Values(false, true)] bool portrait)
         {
             yield return Open(portrait);
             var session = PayingWithoutShields();
             yield return Draw(session);
 
-            var tray = _renderer.GetComponentsInChildren<Image>().Single(i => i.name == "Table tray").rectTransform;
-            Assert.IsNotNull(tray);
-            Assert.GreaterOrEqual(Bounds(tray).yMin, Bounds((RectTransform)_renderer.HandButton.transform).yMax - 1f, "The Table tray keeps its room above the button.");
+            var sheet = _renderer.Sheet;
+            Assert.IsNotNull(sheet, "The viewer pays on the Payment Sheet.");
+            var hand = Bounds((RectTransform)_renderer.HandButton.transform);
+            var footer = Bounds(sheet.Footer);
+            Assert.IsTrue(hand.xMin >= footer.xMin - 0.5f && hand.xMax <= footer.xMax + 0.5f && hand.yMin >= footer.yMin - 0.5f && hand.yMax <= footer.yMax + 0.5f,
+                $"The HAND button {hand} lies in the sheet's footer {footer}.");
+            foreach (var control in new[] { sheet.Undo, sheet.AutoPick, sheet.RaiseShields, sheet.Pay }.Where(b => b != null))
+                Assert.IsFalse(hand.Overlaps(Bounds((RectTransform)control.transform)), $"The HAND button does not cover {control.LabelText()}.");
         }
 
         [UnityTest]
@@ -181,7 +186,7 @@ namespace StarCartel.Tests
             foreach (var card in cards) Tap(card);
             CollectionAssert.AreEquivalent(shields, _clicked, "Only a Raise Shields takes a click.");
             Assert.IsNotNull(_renderer.GetComponentsInChildren<Image>().FirstOrDefault(i => i.name == ScreenRenderer.HandScrimName),
-                "The tray and the Ledger are dimmed behind the hand.");
+                "The sheet is dimmed behind the hand.");
         }
 
         /// <summary>Where <paramref name="target"/> is drawn among everything under <paramref name="root"/>: its place in a depth-first walk, which is the drawing order of one canvas.</summary>
@@ -204,7 +209,7 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator TheRaisedHandsScrim_IsDrawnOverTheLedgerAndTheTray_AndCoversThem([Values(false, true)] bool portrait)
+        public IEnumerator TheRaisedHandsScrim_IsDrawnOverThePaymentSheet_AndCoversIt([Values(false, true)] bool portrait)
         {
             yield return Open(portrait);
             var session = PayingWithShields();
@@ -215,16 +220,12 @@ namespace StarCartel.Tests
 
             var root = CanvasRect;
             var scrim = _renderer.GetComponentsInChildren<Image>().Single(i => i.name == ScreenRenderer.HandScrimName).rectTransform;
-            var ledger = _renderer.Ledger.Root;
-            var tray = _renderer.GetComponentsInChildren<Image>().Single(i => i.name == "Table tray").rectTransform;
-            Assert.Greater(DrawOrder(root, scrim), DrawOrder(root, ledger), "The scrim is drawn over the Payment Ledger.");
-            Assert.Greater(DrawOrder(root, scrim), DrawOrder(root, tray), "The scrim is drawn over the Table tray.");
-            foreach (var covered in new[] { ledger, tray })
-            {
-                var inside = Bounds(covered);
-                var over = Bounds(scrim);
-                Assert.IsTrue(over.Contains(inside.min) && over.Contains(inside.max), covered.name + " lies wholly under the scrim.");
-            }
+            var sheet = _renderer.Sheet.Root;
+            Assert.Greater(DrawOrder(root, scrim), DrawOrder(root, sheet), "The scrim is drawn over the Payment Sheet.");
+            var inside = Bounds(sheet);
+            var over = Bounds(scrim);
+            Assert.IsTrue(over.xMin <= inside.xMin + 0.5f && over.xMax >= inside.xMax - 0.5f && over.yMin <= inside.yMin + 0.5f && over.yMax >= inside.yMax - 0.5f,
+                "The sheet lies wholly under the scrim.");
             Assert.GreaterOrEqual(scrim.GetComponent<Image>().color.a, 0.5f, "The scrim dims clearly.");
         }
 

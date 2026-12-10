@@ -41,7 +41,7 @@ namespace StarCartel.Interaction
             [Tip.HandLimit] = ("Hand limit",
                 $"You may keep {CoreInfo.MaxHandSizeAtTurnEnd} cards when your turn ends. Play cards first, then discard the rest."),
             [Tip.ShieldsWindow] = ("Shields Window",
-                "Raise Shields to cancel this action, or Continue to let it through. It goes through on its own when the ring runs out."),
+                "Raise Shields to cancel this action, or let it through. It waits for your answer; with a Turn Timer it goes through on its own when the ring runs out."),
             [Tip.MatchPoint] = ("Match Point", "An opponent holds two Complete Systems: one more and they win."),
         };
 

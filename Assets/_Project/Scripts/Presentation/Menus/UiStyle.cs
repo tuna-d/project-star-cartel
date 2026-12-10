@@ -166,7 +166,8 @@ namespace StarCartel.Presentation
             track.rectTransform.sizeDelta = new Vector2(0f, trackHeight);
             track.rectTransform.anchoredPosition = Vector2.zero;
 
-            var fillArea = Ui.Stretch(Ui.Rect("Fill Area", track.transform), handleSize / 2f, 0f, handleSize / 2f, 0f);
+            // The fill spans the whole track. The separate handle slide area keeps the handle inside it.
+            var fillArea = Ui.Stretch(Ui.Rect("Fill Area", track.transform));
             var fill = Ui.Panel("Fill", fillArea, Tokens.Colors.Accent, RoundedSprite);
             Ui.Stretch(fill.rectTransform);
             fill.pixelsPerUnitMultiplier = Tokens.Radius.Control;
