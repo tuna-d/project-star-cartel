@@ -175,7 +175,7 @@ namespace StarCartel.Interaction
         public int HandCount => Hand.Count;
 
         /// <summary>
-        /// The most cards the viewer's hand held since this turn started (the turn of whoever is active), for <see cref="HandRows.IsTwoRows(int, int, ScreenLayout)"/>
+        /// The most cards the viewer's hand held since this turn started (the turn of whoever is active), for <see cref="HandRows.IsTwoRows(int, int, ScreenLayout, bool)"/>
         /// to keep a crowded hand in two rows until the turn ends.
         /// </summary>
         public int HandPeakThisTurn { get; }
