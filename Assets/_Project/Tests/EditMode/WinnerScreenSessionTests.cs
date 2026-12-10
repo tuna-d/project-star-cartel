@@ -210,7 +210,7 @@ namespace StarCartel.Tests
         }
 
         [Test]
-        public void AGameEndedByDeckExhaustion_SaysTheCardsRanOut_AndWhatTheWinnerHeld()
+        public void AGameEndedByDeckExhaustion_ExplainsWhenTheVaultBreaksASystemsTie()
         {
             // Both complete one Star System; Grace has 15 Cr in the Vault to Ada's 5 Cr.
             var game = GameOfTwelveCards(
@@ -228,10 +228,25 @@ namespace StarCartel.Tests
             CollectionAssert.AreEqual(new[] { P1 }, screen.WinnerScreen.Winners);
             CollectionAssert.AreEqual(new[] { P0, P1 }, screen.WinnerScreen.Summary.Select(r => r.Player));
             CollectionAssert.AreEqual(new[] { false, true }, screen.WinnerScreen.Summary.Select(r => r.IsWinner));
+            CollectionAssert.AreEqual(new[] { 1, 1 }, screen.WinnerScreen.Summary.Select(r => r.CompleteSystems));
+            CollectionAssert.AreEqual(new[] { 5, 15 }, screen.WinnerScreen.Summary.Select(r => r.VaultValue));
             Assert.AreEqual("Grace wins!", screen.WinnerScreen.Title);
-            Assert.AreEqual("The cards ran out: 1 Complete System and 15<sprite=\"CutGem\" name=\"cut-gem\" tint=1> in the Vault", screen.WinnerScreen.Note);
+            Assert.AreEqual("Tied on 1 Complete System; Grace had the larger Vault", screen.WinnerScreen.Note);
             CollectionAssert.AreEqual(new[] { StarSystemId.Draco }, screen.WinnerScreen.CompleteSystems[P1].Select(g => g.System));
             Assert.AreEqual("Grace wins!", screen.Prompt);
+        }
+
+        [Test]
+        public void ADeckExhaustionWinnerWithMoreSystemsHasTheRegularSubtitleEvenIfTheyAlsoHaveMoreInTheVault()
+        {
+            var game = GameOfTwelveCards(
+                new[] { Lyra, Lyra, Money5, Money5, Money5, Money5, Money5 },
+                new[] { Money1, Money1, Money1, Money1, Money1 });
+            PlayEveryCardOut(game);
+
+            var winner = HotSeatSession.Start(game, Names).Screen.WinnerScreen;
+
+            Assert.AreEqual("The cards ran out: 1 Complete System and 25<sprite=\"CutGem\" name=\"cut-gem\" tint=1> in the Vault", winner.Note);
         }
 
         [Test]

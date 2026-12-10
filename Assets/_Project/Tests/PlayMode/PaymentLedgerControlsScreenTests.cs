@@ -16,8 +16,9 @@ using Object = UnityEngine.Object;
 namespace StarCartel.Tests
 {
     /// <summary>
-    /// The Payment Ledger never lies over the Pause button or the LOG pill, in any window shape: the Tutorial Game's payment step
-    /// (step 7) in a wide window, in a phone's portrait layout and in a 552 × 900 desktop window using the portrait layout.
+    /// The Payment Sheet never lies over the Pause button or the LOG pill, in any window shape: the Tutorial Game's payment step
+    /// (step 7) in a wide window, in a phone's portrait layout and in a 552 × 900 desktop window using the portrait layout. Its
+    /// footer controls: Raise Shields is dimmed with the reason when it is not in hand, and Auto-Pick and Pay settle the debt.
     /// </summary>
     public class PaymentLedgerControlsScreenTests : PlayModeInputFixture
     {
@@ -49,7 +50,7 @@ namespace StarCartel.Tests
         };
 
         [UnityTest]
-        public IEnumerator AtTheTutorialPaymentStep_TheLedgerLeavesThePauseButtonAndTheLogPillFree_AndBothTakeAClick(
+        public IEnumerator AtTheTutorialPaymentStep_TheSheetLeavesThePauseButtonAndTheLogPillFree_AndBothTakeAClick(
             [Values(WindowShape.Wide, WindowShape.TallDesktop, WindowShape.Phone)] WindowShape shape)
         {
             GameLaunch.Settings.ReduceMotion = true;
@@ -69,20 +70,20 @@ namespace StarCartel.Tests
             renderer.OneCommPodAtATime = layout.Layout == ScreenLayout.Portrait;
             var session = TutorialWalkthrough.PlayToTheEnd(6);
             renderer.Render(session.Screen, false);
-            yield return PlayModeWait.Until(() => renderer.Ledger != null, "the Payment Ledger to be drawn");
+            yield return PlayModeWait.Until(() => renderer.Sheet != null, "the Payment Sheet to be drawn");
             Canvas.ForceUpdateCanvases();
 
-            Assert.IsNotNull(renderer.Ledger, "The payment step shows the Payment Ledger.");
+            Assert.IsNotNull(renderer.Sheet, "The payment step shows the Payment Sheet.");
             var canvas = (RectTransform)layout.GetComponent<Canvas>().transform;
-            var sheet = GameAreas.LocalRect(canvas, renderer.Ledger.Root);
+            var sheet = GameAreas.LocalRect(canvas, renderer.Sheet.Root);
             var pause = FindIn<Button>(renderer, "Pause");
             var log = FindIn<Button>(renderer, "Move Log pill");
             Assert.IsTrue(pause.gameObject.activeInHierarchy, $"The Pause button is shown: {shape}.");
             Assert.IsTrue(log.gameObject.activeInHierarchy, $"The LOG pill is shown: {shape}.");
             Assert.IsFalse(sheet.Overlaps(GameAreas.LocalRect(canvas, (RectTransform)pause.transform)),
-                $"The Ledger {sheet} does not cover the Pause button: {shape}.");
+                $"The Sheet {sheet} does not cover the Pause button: {shape}.");
             Assert.IsFalse(sheet.Overlaps(GameAreas.LocalRect(canvas, (RectTransform)log.transform)),
-                $"The Ledger {sheet} does not lie under the LOG pill: {shape}.");
+                $"The Sheet {sheet} does not lie under the LOG pill: {shape}.");
             if (layout.Layout == ScreenLayout.Portrait)
             {
                 // While the viewer pays the row of Pause and the LOG pill moves up to the top and the sheet starts right under it.
@@ -99,7 +100,7 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator WithoutRaiseShieldsInHand_TheLedgerDisablesTheButtonAndShowsWhy(
+        public IEnumerator WithoutRaiseShieldsInHand_TheSheetDisablesTheButtonAndShowsWhy(
             [Values(WindowShape.Wide, WindowShape.TallDesktop, WindowShape.Phone)] WindowShape shape)
         {
             GameLaunch.Settings.ReduceMotion = true;
@@ -117,25 +118,24 @@ namespace StarCartel.Tests
             session.ClickCard(session.Screen.View.Tables[session.Screen.Viewer].SelectMany(g => g.Cards)
                 .First(c => c.Definition.Id == "planet.draco").InstanceId);
             renderer.Render(session.Screen, false);
-            yield return PlayModeWait.Until(() => renderer.Ledger?.ViewerRow != null, "the viewer's Ledger row to be drawn");
+            yield return PlayModeWait.Until(() => renderer.Sheet != null, "the Payment Sheet to be drawn");
             Canvas.ForceUpdateCanvases();
 
-            var ledger = renderer.Ledger.Root;
-            var shields = ledger.GetComponentsInChildren<Button>().Single(b => b.name == "RAISE SHIELDS");
+            var sheet = renderer.Sheet.Root;
+            var shields = sheet.GetComponentsInChildren<Button>().Single(b => b.name == "RAISE SHIELDS");
             Assert.IsFalse(shields.IsInteractable());
-            var reason = ledger.GetComponentsInChildren<TMP_Text>().SingleOrDefault(t => t.text == "Not in hand");
-            Assert.IsNotNull(reason, "The Ledger explains why Raise Shields is disabled.");
-            var note = ledger.GetComponentsInChildren<TMP_Text>().Single(t => t.text == session.Screen.PaymentOutcome);
-            var buttonBounds = GameAreas.LocalRect(ledger, (RectTransform)shields.transform);
-            var reasonBounds = GameAreas.LocalRect(ledger, reason.rectTransform);
-            Assert.LessOrEqual(reasonBounds.yMax, buttonBounds.yMin, "The reason sits under Raise Shields.");
-            Assert.GreaterOrEqual(reasonBounds.yMin, GameAreas.LocalRect(ledger, renderer.Ledger.ViewerRow).yMin - 0.5f);
-            Assert.GreaterOrEqual(GameAreas.LocalRect(ledger, note.rectTransform).yMin, buttonBounds.yMax,
-                "The Planet note has its own room above the controls.");
+            var reason = sheet.GetComponentsInChildren<TMP_Text>().SingleOrDefault(t => t.text == "Not in hand");
+            Assert.IsNotNull(reason, "The Sheet explains why Raise Shields is disabled.");
+            Assert.AreSame(reason, renderer.Sheet.RaiseShieldsReason);
+            var buttonBounds = GameAreas.LocalRect(sheet, (RectTransform)shields.transform);
+            var reasonBounds = GameAreas.LocalRect(sheet, reason.rectTransform);
+            // The sheet's y axis points up: the reason lies over the button, in the footer, so the sheet's edge does not cut it off.
+            Assert.GreaterOrEqual(reasonBounds.yMin, buttonBounds.yMax - 0.5f, "The reason sits over Raise Shields.");
+            Assert.LessOrEqual(reasonBounds.yMax, sheet.rect.yMax + 0.5f, "The reason is inside the sheet.");
         }
 
         [UnityTest]
-        public IEnumerator AutoPickInTheViewersLedgerRow_SelectsCards_AndPaySettlesTheDebt(
+        public IEnumerator AutoPickOnTheSheet_PicksCards_AndPaySettlesTheDebt(
             [Values(WindowShape.Wide, WindowShape.TallDesktop, WindowShape.Phone)] WindowShape shape)
         {
             GameLaunch.Settings.ReduceMotion = true;
@@ -152,27 +152,26 @@ namespace StarCartel.Tests
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
             var (platform, dp, width, height) = Window(shape);
             yield return UseWindow(Object.FindFirstObjectByType<DeviceLayout>(), platform, dp, width, height);
-            yield return PlayModeWait.Until(() => renderer.Ledger?.ViewerRow != null && !renderer.PaymentMotionPlaying,
-                "the viewer's Ledger row to be ready");
+            yield return PlayModeWait.Until(() => renderer.Sheet != null, "the Payment Sheet to be ready");
 
-            var row = renderer.Ledger.ViewerRow;
-            var buttons = row.GetComponentsInChildren<Button>().ToDictionary(b => b.name);
+            var sheet = renderer.Sheet.Root;
+            var buttons = sheet.GetComponentsInChildren<Button>().ToDictionary(b => b.name);
             var autoPick = (RectTransform)buttons["AUTO-PICK"].transform;
-            var bounds = GameAreas.LocalRect(row, autoPick);
-            Assert.GreaterOrEqual(bounds.xMin, GameAreas.LocalRect(row, (RectTransform)buttons["UNDO"].transform).xMax);
-            Assert.LessOrEqual(bounds.xMax, GameAreas.LocalRect(row, (RectTransform)buttons["RAISE SHIELDS"].transform).xMin);
+            var bounds = GameAreas.LocalRect(sheet, autoPick);
+            Assert.GreaterOrEqual(bounds.xMin, GameAreas.LocalRect(sheet, (RectTransform)buttons["UNDO"].transform).xMax);
+            Assert.LessOrEqual(bounds.xMax, GameAreas.LocalRect(sheet, (RectTransform)buttons["RAISE SHIELDS"].transform).xMin);
             Assert.IsFalse(buttons["PAY"].IsInteractable(), "The viewer has not picked any cards yet.");
             Assert.AreSame(autoPick.gameObject, TopHit(Centre(autoPick)));
 
-            yield return Click(mouse, Centre(autoPick), () => renderer.Ledger?.Ledger.Rows.Single().ChosenTotal == 7,
-                "the Vault card and Draco to be selected");
-            Assert.IsNotNull(renderer.Ledger.ViewerRow, "Auto-Pick leaves the payment open.");
-            var pay = renderer.Ledger.ViewerRow.GetComponentsInChildren<Button>().Single(b => b.name == "PAY");
+            yield return Click(mouse, Centre(autoPick), () => renderer.Sheet != null && renderer.Sheet.Model.PickedTotal == 7,
+                "the Vault card and Draco to be picked");
+            Assert.IsNotNull(renderer.Sheet, "Auto-Pick leaves the payment open.");
+            var pay = renderer.Sheet.Root.GetComponentsInChildren<Button>().Single(b => b.name == "PAY");
             Assert.IsTrue(pay.IsInteractable());
 
             yield return Click(mouse, Centre((RectTransform)pay.transform),
-                () => renderer.Ledger?.Ledger.Rows.Single().State == PayerState.Paid, "the selected cards to be paid");
-            Assert.AreEqual(7, renderer.Ledger.Ledger.Rows.Single().Total);
+                () => renderer.Sheet == null && renderer.Ledger?.Ledger.Rows.Single().State == PayerState.Paid, "the picked cards to be paid");
+            Assert.AreEqual(7, renderer.Ledger.Ledger.Rows.Single().Total, "After Pay the sheet is closed and the Ledger shows the payment.");
         }
 
         private static T FindIn<T>(ScreenRenderer renderer, string name) where T : Component =>

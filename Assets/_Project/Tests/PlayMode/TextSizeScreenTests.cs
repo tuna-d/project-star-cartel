@@ -76,14 +76,14 @@ namespace StarCartel.Tests
             Check(_renderer.OverlayArea, "play menu with tooltips");
             foreach (var tip in tips) AssertInside(tip.Tip, "tooltip");
 
-            // The Payment Ledger and the payment choice.
+            // The Payment Sheet (the viewer pays) and the full-size Payment Ledger (the viewer watches).
             var payment = HotSeatSession.Start(Scenarios.Find(Scenarios.PaymentDue).CreateGame(), openHands: true);
             _renderer.Render(payment.Screen, false);
-            yield return PlayModeWait.Until(() => !_renderer.PaymentMotionPlaying, "the payment motion to end");
+            yield return PlayModeWait.Until(() => _renderer.Sheet != null, "the Payment Sheet to be drawn");
             Canvas.ForceUpdateCanvases();
-            Assert.IsNotNull(_renderer.Ledger, "The Payment Ledger is open.");
-            Check(_renderer.transform, "payment ledger");
-            AssertInside(_renderer.Ledger.Root, "Payment Ledger");
+            Assert.IsNotNull(_renderer.Sheet, "The Payment Sheet is open.");
+            Check(_renderer.transform, "payment sheet");
+            AssertInside(_renderer.Sheet.Root, "Payment Sheet");
 
             // The Shields Window.
             var game = Scenarios.Find(Scenarios.PlanetsToTake).CreateGame();
@@ -96,7 +96,7 @@ namespace StarCartel.Tests
             _renderer.Render(shields.Screen, false);
             yield return null;
             Canvas.ForceUpdateCanvases();
-            var window = (RectTransform)_renderer.OverlayArea.Find("Shields Window");
+            var window = (RectTransform)_renderer.OverlayArea.Find("Shields Window/Decision bar");
             Assert.IsNotNull(window, "The Shields Window is open.");
             Check(window, "Shields Window");
             AssertInside(window, "Shields Window");
