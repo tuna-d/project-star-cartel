@@ -71,17 +71,18 @@ namespace StarCartel.Tests
 
             var hovered = cards[0];
             var rest = ((RectTransform)hovered.transform).anchoredPosition;
+            var restScale = hovered.transform.localScale.x;
             hovered.OnPointerEnter(new PointerEventData(EventSystem.current));
             for (var waited = 0f; waited < 0.6f; waited += Time.unscaledDeltaTime) yield return null;
 
             Assert.Greater(hovered.Hover, 0.9f);
-            Assert.Greater(hovered.transform.localScale.x, 1f, "A hovered card grows.");
+            Assert.Greater(hovered.transform.localScale.x, restScale, "A hovered card grows.");
             Assert.Greater(((RectTransform)hovered.transform).anchoredPosition.y, rest.y, "A hovered card lifts.");
 
             hovered.OnPointerExit(new PointerEventData(EventSystem.current));
             for (var waited = 0f; waited < 0.6f; waited += Time.unscaledDeltaTime) yield return null;
             Assert.AreEqual(rest.y, ((RectTransform)hovered.transform).anchoredPosition.y, 0.01f, "It settles back where it was.");
-            Assert.AreEqual(1f, hovered.transform.localScale.x, 0.001f);
+            Assert.AreEqual(restScale, hovered.transform.localScale.x, 0.001f);
         }
 
         [UnityTest]
@@ -92,6 +93,7 @@ namespace StarCartel.Tests
 
             var card = Object.FindObjectsByType<CardJuice>(FindObjectsSortMode.None).First();
             var rest = ((RectTransform)card.transform).anchoredPosition;
+            var restScale = card.transform.localScale.x;
             card.OnPointerEnter(new PointerEventData(EventSystem.current));
             for (var waited = 0f; waited < 0.4f; waited += Time.unscaledDeltaTime) yield return null;
 
@@ -99,7 +101,7 @@ namespace StarCartel.Tests
             yield return null;
 
             Assert.AreEqual(0f, card.Hover);
-            Assert.AreEqual(1f, card.transform.localScale.x, 0.001f);
+            Assert.AreEqual(restScale, card.transform.localScale.x, 0.001f);
             Assert.AreEqual(rest.y, ((RectTransform)card.transform).anchoredPosition.y, 0.01f, "The lift is taken off, so the card follows the pointer from its slot.");
             Assert.AreEqual(Quaternion.identity, card.transform.localRotation);
             card.OnEndDrag(new PointerEventData(EventSystem.current));
@@ -176,13 +178,14 @@ namespace StarCartel.Tests
             var others = Object.FindFirstObjectByType<ScreenRenderer>().HandOf(new PlayerId(0)).GetComponentsInChildren<CardJuice>()
                 .Where(c => c != card).ToDictionary(c => c, c => ((RectTransform)c.transform).anchoredPosition);
             var restBottom = WorldBounds(rect).yMin;
+            var restScale = rect.localScale.x;
 
             card.OnPointerEnter(new PointerEventData(EventSystem.current));
             yield return Rest(0.2f);
-            Assert.Less(rect.localScale.x, 1.2f, "Before the third of a second only today's small hover shows.");
+            Assert.Less(rect.localScale.x, 1.2f * restScale, "Before the third of a second only today's small hover shows.");
             yield return PlayModeWait.Until(() => card.Enlarged >= 1f, "the card to finish enlarging");
 
-            Assert.AreEqual(1.7f, rect.localScale.x, 0.01f);
+            Assert.AreEqual(CardJuice.EnlargeScale * restScale, rect.localScale.x, 0.01f);
             Assert.AreEqual(restBottom, WorldBounds(rect).yMin, 8f, "The bottom edge stays in the fan.");
             Assert.Greater(WorldBounds(rect).height, WorldBounds(rect).width, "It stands upright.");
             var areas = Object.FindFirstObjectByType<GameAreas>().All;
@@ -193,7 +196,7 @@ namespace StarCartel.Tests
 
             card.OnPointerExit(new PointerEventData(EventSystem.current));
             yield return PlayModeWait.Until(() => card.Enlarged <= 0f && card.Hover <= 0.001f, "the card to return");
-            Assert.AreEqual(1f, rect.localScale.x, 0.001f, "Leaving the card returns it.");
+            Assert.AreEqual(restScale, rect.localScale.x, 0.001f, "Leaving the card returns it.");
         }
 
         [UnityTest]
@@ -204,12 +207,13 @@ namespace StarCartel.Tests
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
             renderer.HandSways = false;
             var card = MiddleHandCard();
+            var restScale = card.transform.localScale.x;
             card.OnPointerEnter(new PointerEventData(EventSystem.current));
             var deadline = Time.unscaledTime + 2f;
             while (card.Enlarged <= 0f && Time.unscaledTime < deadline) yield return null;
             Assert.AreEqual(1f, card.Enlarged, "It is fully enlarged the moment it starts.");
             yield return null;
-            Assert.AreEqual(1.7f, card.transform.localScale.x, 0.001f);
+            Assert.AreEqual(CardJuice.EnlargeScale * restScale, card.transform.localScale.x, 0.001f);
         }
 
         [UnityTest]
@@ -218,11 +222,12 @@ namespace StarCartel.Tests
             GameLaunch.Settings.ReduceMotion = false;
             yield return Open();
             var card = MiddleHandCard();
+            var restScale = card.transform.localScale.x;
             card.OnPointerEnter(new PointerEventData(EventSystem.current));
             card.OnBeginDrag(new PointerEventData(EventSystem.current));
             yield return Rest(1f);
             Assert.AreEqual(0f, card.Enlarged, "No enlarge while dragging.");
-            Assert.AreEqual(1f, card.transform.localScale.x, 0.001f);
+            Assert.AreEqual(restScale, card.transform.localScale.x, 0.001f);
             card.OnEndDrag(new PointerEventData(EventSystem.current));
 
             var other = Object.FindFirstObjectByType<ScreenRenderer>().HandOf(new PlayerId(0)).GetComponentsInChildren<CardJuice>().First();
@@ -253,13 +258,14 @@ namespace StarCartel.Tests
             module.enabled = true;
             var card = MiddleHandCard();
             var rect = (RectTransform)card.transform;
-            Set(mouse.position, RectTransformUtility.WorldToScreenPoint(null, rect.TransformPoint(rect.rect.center)));
+            var restScale = rect.localScale.x;
+            Set(mouse.position, GrabPoint(rect));
             yield return PlayModeWait.Until(() => card.Enlarged >= 1f, "the mouse resting on the card to enlarge it");
-            Assert.AreEqual(1.7f, rect.localScale.x, 0.01f);
+            Assert.AreEqual(CardJuice.EnlargeScale * restScale, rect.localScale.x, 0.01f);
 
             Set(mouse.position, new Vector2(5f, Screen.height - 5f));
             yield return PlayModeWait.Until(() => card.Enlarged <= 0f && card.Hover <= 0.001f, "the card to return");
-            Assert.AreEqual(1f, rect.localScale.x, 0.001f);
+            Assert.AreEqual(restScale, rect.localScale.x, 0.001f);
         }
 
         [UnityTest]
@@ -293,7 +299,8 @@ namespace StarCartel.Tests
             var card = MiddleHandCard();
             var id = session.Screen.Hand[session.Screen.Hand.Count / 2].InstanceId;
             var rect = (RectTransform)card.transform;
-            Set(mouse.position, RectTransformUtility.WorldToScreenPoint(null, rect.TransformPoint(rect.rect.center)));
+            var restScale = rect.localScale.x;
+            Set(mouse.position, GrabPoint(rect));
             yield return PlayModeWait.Until(() => card.Enlarged >= 1f, "the mouse resting on the card to enlarge it");
 
             renderer.Render(session.Screen, false);
@@ -302,7 +309,7 @@ namespace StarCartel.Tests
             Assert.AreEqual(1f, again.Enlarged, "The card shows enlarged at once, without a new rest.");
             yield return Rest(0.3f);
             Assert.AreEqual(1f, again.Enlarged, "It stays enlarged while the pointer is on it.");
-            Assert.AreEqual(1.7f, again.transform.localScale.x, 0.01f);
+            Assert.AreEqual(CardJuice.EnlargeScale * restScale, again.transform.localScale.x, 0.01f);
 
             Set(mouse.position, new Vector2(5f, Screen.height - 5f));
             yield return PlayModeWait.Until(() => again.Enlarged <= 0f && again.Hover <= 0.001f, "the card to shrink when the pointer leaves");

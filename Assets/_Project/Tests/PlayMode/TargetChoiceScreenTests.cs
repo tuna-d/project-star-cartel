@@ -310,7 +310,7 @@ namespace StarCartel.Tests
             {
                 var card = Object.FindObjectsByType<CardView>(FindObjectsSortMode.None)
                     .FirstOrDefault(c => c.isActiveAndEnabled && c.name.StartsWith(definitionId + "#") && c.GetComponent<CardPointer>() != null);
-                if (card != null) yield return Click((RectTransform)card.transform);
+                if (card != null) yield return ClickAtScreenPoint(GrabPoint((RectTransform)card.transform));
                 yield return new WaitForSecondsRealtime(0.25f);
             }
             Assert.IsTrue(Shows(option), $"The {definitionId} menu offers \"{option}\".");
@@ -345,9 +345,12 @@ namespace StarCartel.Tests
         /// <summary>Clicks a small card just under its top edge, which the cards fanned below it leave in view.</summary>
         private IEnumerator ClickTop(RectTransform card) => Click(card, new Vector2(card.rect.center.x, card.rect.yMax - 10f));
 
-        private IEnumerator Click(RectTransform target, Vector2 local)
+        private IEnumerator Click(RectTransform target, Vector2 local) =>
+            ClickAtScreenPoint(RectTransformUtility.WorldToScreenPoint(null, target.TransformPoint(local)));
+
+        private IEnumerator ClickAtScreenPoint(Vector2 point)
         {
-            Set(_mouse.position, RectTransformUtility.WorldToScreenPoint(null, target.TransformPoint(local)));
+            Set(_mouse.position, point);
             yield return null;
             Press(_mouse.leftButton);
             yield return null;

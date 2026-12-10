@@ -528,23 +528,6 @@ namespace StarCartel.Tests
 
         private static Vector2 CentreOf(RectTransform area) => RectTransformUtility.WorldToScreenPoint(null, area.TransformPoint(area.rect.center));
 
-        /// <summary>A screen point on <paramref name="card"/> where the card itself is the first thing the pointer hits.</summary>
-        private static Vector2 GrabPoint(RectTransform card)
-        {
-            var hits = new System.Collections.Generic.List<UnityEngine.EventSystems.RaycastResult>();
-            var events = UnityEngine.EventSystems.EventSystem.current;
-            foreach (var x in new[] { 0.5f, 0.2f, 0.1f, 0.8f })
-            foreach (var y in new[] { 0.5f, 0.75f, 0.9f, 0.25f, 0.1f })
-            {
-                var local = new Vector2(card.rect.xMin + card.rect.width * x, card.rect.yMin + card.rect.height * y);
-                var point = RectTransformUtility.WorldToScreenPoint(null, card.TransformPoint(local));
-                hits.Clear();
-                events.RaycastAll(new UnityEngine.EventSystems.PointerEventData(events) { position = point }, hits);
-                if (hits.Count > 0 && hits[0].gameObject.transform.IsChildOf(card)) return point;
-            }
-            return CentreOf(card);
-        }
-
         private IEnumerator DragTo(Mouse mouse, RectTransform card, Vector2 to)
         {
             var from = GrabPoint(card);
@@ -726,12 +709,12 @@ namespace StarCartel.Tests
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
 
             yield return PlayModeWait.Until(() => HandCard(renderer, "planet.draco") != null && CoachSays("STEP 1 OF"), "step 1");
-            yield return Click(mouse, (RectTransform)HandCard(renderer, "planet.draco").transform);
+            yield return ClickOn(mouse, (RectTransform)HandCard(renderer, "planet.draco").transform);
             yield return PlayModeWait.Until(() => CanBePressed(FindButton("Place in")), "the Place menu to be ready to press");
             yield return Click(mouse, (RectTransform)FindButton("Place in").transform);
             yield return PlayModeWait.Until(() => CoachSays("STEP 2 OF"), "step 2");
 
-            yield return Click(mouse, (RectTransform)HandCard(renderer, "money.2").transform);
+            yield return ClickOn(mouse, (RectTransform)HandCard(renderer, "money.2").transform);
             yield return PlayModeWait.Until(() => CanBePressed(FindButton("Put in Vault")), "the play menu to be ready to press");
             yield return ClickAt(mouse, (RectTransform)FindButton("Put in Vault").transform, across, down);
 
