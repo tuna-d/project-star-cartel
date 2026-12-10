@@ -1,0 +1,405 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>v0.7.9.2 Polish Mockups</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;800;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0A0E1A;--s1:#121A30;--s2:#1A2440;--ac:#2FE6C4;--tx:#EEF1FB;--mu:#8C97B8;--gold:#F2C14E;--red:#FF4D6D;--warn:#F5A623}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:Rajdhani,sans-serif}
+header{padding:18px 20px 4px}
+h1{font-family:Orbitron;font-size:20px;margin:0 0 4px;letter-spacing:1px}
+header p{margin:0;color:var(--mu);font-size:16px;max-width:1100px;line-height:1.3}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 0}
+nav a{font-family:Orbitron;font-size:11px;letter-spacing:1px;color:var(--ac);text-decoration:none;border:1px solid var(--s2);padding:5px 10px;border-radius:4px}
+section{padding:10px 20px 26px}
+section>h2{font-family:Orbitron;font-size:16px;letter-spacing:1px;margin:16px 0 4px}
+p.note{margin:0;color:var(--mu);font-size:16px;max-width:1100px;line-height:1.3}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(1000px,1fr));gap:14px;margin-top:12px;max-width:2050px}
+.grid.s{grid-template-columns:repeat(auto-fill,minmax(460px,1fr));max-width:1300px}
+@media (max-width:1040px){.grid{grid-template-columns:1fr}.scr.l{zoom:.66}}
+@media (max-width:600px){header,section{padding-left:16px;padding-right:16px}.grid.s{grid-template-columns:1fr}.scr.l{zoom:.32}}
+.cell{background:linear-gradient(180deg,#101832,#0C1226);border:1px solid var(--s2);border-radius:12px;padding:16px;min-width:0;position:relative;overflow:hidden}
+.cell.cur{border-style:dashed}
+.cell.opt{border-color:var(--gold)}
+.cell.chosen{border-color:var(--ac);box-shadow:0 0 0 1px var(--ac)}
+.cell.chosen h3{color:var(--ac)}
+.cell h3{font-family:Orbitron;font-size:14px;letter-spacing:1px;margin:0 0 2px;color:var(--gold)}
+.cell.cur h3{color:var(--mu)}
+.cell p{margin:0 0 12px;color:var(--mu);font-size:15px;line-height:1.25}
+.wrap{overflow-x:auto}
+.scr{position:relative;background:radial-gradient(ellipse at 50% 125%,#5A3AA0 0,#2A2470 22%,#0F1A44 48%,#080C1C 80%);border:1px solid #26304E;border-radius:6px;overflow:hidden;margin:0 auto;flex:none}
+.scr.l{width:960px;height:540px}
+.scr.m{width:440px;height:150px}
+.scr.g{width:440px;height:220px}
+.scr.pt{width:360px;height:640px}
+.abs{position:absolute}
+.orb{font-family:Orbitron}
+.caption{position:absolute;font-family:Orbitron;font-size:9px;letter-spacing:.5px;color:var(--warn);background:rgba(10,14,26,.92);padding:2px 6px;border-radius:3px;border:1px solid var(--warn);white-space:nowrap;z-index:90}
+.caption.ok{color:var(--ac);border-color:var(--ac)}
+.cd{position:absolute;border-radius:6%/4.3%;background:linear-gradient(180deg,#18203F,#10162E);overflow:hidden}
+.cd .bd{position:absolute;inset:0;border:2px solid var(--c);border-radius:inherit;z-index:3;pointer-events:none}
+.cd .art{position:absolute;left:5%;right:5%;top:15%;height:32%;border-radius:3px;background:radial-gradient(circle at 50% 55%,var(--c) 0,transparent 34%),linear-gradient(180deg,#0B1030,#1A1F4A)}
+.cd .pl{position:absolute;left:0;right:0;top:49%;height:11%;background:var(--c);color:#0A0E1A;font-family:Orbitron;font-weight:800;text-align:center;white-space:nowrap;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.cd .ln{position:absolute;left:10%;right:10%;height:3%;background:#2C375E;border-radius:2px}
+.cd .bg{position:absolute;left:5%;top:3.5%;height:10%;padding:0 7%;border-radius:999px;background:#0A0E1A;border:1.5px solid var(--gold);color:#EEF1FB;font-family:Orbitron;font-weight:800;display:flex;align-items:center;z-index:4;white-space:nowrap}
+.cd.money{background:linear-gradient(180deg,#153A34,#0E2420)}
+.cd.money .ring{position:absolute;left:18%;right:18%;top:22%;aspect-ratio:1;border-radius:50%;border:5px dashed var(--c);display:flex;align-items:center;justify-content:center;font-family:Orbitron;font-weight:900;color:var(--tx)}
+.pod{position:absolute;background:rgba(18,26,48,.95);border:1px solid #5E52B8;border-radius:4px}
+.av{position:absolute;border-radius:50%;border:2px solid var(--c);display:flex;align-items:center;justify-content:center;font-family:Orbitron;font-weight:900;color:var(--c);background:#0E1430}
+.pill{position:absolute;display:flex;align-items:center;justify-content:center;font-family:Orbitron;font-weight:800;font-size:9px;letter-spacing:1px;border:1px solid var(--ac);color:var(--ac);border-radius:999px;background:rgba(10,14,26,.8)}
+.vault{position:absolute;border-radius:50%;border:4px solid var(--ac);box-shadow:0 0 12px #2FE6C466;display:flex;align-items:center;justify-content:center;font-family:Orbitron;font-weight:900;color:var(--tx)}
+.btn{position:absolute;display:flex;align-items:center;justify-content:center;font-family:Orbitron;font-weight:800;letter-spacing:.5px;border-radius:3px;white-space:nowrap;font-size:9px}
+.lbl{position:absolute;font-family:Orbitron;font-weight:800;white-space:nowrap;letter-spacing:.3px}
+.txt{position:absolute;white-space:nowrap;line-height:1.15}
+.glass{position:absolute;background:linear-gradient(180deg,rgba(58,74,120,.97),rgba(34,46,86,.97));border:1px solid #7C8FD0;border-radius:8px;box-shadow:0 8px 30px #000a}
+.dimbg{position:absolute;inset:0;background:rgba(6,9,20,.66);z-index:20}
+.ring{position:absolute;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:Orbitron;font-weight:900}
+.cd.hit{box-shadow:0 0 0 2px var(--red),0 0 18px var(--red)}
+.cd.get{box-shadow:0 0 0 2px var(--ac),0 0 18px var(--ac)}
+.cd.ghost{opacity:.55;border:2px dashed var(--ac)}
+.tag{position:absolute;font-family:Orbitron;font-weight:800;font-size:8px;letter-spacing:1px;padding:2px 5px;border-radius:3px;white-space:nowrap;z-index:40}
+.tag.r{background:var(--red);color:#0A0E1A}
+.tag.g{background:var(--ac);color:#0A0E1A}
+.slot{position:absolute;border:1.5px dashed #5C6A9A;border-radius:5px}
+.meter{position:absolute;height:6px;border-radius:3px;background:#2A3560;overflow:hidden}
+.meter i{position:absolute;left:0;top:0;bottom:0;background:var(--ac)}
+svg.ov{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+</style>
+</head>
+<body>
+<header>
+<h1>v0.7.9.2 POLISH · MOCKUPS</h1>
+<p>Spec v0.7.9.2 polish. Each section shows today (dashed, grey title) beside the alternatives. The owner's choices (2026-12-10) have a teal border and CHOSEN; the others stay for the record. Game pieces are drawn at half of 1920 × 1080 (portrait 720 × 1280) and are not final art.</p>
+<nav><a href="#shields">1 · SHIELDS WINDOW</a><a href="#pay">2 · PAYING</a><a href="#small">3 · SMALL FIXES</a><a href="#headers">4 · GROUP HEADERS</a><a href="#portrait">5 · PORTRAIT</a></nav>
+</header>
+
+<section id="shields">
+<h2>1 · Shields Window: show the move aimed at you</h2>
+<p class="note">Scenario: Vex plays Planet Swap on tuna-d: Vex wants tuna-d's Centaurus (from Centaurus 2/3) and gives Vex's Lyra. tuna-d holds Raise Shields. A Spy Satellite draws only the "takes" half; a System Invasion marks the whole Planet Group.</p>
+<div class="grid">
+<div class="cell cur"><h3>TODAY</h3><p>Text only: "Planet Swap on your Centaurus". The window covers the Holo Floor, so the Planets it talks about are hidden behind it.</p><div class="wrap"><div class="scr l" id="s0"></div></div></div>
+<div class="cell chosen"><h3>A · ON THE TABLE · CHOSEN</h3><p>No window over the table. The table dims except the cards involved: the Planet Vex takes glows red where it lies on the Holo Floor, the Planet Vex gives glows teal on Vex's Comm Pod, and arrows show which way each goes; the played card shows beside Vex's Comm Pod. The decision sits in a bar above the hand, next to the Raise Shields card.</p><div class="wrap"><div class="scr l" id="s1"></div></div></div>
+<div class="cell"><h3>B · PREVIEW CARD (BEFORE → AFTER) · NOT CHOSEN</h3><p>A larger window that draws the move as cards: the played card, then "YOU LOSE" and "YOU GET" with the real cards at a readable size and what each Planet Group becomes ("Centaurus 2/3 → 1/3"). The same before → after language as the Action Summary, but before it happens. Works the same in portrait.</p><div class="wrap"><div class="scr l" id="s2"></div></div></div>
+<div class="cell"><h3>C · FACE-OFF · NOT CHOSEN</h3><p>A full-width band across the screen: Vex and the played card on the left, tuna-d's targeted Planet Group on the right with the Planet lifted out, an attack beam between them and the countdown in the middle. One big RAISE SHIELDS button. The most dramatic; it hides the table completely.</p><div class="wrap"><div class="scr l" id="s3"></div></div></div>
+</div>
+</section>
+
+<section id="pay">
+<h2>2 · Paying: Payment Ledger and Table</h2>
+<p class="note">Scenario: 3 players. Vex played a Tax Levy on Aquila with Double Tax: 8◆ from each opponent. Nyra has paid with a Planet; tuna-d is choosing, with 5◆ and 3◆ picked. tuna-d's Vault: 5◆ ×1, 3◆ ×2, 1◆ ×2 (13◆).</p>
+<div class="grid">
+<div class="cell cur"><h3>TODAY</h3><p>The paying viewer's Ledger is compact (shrinks to 0.89): small type, notes of a few pixels. What is owed sits at the top, the cards in the middle, and the Value Stacks labels run together in one line ("5◆ x13◆ x2"), not over their own stacks.</p><div class="wrap"><div class="scr l" id="p0"></div></div></div>
+<div class="cell"><h3>A · BILL ON THE SIDE · NOT CHOSEN</h3><p>A tall bill on the left holds everything about the debt: who charges, the amount in large type, a progress bar, the picked cards and the buttons stacked one under another. The other payers are short lines at its top. The rest of the screen is the Table: Value Stacks each labelled over its own pile, Planet Groups at full Holo Floor size.</p><div class="wrap"><div class="scr l" id="p1"></div></div></div>
+<div class="cell"><h3>B · PAYMENT DOCK · NOT CHOSEN</h3><p>A slim banner at the top says who charges what, with the other payers as chips. The Table fills the middle. Picked cards fly down into a dock at the bottom, where the hand usually is, beside a large "8 / 8◆" meter and a large PAY button: what you give and the button that gives it sit together. Portrait: the same dock at the bottom, the Table scrolls above it.</p><div class="wrap"><div class="scr l" id="p2"></div></div></div>
+<div class="cell chosen"><h3>C · PAYMENT SHEET · CHOSEN</h3><p>A full-screen sheet over the dimmed game: a large header with the debt, the Vault as a column of Value Stacks on the left, the Planet Groups in a grid on the right, the meter and buttons in a footer. Closest to a form; it hides the Comm Pods, so the other payers move into a ticker line in the header.</p><div class="wrap"><div class="scr l" id="p3"></div></div></div>
+</div>
+</section>
+
+<section id="small">
+<h2>3 · Small fixes</h2>
+<p class="note">Today on the left, the proposal on the right.</p>
+<div class="grid s">
+<div class="cell cur"><h3>LAST MOVE TAG · TODAY</h3><p>A noun phrase under the Comm Pod: it reads like a label of the pod, not like something that happened.</p><div class="wrap"><div class="scr m" id="t0"></div></div></div>
+<div class="cell chosen"><h3>LAST MOVE TAG · CHOSEN</h3><p>Verb first, no caption. It slides up from under the Comm Pod when the move resolves and fades after about four seconds (Reduce Motion: fades only); the player's next move replaces it.</p><div class="wrap"><div class="scr m" id="t1"></div></div></div>
+<div class="cell cur"><h3>PLANET GROUP LABELS · TODAY</h3><p>A long name shrinks to fit its column, and its TAX pill shrinks with it.</p><div class="wrap"><div class="scr m" id="g0"></div></div></div>
+<div class="cell"><h3>PLANET GROUP LABELS · REPLACED BY 4</h3><p>The first proposal (names kept, one size). The owner dropped the names instead: see section 4.</p><div class="wrap"><div class="scr m" id="g1"></div></div></div>
+</div>
+</section>
+
+<section id="headers">
+<h2>4 · Planet Group headers without the name</h2>
+<p class="note">The card's own name plate and colour already say which Star System a column is, so the header keeps only what the cards do not show: how many of how many, and the Tax. Every concept has one size for every group. Shown: Lyra 1/2, Centaurus 1/3 (the long name that shrank today) and a Complete System, Cygnus 3/3.</p>
+<div class="grid s">
+<div class="cell"><h3>A · COUNT CHIP · NOT CHOSEN</h3><p>A chip in the system's colour with "1/3", the TAX pill beside it. A Complete System's chip gets a check and a glow.</p><div class="wrap"><div class="scr g" id="h1"></div></div></div>
+<div class="cell chosen"><h3>B · PIPS · CHOSEN</h3><p>One pip per Planet the system needs, filled for each held; the TAX pill under them, both centred over the column. A Complete System's pips glow. Used on the Holo Floor, the Payment Sheet and an opponent's Table; a Comm Pod's small floor keeps "1/3".</p><div class="wrap"><div class="scr g" id="h2"></div></div></div>
+<div class="cell"><h3>C · BASE PLATE · NOT CHOSEN</h3><p>Nothing above the column; a plate in the system's colour under it, like a pedestal: "1/3 · TAX 2◆". The top of the floor stays clean, and the plate sits where the missing Planets' outlines end.</p><div class="wrap"><div class="scr g" id="h3"></div></div></div>
+<div class="cell"><h3>D · CORNER BADGE · NOT CHOSEN</h3><p>A round badge on the top card's corner: its ring fills one segment per Planet held, the Tax in the middle. The most compact; the ring needs a closer look than a number.</p><div class="wrap"><div class="scr g" id="h4"></div></div></div>
+</div>
+</section>
+
+<section id="portrait">
+<h2>5 · Chosen directions in portrait (Q2 A, Q3 C, Q24 B)</h2>
+<p class="note">Portrait 720 × 1280 drawn at half size. Left: the Shields Window as "on the table" with the own Holo Floor in its own band (Q8). Right: the payment sheet filling the screen, the Vault as a row of Value Stacks, the Planet Groups as a grid that scrolls, the meter and buttons fixed at the foot.</p>
+<div class="grid s">
+<div class="cell chosen"><h3>SHIELDS · ON THE TABLE · CHOSEN</h3><p>The Planet Vex takes glows red in the own Holo Floor band, the Planet Vex gives glows teal on Vex's Comm Pod; the decision bar sits above the hand, where the Raise Shields card glows.</p><div class="wrap"><div class="scr pt" id="q1"></div></div></div>
+<div class="cell chosen"><h3>PAYMENT SHEET · CHOSEN</h3><p>Same sheet as landscape, stacked: header, Vault row, Planet grid (scrolls), fixed footer.</p><div class="wrap"><div class="scr pt" id="q2"></div></div></div>
+</div>
+</section>
+
+<script>
+const C={Centaurus:'#FFD43B',Lyra:'#A0683A',Orion:'#F1F4FA',Draco:'#4361EE',Aquila:'#FF7EB6',Cygnus:'#4CC9F0',Andromeda:'#2DC653',Pegasus:'#FF8C42',Cassiopeia:'#E040FB',Phoenix:'#B5E61D',action:'#FF4D6D',shield:'#2FE6C4',tax:'#F5A623'};
+const $=id=>document.getElementById(id);
+function el(p,cls,css,html){const d=document.createElement('div');d.className=cls;for(const k in css){const v=css[k];d.style[k]=(typeof v==='number'&&k!=='zIndex'&&k!=='opacity')?v+'px':v}if(html!=null)d.innerHTML=html;p.appendChild(d);return d}
+function card(p,x,y,w,c,name,val,o={}){
+  const h=w*1.4,d=el(p,'cd'+(o.cls?' '+o.cls:''),{left:x,top:y,width:w,height:h,zIndex:o.z||5});
+  d.style.setProperty('--c',c);if(o.rot)d.style.transform='rotate('+o.rot+'deg)';
+  if(o.money){d.classList.add('money');el(d,'ring',{fontSize:w*.22},name);}
+  else{el(d,'art',{});el(d,'pl',{fontSize:Math.max(4,w*.085)},name);for(let i=0;i<3;i++)el(d,'ln',{top:(66+i*8)+'%',right:(i==2?'40%':'10%')});}
+  if(val!=null)el(d,'bg',{fontSize:Math.max(4,w*.1)},val+'◆');
+  el(d,'bd',{});return d}
+function pod(p,x,y,letter,name,c,vault,cards,tag,o={}){
+  const d=el(p,'pod',{left:x,top:y,width:150,height:44,borderColor:c,zIndex:o.z||6});
+  el(d,'av',{left:5,top:5,width:32,height:32,fontSize:14,'--c':c},letter).style.setProperty('--c',c);
+  el(d,'lbl',{left:44,top:4,fontSize:14,color:'#EEF1FB'},name);
+  el(d,'txt',{left:44,top:24,fontSize:11,color:'#AEB7D6'},'Vault '+vault+'◆ · '+cards+' cards');
+  if(tag)el(p,'tag',{left:x+20,top:y+40,background:'#0A0E1A',color:'#EEF1FB',border:'1px solid #6C7FC0',zIndex:o.z||7},tag);
+  return d}
+function minis(p,x,y,list,o={}){list.forEach((g,i)=>{const cd=card(p,x+i*30,y,24,C[g[0]],g[0],null,{z:o.z||6,cls:g[2]||''});el(p,'lbl',{left:x+i*30+2,top:y+36,fontSize:8,color:C[g[0]],zIndex:o.z||6},g[1]);});}
+function group(p,x,y,w,name,count,tax,cards,o={}){
+  const fs=o.fs||12;el(p,'lbl',{left:x,top:y-30,fontSize:fs,color:C[name],zIndex:o.z||5},name+' <span style="color:#EEF1FB;font-size:'+(fs*.8)+'px">'+count+'</span>');
+  el(p,'lbl',{left:x+4,top:y-15,fontSize:o.tfs||8,color:'#F2C14E',border:'1px solid #F2C14E',padding:'0 4px',borderRadius:'2px',background:'#0A0E1A',zIndex:o.z||5},'TAX '+tax+'◆');
+  const out=[];cards.forEach((v,i)=>out.push(card(p,x,y+i*(w*.32),w,C[name],name.toUpperCase(),v,{z:(o.z||5)+i,cls:(o.hit===i?'hit':'')})));
+  return out}
+function status(p,turn,c){el(p,'lbl',{left:360,top:128,fontSize:17,color:c},turn);el(p,'lbl',{left:560,top:126,fontSize:11,color:'#AEB7D6'},'PLAYS LEFT');el(p,'lbl',{left:420,top:152,fontSize:10,color:'#AEB7D6'},'SYSTEMS 1 / 3');}
+function side(p){card(p,20,250,62,'#2FE6C4','',null,{});el(p,'lbl',{left:30,top:345,fontSize:10,color:'#8C97B8'},'DECK');el(p,'vault',{left:850,top:225,width:76,height:76,fontSize:26},'13');el(p,'lbl',{left:852,top:308,fontSize:14,color:'#8C97B8'},'VAULT');el(p,'pill',{left:900,top:185,width:46,height:18},'LOG');el(p,'btn',{left:850,top:485,width:96,height:24,background:'#121A30',border:'1px solid #3A4870',color:'#8C97B8'},'END TURN ›››');}
+function hand(p,o={}){const list=[['RAISE SHIELDS',C.shield,4],['BOUNTY',C.action,3],['ORION',C.Orion,2],['DOUBLE TAX',C.action,1],['CYGNUS',C.Cygnus,1]];
+  list.forEach((c,i)=>card(p,290+i*76,o.y||400,84,c[1],c[0],c[2],{rot:(i-2)*3,z:o.z||8,cls:(o.glow&&i===0)?'get':''}));
+  el(p,'lbl',{left:420,top:(o.y||400)-22,fontSize:10,color:'#AEB7D6',zIndex:o.z||8},'HAND 5/7');}
+function myFloor(p,o={}){
+  const cen=group(p,330,205,62,'Centaurus','2/3','4',[3,3],{z:o.z,hit:o.hit});
+  group(p,450,205,62,"Orion","1/4","1",[1],{z:o.z});group(p,560,205,62,'Aquila','1/3','1',[2],{z:o.z});return cen}
+function oppPods(p,o={}){pod(p,90,10,'N','NYRA','#E040FB',0,4,'VAULT +1◆');pod(p,405,10,'V','VEX','#8C7BFF',4,5,o.vexTag||'PLANET SWAP → YOU',{z:o.vz});minis(p,420,70,[['Lyra','1/2',o.lyraCls],['Draco','1/2'],['Orion','2/4']],{z:o.vz});}
+function svg(p,inner,z){const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('class','ov');s.setAttribute('viewBox','0 0 960 540');s.style.zIndex=z||30;s.innerHTML='<defs><marker id="ar" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#FF4D6D"/></marker><marker id="ag" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#2FE6C4"/></marker></defs>'+inner;p.appendChild(s);return s}
+function cap(p,x,y,t,ok){el(p,'caption'+(ok?' ok':''),{left:x,top:y},t)}
+
+/* ---------- Shields Window ---------- */
+(function(){const p=$('s0');oppPods(p);status(p,"VEX'S TURN",'#8C7BFF');side(p);myFloor(p);hand(p);
+  el(p,'dimbg',{});const w=el(p,'glass',{left:250,top:170,width:460,height:170,zIndex:30});
+  el(w,'lbl',{left:16,top:12,fontSize:9,color:'#FF8A65',letterSpacing:'1px'},'INCOMING · VEX');
+  el(w,'lbl',{left:16,top:28,fontSize:30,color:'#EEF1FB'},'PLANET SWAP');
+  el(w,'txt',{left:16,top:68,fontSize:15,color:'#EEF1FB'},'on your Centaurus');
+  el(w,'txt',{left:16,top:88,fontSize:13,color:'#FF8A65'},'Vex wants your Centaurus for Vex\'s Lyra.');
+  el(w,'ring',{left:400,top:12,width:44,height:44,border:'4px solid #FF8A65',fontSize:18,color:'#FF8A65'},'6');
+  el(w,'btn',{left:16,top:118,width:205,height:36,border:'1px solid #2FE6C4',color:'#2FE6C4',fontSize:13},'RAISE SHIELDS');
+  el(w,'btn',{left:236,top:118,width:205,height:36,background:'#121A30',color:'#EEF1FB',fontSize:13},'LET IT THROUGH');
+  cap(p,250,345,'THE PLANETS IT TALKS ABOUT ARE UNDER THE WINDOW');
+})();
+(function(){const p=$('s1');oppPods(p,{vz:40,lyraCls:'get'});status(p,"VEX'S TURN",'#8C7BFF');side(p);myFloor(p,{z:40,hit:1});hand(p,{z:40,glow:true});
+  el(p,'dimbg',{});
+  card(p,565,8,48,C.action,'PLANET SWAP',3,{z:41,rot:6});el(p,'tag',{left:566,top:78,background:'#0A0E1A',color:'#FF8A65',border:'1px solid #FF8A65',zIndex:41},'PLAYED');
+  el(p,"tag r",{left:322,top:318},"VEX TAKES");
+  card(p,620,200,62,C.Lyra,'LYRA',1,{z:41,cls:'ghost'});el(p,'tag g',{left:626,top:290},'YOU GET');
+  svg(p,'<path d="M362 228 C 360 150, 420 120, 428 106" stroke="#FF4D6D" stroke-width="3" fill="none" stroke-dasharray="6 4" marker-end="url(#ar)"/><path d="M438 108 C 520 140, 600 160, 640 196" stroke="#2FE6C4" stroke-width="3" fill="none" stroke-dasharray="6 4" marker-end="url(#ag)"/>',42);
+  const b=el(p,'glass',{left:250,top:330,width:470,height:46,zIndex:45});
+  el(b,'av',{left:8,top:7,width:30,height:30,fontSize:13},'V').style.setProperty('--c','#8C7BFF');
+  el(b,'lbl',{left:46,top:6,fontSize:11,color:'#EEF1FB'},'VEX · PLANET SWAP');
+  el(b,'txt',{left:46,top:22,fontSize:12,color:'#AEB7D6'},'Your Centaurus ⇄ Vex\'s Lyra');
+  el(b,'ring',{left:226,top:6,width:32,height:32,border:'3px solid #FF8A65',fontSize:13,color:'#FF8A65'},'6');
+  el(b,'btn',{left:266,top:8,width:104,height:30,border:'1px solid #2FE6C4',color:'#2FE6C4',fontSize:10},'RAISE SHIELDS');
+  el(b,'btn',{left:376,top:8,width:86,height:30,background:'#121A30',color:'#EEF1FB',fontSize:9},'LET IT THROUGH');
+  cap(p,20,200,'TARGET SEEN WHERE IT LIES',true);cap(p,20,224,'RAISE SHIELDS IN HAND GLOWS',true);
+})();
+(function(){const p=$('s2');oppPods(p);status(p,"VEX'S TURN",'#8C7BFF');side(p);myFloor(p);hand(p);
+  el(p,'dimbg',{});const w=el(p,'glass',{left:170,top:80,width:620,height:330,zIndex:30});
+  el(w,'av',{left:16,top:12,width:36,height:36,fontSize:16},'V').style.setProperty('--c','#8C7BFF');
+  el(w,'lbl',{left:62,top:12,fontSize:9,color:'#FF8A65',letterSpacing:'1px'},'INCOMING · VEX');
+  el(w,'lbl',{left:62,top:26,fontSize:20,color:'#EEF1FB'},'PLANET SWAP ON YOU');
+  el(w,'ring',{left:556,top:12,width:46,height:46,border:'4px solid #FF8A65',fontSize:18,color:'#FF8A65'},'6');
+  card(w,24,78,92,C.action,'PLANET SWAP',3,{rot:-4});
+  el(w,'lbl',{left:172,top:68,fontSize:10,color:'#FF4D6D',letterSpacing:'1px'},'YOU LOSE');
+  card(w,162,86,100,C.Centaurus,'CENTAURUS',3,{cls:'hit'});
+  el(w,'txt',{left:150,top:232,fontSize:13,color:'#EEF1FB'},'Your Centaurus <b style="color:#FFD43B">2/3 → 1/3</b>');
+  el(w,'lbl',{left:288,top:140,fontSize:30,color:'#AEB7D6'},'⇄');
+  el(w,'lbl',{left:352,top:68,fontSize:10,color:'#2FE6C4',letterSpacing:'1px'},'YOU GET');
+  card(w,342,86,100,C.Lyra,'LYRA',1,{cls:'get'});
+  el(w,'txt',{left:334,top:232,fontSize:13,color:'#EEF1FB'},'Your Lyra <b style="color:#A0683A">0/2 → 1/2</b>');
+  el(w,'txt',{left:470,top:110,fontSize:12,color:'#AEB7D6',whiteSpace:'normal',width:130},'Vex\'s Lyra 1/2 → 0/2<br>Vex\'s Centaurus 0/3 → 1/3');
+  el(w,'btn',{left:24,top:270,width:280,height:42,border:'1px solid #2FE6C4',color:'#2FE6C4',fontSize:14},'RAISE SHIELDS');
+  el(w,'btn',{left:316,top:270,width:280,height:42,background:'#121A30',color:'#EEF1FB',fontSize:14},'LET IT THROUGH');
+  cap(p,170,416,'SPY SATELLITE: ONLY "YOU LOSE" · SYSTEM INVASION: THE WHOLE GROUP',true);
+})();
+(function(){const p=$('s3');oppPods(p);status(p,"VEX'S TURN",'#8C7BFF');side(p);myFloor(p);hand(p);
+  el(p,'dimbg',{background:'rgba(6,9,20,.78)'});
+  const band=el(p,'abs',{left:0,top:110,width:960,height:250,zIndex:30,background:'linear-gradient(90deg,rgba(80,60,180,.55),rgba(14,20,48,.95) 35%,rgba(14,20,48,.95) 65%,rgba(180,40,70,.45))',borderTop:'1px solid #8C7BFF',borderBottom:'1px solid #FF4D6D'});
+  el(band,'av',{left:40,top:40,width:90,height:90,fontSize:40},'V').style.setProperty('--c','#8C7BFF');
+  el(band,'lbl',{left:52,top:140,fontSize:20,color:'#EEF1FB'},'VEX');
+  card(band,150,30,96,C.action,'PLANET SWAP',3,{rot:-8});
+  el(band,'lbl',{left:400,top:22,fontSize:13,color:'#FF8A65',letterSpacing:'2px'},'INCOMING');
+  el(band,'ring',{left:430,top:60,width:90,height:90,border:'6px solid #FF8A65',fontSize:36,color:'#FF8A65'},'6');
+  el(band,'txt',{left:372,top:166,fontSize:14,color:'#EEF1FB'},'Takes your Centaurus · gives Lyra');
+  svg(band,'<path d="M260 95 L 420 105" stroke="#8C7BFF" stroke-width="4" marker-end="url(#ag)"/><path d="M535 105 L 640 95" stroke="#FF4D6D" stroke-width="4" marker-end="url(#ar)"/>',2).setAttribute('viewBox','0 0 960 250');
+  el(band,'lbl',{left:660,top:18,fontSize:13,color:'#FFD43B'},'CENTAURUS 2/3');
+  card(band,660,46,80,C.Centaurus,'CENTAURUS',3,{});card(band,760,30,92,C.Centaurus,'CENTAURUS',3,{cls:'hit'});
+  el(band,'tag r',{left:772,top:166},'TARGET');
+  el(p,'btn',{left:330,top:372,width:300,height:48,border:'2px solid #2FE6C4',color:'#0A0E1A',background:'#2FE6C4',fontSize:17,zIndex:31},'🛡 RAISE SHIELDS');
+  el(p,'btn',{left:640,top:382,width:140,height:30,background:'#121A30',color:'#AEB7D6',fontSize:10,zIndex:31},'LET IT THROUGH');
+  cap(p,20,372,'HIDES THE TABLE AND THE HAND');
+})();
+
+/* ---------- Paying ---------- */
+function payPods(p){pod(p,90,10,'N','NYRA','#E040FB',0,4,'PAID 4◆');pod(p,405,10,'V','VEX','#8C7BFF',4,5,'TAX LEVY · AQUILA');minis(p,420,70,[['Aquila','2/3'],['Draco','1/2']]);}
+function stacks(p,x,y,w,gap,o={}){const s=[[5,1,'#E040FB',true],[3,2,'#7C6CF0',true],[1,2,'#4CC9F0',false]];
+  s.forEach((v,i)=>{const sx=x+i*(w+gap);
+    if(o.labels!=='merged')el(p,'lbl',{left:sx+(o.labelLeft?0:w*.12),top:y-(o.lfs||12)-6,fontSize:o.lfs||12,color:'#F2C14E',zIndex:12},v[0]+'◆ ×'+v[1]);
+    for(let k=v[1]-1;k>=0;k--)card(p,sx+k*4,y-k*4,w,v[2],v[0]+'◆',null,{money:true,z:10-k,cls:(k===0&&v[3]&&o.picked)?'get':''});
+  });
+  if(o.labels==='merged')el(p,'lbl',{left:x+10,top:y-22,fontSize:12,color:'#F2C14E'},'5◆ x13◆ x2 1◆ x2');}
+function planets(p,x,y,w,gap,o={}){const g=[['Centaurus','2/3',[3,3]],['Orion','1/4',[1]],['Cygnus','1/3',[1]],['Draco','1/2',[4]]];
+  g.forEach((v,i)=>{const gx=x+i*(w+gap);el(p,'lbl',{left:gx,top:y-(o.lfs||12)-6,fontSize:o.lfs||12,color:C[v[0]]},v[0].toUpperCase()+' <span style="color:#EEF1FB">'+v[1]+'</span>');
+    v[2].forEach((val,k)=>card(p,gx+k*(w*.18),y+k*(w*.3),w,C[v[0]],v[0].toUpperCase(),val,{z:6+k}));});}
+(function(){const p=$('p0');payPods(p);side(p);
+  const L=el(p,'glass',{left:318,top:112,width:324,height:110,zIndex:20});
+  el(L,'lbl',{left:8,top:5,fontSize:8,color:'#EEF1FB'},'TAX LEVY Aquila 8◆ each DOUBLE TAX x1 <span style="font-size:5px;color:#8C97B8">PAYABLE TO</span> <span style="color:#8C7BFF">VEX</span>');
+  el(L,'lbl',{left:8,top:20,fontSize:7,color:'#EEF1FB'},'TUNA-D');el(L,'lbl',{left:52,top:18,fontSize:11,color:'#2FE6C4'},'Selected 8 / owes 8◆');
+  el(L,'meter',{left:52,top:36,width:262}).innerHTML='<i style="width:100%"></i>';
+  [['UNDO',8],['AUTO-PICK',74],['RAISE SHIELDS',140],['PAY 8◆',232]].forEach(b=>el(L,'btn',{left:b[1],top:46,width:b[0]=='PAY 8◆'?82:62,height:14,fontSize:6,border:'1px solid #2FE6C4',color:b[0]=='PAY 8◆'?'#0A0E1A':'#2FE6C4',background:b[0]=='PAY 8◆'?'#F2C14E':'transparent'},b[0]));
+  el(L,'txt',{left:150,top:62,fontSize:5,color:'#8C97B8'},'Not in hand');
+  el(L,'lbl',{left:8,top:80,fontSize:7,color:'#EEF1FB'},'NYRA');el(L,'txt',{left:110,top:82,fontSize:5,color:'#8C97B8'},'Paid with a Planet');el(L,'txt',{left:200,top:80,fontSize:7},'4◆');
+  el(p,'abs',{left:165,top:232,width:660,height:290,background:'rgba(14,22,46,.62)',borderRadius:'6px'});
+  el(p,'lbl',{left:178,top:240,fontSize:11,color:'#2FE6C4'},'YOUR TABLE · TAP TO PAY');el(p,'lbl',{left:735,top:240,fontSize:11,color:'#F2C14E'},'VAULT 13◆');
+  stacks(p,420,262,38,14,{labels:'merged',picked:true});
+  planets(p,250,350,58,90,{lfs:11});
+  el(p,'btn',{left:430,top:508,width:100,height:26,border:'1px solid #2FE6C4',color:'#EEF1FB',background:'#121A30',fontSize:11},'HAND 5');
+  cap(p,650,120,'LEDGER TYPE 5–8 PX');cap(p,420,236,'"x13◆" READS AS THIRTEEN');
+})();
+(function(){const p=$('p1');payPods(p);
+  el(p,'vault',{left:880,top:20,width:56,height:56,fontSize:20},'13');
+  const B=el(p,'glass',{left:16,top:96,width:270,height:430,zIndex:20});
+  el(B,'txt',{left:14,top:10,fontSize:12,color:'#AEB7D6'},'NYRA ✓ paid 4◆ · with a Planet');
+  el(B,'abs',{left:10,top:30,width:250,height:1,background:'#5C6A9A'});
+  el(B,'av',{left:14,top:42,width:34,height:34,fontSize:15},'V').style.setProperty('--c','#8C7BFF');
+  el(B,'txt',{left:56,top:42,fontSize:13,color:'#EEF1FB'},'<b>VEX</b> charges you');
+  el(B,'txt',{left:56,top:60,fontSize:11,color:'#AEB7D6'},'Tax Levy · Aquila · Double Tax');
+  el(B,'lbl',{left:14,top:88,fontSize:44,color:'#F2C14E'},'8◆');
+  el(B,'txt',{left:14,top:146,fontSize:14,color:'#2FE6C4'},'Picked 8 / 8◆ · no overpay');
+  el(B,'meter',{left:14,top:168,width:242,height:8}).innerHTML='<i style="width:100%"></i>';
+  card(B,14,186,40,'#E040FB','5◆',null,{money:true});card(B,60,186,40,'#7C6CF0','3◆',null,{money:true});
+  el(B,'btn',{left:14,top:254,width:116,height:32,border:'1px solid #2FE6C4',color:'#2FE6C4',fontSize:11},'AUTO-PICK');
+  el(B,'btn',{left:140,top:254,width:116,height:32,border:'1px solid #5C6A9A',color:'#AEB7D6',fontSize:11},'UNDO');
+  el(B,'btn',{left:14,top:296,width:242,height:32,border:'1px solid #3A4870',color:'#5C6A9A',fontSize:11},'RAISE SHIELDS · not in hand');
+  el(B,'btn',{left:14,top:346,width:242,height:50,background:'#F2C14E',color:'#0A0E1A',fontSize:18},'PAY 8◆');
+  el(p,'lbl',{left:310,top:122,fontSize:12,color:'#2FE6C4'},'YOUR VAULT 13◆');
+  stacks(p,320,162,64,34,{picked:true,lfs:13});
+  el(p,'lbl',{left:310,top:268,fontSize:12,color:'#2FE6C4'},'YOUR PLANETS');
+  planets(p,320,312,74,76,{lfs:13});
+  el(p,'btn',{left:780,top:500,width:90,height:28,border:'1px solid #2FE6C4',color:'#EEF1FB',background:'#121A30',fontSize:11},'HAND 5');
+  cap(p,600,122,'EACH LABEL OVER ITS OWN STACK',true);
+})();
+(function(){const p=$('p2');payPods(p);side(p);
+  const T=el(p,'glass',{left:160,top:110,width:640,height:40,zIndex:20});
+  el(T,'av',{left:8,top:5,width:28,height:28,fontSize:12},'V').style.setProperty('--c','#8C7BFF');
+  el(T,'txt',{left:44,top:4,fontSize:15,color:'#EEF1FB'},'<b>TAX LEVY · AQUILA</b> · 8◆ each <span style="color:#FF8A65">· DOUBLE TAX</span>');
+  el(T,'txt',{left:44,top:22,fontSize:11,color:'#AEB7D6'},'payable to Vex');
+  el(T,'tag',{left:470,top:12,background:'#0A0E1A',color:'#2FE6C4',border:'1px solid #2FE6C4',fontSize:'10px'},'NYRA ✓ 4◆');
+  el(T,'tag',{left:556,top:12,background:'#0A0E1A',color:'#F2C14E',border:'1px solid #F2C14E',fontSize:'10px'},'TUNA-D …');
+  el(p,'lbl',{left:170,top:162,fontSize:11,color:'#2FE6C4'},'YOUR VAULT 13◆');
+  stacks(p,190,198,50,26,{lfs:12});
+  el(p,'lbl',{left:420,top:162,fontSize:11,color:'#2FE6C4'},'YOUR PLANETS');
+  planets(p,420,200,48,58,{lfs:10});
+  const D=el(p,'glass',{left:120,top:392,width:720,height:132,zIndex:20,background:'linear-gradient(180deg,rgba(20,30,60,.97),rgba(14,20,44,.99))',borderColor:'#2FE6C4'});
+  el(D,'lbl',{left:14,top:10,fontSize:10,color:'#2FE6C4',letterSpacing:'1px'},'YOUR PAYMENT');
+  el(D,'btn',{left:14,top:36,width:110,height:30,border:'1px solid #2FE6C4',color:'#2FE6C4',fontSize:11},'AUTO-PICK');
+  el(D,'btn',{left:14,top:76,width:110,height:30,border:'1px solid #5C6A9A',color:'#AEB7D6',fontSize:11},'UNDO');
+  card(D,150,12,60,'#E040FB','5◆',null,{money:true,cls:'get'});card(D,220,12,60,'#7C6CF0','3◆',null,{money:true,cls:'get'});el(D,'slot',{left:290,top:12,width:60,height:84});
+  el(D,'lbl',{left:380,top:20,fontSize:34,color:'#2FE6C4'},'8 / 8◆');
+  el(D,'meter',{left:380,top:66,width:160,height:8}).innerHTML='<i style="width:100%"></i>';
+  el(D,'txt',{left:380,top:82,fontSize:12,color:'#AEB7D6'},'no overpay');
+  el(D,'btn',{left:560,top:14,width:146,height:56,background:'#F2C14E',color:'#0A0E1A',fontSize:20},'PAY 8◆');
+  el(D,'btn',{left:560,top:78,width:146,height:28,border:'1px solid #3A4870',color:'#5C6A9A',fontSize:8},'RAISE SHIELDS · not in hand');
+  el(p,'btn',{left:20,top:496,width:84,height:26,border:'1px solid #2FE6C4',color:'#EEF1FB',background:'#121A30',fontSize:10,zIndex:21},'HAND 5');
+  svg(p,'<path d="M215 230 C 230 330, 250 360, 300 400" stroke="#2FE6C4" stroke-width="2" fill="none" stroke-dasharray="5 4" marker-end="url(#ag)"/>',25);
+  cap(p,250,330,'PICKED CARDS FLY INTO THE DOCK',true);
+})();
+(function(){const p=$('p3');payPods(p);side(p);el(p,'dimbg',{});
+  const S=el(p,'glass',{left:50,top:40,width:860,height:480,zIndex:30});
+  el(S,'av',{left:20,top:16,width:44,height:44,fontSize:20},'V').style.setProperty('--c','#8C7BFF');
+  el(S,'lbl',{left:76,top:14,fontSize:24,color:'#EEF1FB'},'VEX CHARGES YOU <span style="color:#F2C14E">8◆</span>');
+  el(S,'txt',{left:76,top:46,fontSize:13,color:'#AEB7D6'},'Tax Levy · Aquila · Double Tax');
+  el(S,'txt',{left:560,top:22,fontSize:13,color:'#AEB7D6'},'Nyra ✓ paid 4◆ · you are the last');
+  el(S,'abs',{left:20,top:76,width:820,height:1,background:'#5C6A9A'});
+  el(S,'lbl',{left:20,top:88,fontSize:11,color:'#2FE6C4'},'VAULT 13◆');
+  [[5,1,'#E040FB',1],[3,2,'#7C6CF0',1],[1,2,'#4CC9F0',0]].forEach((v,i)=>{for(let k=v[1]-1;k>=0;k--)card(S,24+k*5,108+i*92-k*5,52,v[2],v[0]+'◆',null,{money:true,cls:(k==0&&v[3])?'get':''});el(S,'lbl',{left:90,top:136+i*92,fontSize:14,color:'#F2C14E'},v[0]+'◆ ×'+v[1]);});
+  el(S,'abs',{left:170,top:90,width:1,height:290,background:'#3A4870'});
+  el(S,'lbl',{left:190,top:88,fontSize:11,color:'#2FE6C4'},'PLANETS');
+  [['Centaurus','2/3',[3,3],4],['Orion','1/4',[1],1],['Cygnus','1/3',[1],1],['Draco','1/2',[4],3]].forEach((v,i)=>{const gx=200+i*160;const hn=v[1].split('/');pips(S,gx,74,106,+hn[0],+hn[1],v[3],C[v[0]]);v[2].forEach((val,k)=>card(S,gx+k*14,148+k*24,74,C[v[0]],v[0].toUpperCase(),val,{z:6+k}));});
+  el(S,'abs',{left:20,top:392,width:820,height:1,background:'#5C6A9A'});
+  el(S,'lbl',{left:24,top:408,fontSize:22,color:'#2FE6C4'},'8 / 8◆');
+  el(S,'meter',{left:140,top:420,width:220,height:8}).innerHTML='<i style="width:100%"></i>';
+  el(S,'btn',{left:380,top:404,width:100,height:36,border:'1px solid #5C6A9A',color:'#AEB7D6',fontSize:11},'UNDO');
+  el(S,'btn',{left:490,top:404,width:110,height:36,border:'1px solid #2FE6C4',color:'#2FE6C4',fontSize:11},'AUTO-PICK');
+  el(S,'btn',{left:610,top:404,width:100,height:36,border:'1px solid #3A4870',color:'#5C6A9A',fontSize:9},'RAISE SHIELDS');
+  el(S,'btn',{left:720,top:400,width:120,height:44,background:'#F2C14E',color:'#0A0E1A',fontSize:16},'PAY 8◆');
+  cap(p,60,524,'COMM PODS AND HOLO FLOOR HIDDEN WHILE PAYING');
+})();
+
+/* ---------- Small fixes ---------- */
+(function(){const p=$('t0');pod(p,20,20,'V','VEX','#8C7BFF',0,4,'PLANET · PEGASUS');pod(p,240,20,'K','KORR','#FF8A65',0,4,'TAX LEVY · CENTAURUS');})();
+(function(){const p=$('t1');
+  [[20,'V','VEX','#8C7BFF','PLACED PEGASUS'],[240,'K','KORR','#FF8A65','CHARGED CENTAURUS TAX']].forEach(v=>{pod(p,v[0],20,v[1],v[2],v[3],0,4,null);el(p,'tag',{left:v[0]+10,top:62,background:'#0A0E1A',color:'#EEF1FB',border:'1px solid #6C7FC0'},v[4]);});
+  el(p,'txt',{left:20,top:96,fontSize:11,color:'#AEB7D6',whiteSpace:'normal',width:400},'Others: BANKED 3◆ · DREW 2 CARDS · CHARGED YOU 5◆ · STOLE KORR’S DRACO · PLACED A ROGUE PLANET IN LYRA');})();
+(function(){const p=$('g0');
+  el(p,'lbl',{left:40,top:30,fontSize:18,color:C.Lyra},'LYRA <span style="color:#EEF1FB;font-size:14px">1/2</span>');el(p,'lbl',{left:52,top:56,fontSize:12,color:'#F2C14E',border:'1px solid #F2C14E',padding:'0 6px',background:'#0A0E1A'},'TAX 1◆');
+  el(p,'lbl',{left:170,top:36,fontSize:11,color:C.Centaurus},'CENTAURUS <span style="color:#EEF1FB;font-size:9px">1/3</span>');el(p,'lbl',{left:192,top:52,fontSize:7,color:'#F2C14E',border:'1px solid #F2C14E',padding:'0 3px',background:'#0A0E1A'},'TAX 2◆');
+  card(p,48,78,54,C.Lyra,'LYRA',1,{});card(p,180,78,54,C.Centaurus,'CENTAURUS',3,{});})();
+(function(){const p=$('g1');
+  el(p,'lbl',{left:40,top:30,fontSize:15,color:C.Lyra},'LYRA <span style="color:#EEF1FB;font-size:12px">1/2</span>');el(p,'lbl',{left:48,top:54,fontSize:11,color:'#F2C14E',border:'1px solid #F2C14E',padding:'0 6px',background:'#0A0E1A'},'TAX 1◆');
+  el(p,'lbl',{left:142,top:30,fontSize:15,color:C.Centaurus},'CENTAURUS <span style="color:#EEF1FB;font-size:12px">1/3</span>');el(p,'lbl',{left:184,top:54,fontSize:11,color:'#F2C14E',border:'1px solid #F2C14E',padding:'0 6px',background:'#0A0E1A'},'TAX 2◆');
+  card(p,48,78,54,C.Lyra,'LYRA',1,{});card(p,186,78,54,C.Centaurus,'CENTAURUS',3,{});})();
+
+/* ---------- Planet Group headers ---------- */
+function pips(p,x,w,top,held,need,tax,c){const done=held===need;const box=el(p,'abs',{left:x-40,top:top,width:w+80,display:'flex',flexDirection:'column',alignItems:'center',gap:'4px',zIndex:12});
+  const row=el(box,'',{display:'flex',gap:'4px'});for(let k=0;k<need;k++)el(row,'',{width:'11px',height:'11px',borderRadius:'50%',border:'2px solid '+c,background:k<held?c:'transparent',boxShadow:done?'0 0 8px '+c:'none',boxSizing:'border-box'});
+  el(box,'',{fontFamily:'Orbitron',fontWeight:800,fontSize:'11px',color:'#F2C14E',border:'1px solid #F2C14E',padding:'0 5px',borderRadius:'2px',background:'#0A0E1A',whiteSpace:'nowrap'},'TAX '+tax+'◆');}
+
+function hdrScene(id,mode){const p=$(id);
+  const G=[['Lyra',1,2,1],['Centaurus',1,3,2],['Cygnus',3,3,3]];
+  G.forEach((g,i)=>{const x=24+i*135,top=mode==='C'||mode==='D'?24:62,w=60,h=84,off=18,c=C[g[0]],done=g[1]===g[2];
+    for(let k=0;k<g[2];k++){if(k<g[1])card(p,x,top+k*off,w,c,g[0].toUpperCase(),[1,3,1][i],{z:5+k,cls:done?'get':''});else el(p,'slot',{left:x,top:top+k*off,width:w,height:h,borderColor:c+'88'});}
+    const bottom=top+(g[2]-1)*off+h;
+    if(mode==='A'){el(p,'lbl',{left:x-2,top:28,fontSize:13,color:'#0A0E1A',background:c,padding:'1px 7px',borderRadius:'10px',boxShadow:done?'0 0 10px '+c:'none'},g[1]+'/'+g[2]+(done?' ✓':''));
+      el(p,'lbl',{left:x+(done?50:38),top:29,fontSize:11,color:'#F2C14E',border:'1px solid #F2C14E',padding:'0 5px',borderRadius:'2px',background:'#0A0E1A'},'TAX '+g[3]+'◆');}
+    if(mode==='B')pips(p,x,w,14,g[1],g[2],g[3],c);
+    if(mode==='C'){el(p,'lbl',{left:x-18,top:Math.max(bottom,24+2*off+h)+6,width:w+36,textAlign:'center',fontSize:10,color:'#0A0E1A',background:c,padding:'2px 0',borderRadius:'3px',boxShadow:done?'0 0 10px '+c:'none'},g[1]+'/'+g[2]+' · TAX '+g[3]+'◆');}
+    if(mode==='D'){const r=34,bx=x+w-14,by=top+(g[1]-1)*off-12;const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 36 36');s.style.cssText='position:absolute;left:'+bx+'px;top:'+by+'px;width:'+r+'px;height:'+r+'px;z-index:20';
+      let segs='<circle cx="18" cy="18" r="17" fill="#0A0E1A"/>';const n=g[2];for(let k=0;k<n;k++){const a0=-90+k*360/n+6,a1=-90+(k+1)*360/n-6,R=14,rad=a=>a*Math.PI/180;const x0=18+R*Math.cos(rad(a0)),y0=18+R*Math.sin(rad(a0)),x1=18+R*Math.cos(rad(a1)),y1=18+R*Math.sin(rad(a1));segs+='<path d="M'+x0+' '+y0+' A'+R+' '+R+' 0 0 1 '+x1+' '+y1+'" stroke="'+(k<g[1]?c:'#3A4870')+'" stroke-width="4" fill="none"/>';}
+      segs+='<text x="18" y="22" text-anchor="middle" font-family="Orbitron" font-weight="800" font-size="10" fill="#F2C14E">'+g[3]+'◆</text>';s.innerHTML=segs;p.appendChild(s);}
+  });}
+hdrScene('h1','A');hdrScene('h2','B');hdrScene('h3','C');hdrScene('h4','D');
+
+/* ---------- Portrait ---------- */
+(function(){const p=$('q1');
+  const pd=el(p,'pod',{left:120,top:8,width:120,height:40,borderColor:'#8C7BFF',zIndex:40});el(pd,'av',{left:4,top:4,width:30,height:30,fontSize:13},'V').style.setProperty('--c','#8C7BFF');el(pd,'lbl',{left:40,top:4,fontSize:13},'VEX');el(pd,'txt',{left:40,top:22,fontSize:10,color:'#AEB7D6'},'Vault 4◆ · 5 cards');
+  minis(p,128,56,[['Lyra','1/2','get'],['Draco','1/2'],['Orion','2/4']],{z:40});
+  card(p,262,10,40,C.action,'PLANET SWAP',3,{z:41,rot:6});
+  el(p,'lbl',{left:96,top:118,fontSize:14,color:'#8C7BFF'},"VEX'S TURN");
+  el(p,'abs',{left:8,top:150,width:344,height:178,border:'1px solid #33407088',borderRadius:'8px',background:'rgba(20,30,60,.35)'});
+  [['Centaurus','2/3',[3,3]],['Orion','1/4',[1]],['Aquila','1/3',[2]]].forEach((g,i)=>{const x=20+i*84;el(p,'lbl',{left:x,top:158,fontSize:11,color:'#0A0E1A',background:C[g[0]],padding:'0 6px',borderRadius:'9px',zIndex:i===0?40:5},g[1]);
+    g[2].forEach((v,k)=>card(p,x,180+k*22,72,C[g[0]],g[0].toUpperCase(),v,{z:i===0?40+k:5+k,cls:(i===0&&k===1)?'hit':''}));});
+  el(p,'dimbg',{});
+  el(p,'tag r',{left:48,top:316},'VEX TAKES');
+  svg(p,'<path d="M60 205 C 50 120, 120 90, 140 78" stroke="#FF4D6D" stroke-width="3" fill="none" stroke-dasharray="6 4" marker-end="url(#ar)"/><path d="M150 80 C 250 100, 300 140, 306 176" stroke="#2FE6C4" stroke-width="3" fill="none" stroke-dasharray="6 4" marker-end="url(#ag)"/>',42).setAttribute('viewBox','0 0 360 640');
+  card(p,276,180,66,C.Lyra,'LYRA',1,{z:41,cls:'ghost'});el(p,'tag g',{left:282,top:278},'YOU GET');
+  const b=el(p,'glass',{left:8,top:378,width:344,height:70,zIndex:45});
+  el(b,'lbl',{left:10,top:6,fontSize:11},'VEX · PLANET SWAP');el(b,'txt',{left:10,top:22,fontSize:12,color:'#AEB7D6'},'Your Centaurus ⇄ Vex\'s Lyra');
+  el(b,'ring',{left:300,top:6,width:32,height:32,border:'3px solid #FF8A65',fontSize:13,color:'#FF8A65'},'6');
+  el(b,'btn',{left:10,top:40,width:160,height:24,border:'1px solid #2FE6C4',color:'#2FE6C4',fontSize:10},'RAISE SHIELDS');
+  el(b,'btn',{left:176,top:40,width:158,height:24,background:'#121A30',color:'#EEF1FB',fontSize:10},'LET IT THROUGH');
+  [['RAISE SHIELDS',C.shield,4],['BOUNTY',C.action,3],['ORION',C.Orion,2],['CYGNUS',C.Cygnus,1]].forEach((c,i)=>card(p,22+i*80,470,78,c[1],c[0],c[2],{z:i===0?46:8,cls:i===0?'get':''}));
+})();
+(function(){const p=$('q2');el(p,'dimbg',{});
+  const S=el(p,'glass',{left:6,top:6,width:348,height:628,zIndex:30});
+  el(S,'av',{left:12,top:12,width:36,height:36,fontSize:16},'V').style.setProperty('--c','#8C7BFF');
+  el(S,'lbl',{left:56,top:10,fontSize:17},'VEX CHARGES YOU <span style="color:#F2C14E">8◆</span>');
+  el(S,'txt',{left:56,top:34,fontSize:12,color:'#AEB7D6'},'Tax Levy · Aquila · Double Tax');
+  el(S,'txt',{left:12,top:56,fontSize:12,color:'#AEB7D6'},'Nyra ✓ paid 4◆ · you are the last');
+  el(S,'abs',{left:10,top:76,width:328,height:1,background:'#5C6A9A'});
+  el(S,'lbl',{left:12,top:84,fontSize:10,color:'#2FE6C4'},'VAULT 13◆');
+  [[5,1,'#E040FB',1],[3,2,'#7C6CF0',1],[1,2,'#4CC9F0',0]].forEach((v,i)=>{const x=20+i*108;el(S,'lbl',{left:x,top:100,fontSize:12,color:'#F2C14E'},v[0]+'◆ ×'+v[1]);for(let k=v[1]-1;k>=0;k--)card(S,x+k*5,120-k*5,60,v[2],v[0]+'◆',null,{money:true,cls:(k==0&&v[3])?'get':''});});
+  el(S,'abs',{left:10,top:212,width:328,height:1,background:'#5C6A9A'});
+  el(S,'lbl',{left:12,top:220,fontSize:10,color:'#2FE6C4'},'PLANETS');
+  [['Centaurus','2/3',[3,3],4],['Orion','1/4',[1],1],['Cygnus','1/3',[1],1],['Draco','1/2',[4],3],['Aquila','1/3',[2],1],['Lyra','1/2',[1],1]].forEach((g,i)=>{const x=20+(i%3)*108,y=274+Math.floor(i/3)*146;const hn=g[1].split('/');pips(S,x,72,y-36,+hn[0],+hn[1],g[3],C[g[0]]);g[2].forEach((v,k)=>card(S,x+k*8,y+k*18,72,C[g[0]],g[0].toUpperCase(),v,{z:6+k}));});
+  el(S,'abs',{left:340,top:230,width:4,height:290,background:'#3A4870',borderRadius:'2px'}).innerHTML='<i style="position:absolute;left:0;right:0;top:0;height:60%;background:#2FE6C4;border-radius:2px"></i>';
+  const F=el(S,'abs',{left:0,top:530,width:348,height:98,background:'rgba(14,20,44,.98)',borderTop:'1px solid #2FE6C4',borderRadius:'0 0 8px 8px'});
+  el(F,'lbl',{left:12,top:8,fontSize:18,color:'#2FE6C4'},'8 / 8◆');el(F,'meter',{left:110,top:16,width:226,height:7}).innerHTML='<i style="width:100%"></i>';
+  el(F,'btn',{left:12,top:34,width:70,height:24,border:'1px solid #5C6A9A',color:'#AEB7D6',fontSize:9},'UNDO');
+  el(F,'btn',{left:88,top:34,width:84,height:24,border:'1px solid #2FE6C4',color:'#2FE6C4',fontSize:9},'AUTO-PICK');
+  el(F,'btn',{left:178,top:34,width:84,height:24,border:'1px solid #3A4870',color:'#5C6A9A',fontSize:8},'RAISE SHIELDS');
+  el(F,'btn',{left:268,top:34,width:68,height:24,border:'1px solid #2FE6C4',color:'#EEF1FB',fontSize:9},'HAND');
+  el(F,'btn',{left:12,top:64,width:324,height:28,background:'#F2C14E',color:'#0A0E1A',fontSize:14},'PAY 8◆');
+})();
+</script>
+</body>
+</html>
