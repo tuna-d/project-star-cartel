@@ -579,14 +579,19 @@ namespace StarCartel.Tests
             session.ClickCard(first);
             CollectionAssert.AreEqual(new[] { first }, session.Screen.ChosenCards);
             CollectionAssert.AreEquivalent(new[] { 6, 4 }, session.Screen.SystemTaxOffers.Select(o => o.Tax));
+            Assert.AreEqual($"{Cr(6)} (doubled)",
+                session.Screen.SystemTaxOffers.Single(o => o.System == StarSystemId.Draco).AmountText);
             session.ClickCard(second);
             CollectionAssert.AreEquivalent(new[] { 12, 8 }, session.Screen.SystemTaxOffers.Select(o => o.Tax));
+            Assert.AreEqual($"{Cr(12)} (doubled twice)",
+                session.Screen.SystemTaxOffers.Single(o => o.System == StarSystemId.Draco).AmountText);
             session.ClickCard(first);
 
             CollectionAssert.AreEqual(new[] { second }, session.Screen.ChosenCards);
             CollectionAssert.AreEquivalent(new[] { 6, 4 }, session.Screen.SystemTaxOffers.Select(o => o.Tax));
             session.ClickCard(second);
             CollectionAssert.AreEquivalent(new[] { 3, 2 }, session.Screen.SystemTaxOffers.Select(o => o.Tax));
+            Assert.AreEqual(Cr(3), session.Screen.SystemTaxOffers.Single(o => o.System == StarSystemId.Draco).AmountText);
         }
 
         [Test]

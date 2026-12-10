@@ -49,7 +49,7 @@ namespace StarCartel.Tests
             var recap = session.Screen.TurnRecap;
             Assert.IsNotNull(recap);
             Assert.AreEqual("SINCE YOUR TURN", TurnRecap.Title);
-            Assert.AreEqual(Crystals.ToTmp("Vex · Bounty → you · Vault empty, you paid 3 Cr and 2 Cr"), recap.Lines[0]);
+            Assert.AreEqual(Crystals.ToTmp("Vex · Bounty → you · you paid 3 Cr and 2 Cr, emptying your Vault"), recap.Lines[0]);
             Assert.IsTrue(recap.Lines.All(line => line.StartsWith("Vex · ")), "Only opponents' moves are listed.");
             Assert.AreEqual(0, recap.MoreCount);
         }
@@ -229,6 +229,74 @@ namespace StarCartel.Tests
                 session.DropCard(session.Screen.View.Hand.First(c => c.Definition.Kind == CardKind.Money).InstanceId, DropZone.Vault);
                 session.PlaybackFinished();
             }
+        }
+
+        [Test]
+        public void AtAFivePlayerTable_WarpJumpsOnlyFillSpareLines()
+        {
+            var game = FullDeckGameWhere(new CardDefinition[0], new[] { WarpJump, Money2, Money3 }, new[] { Money3, WarpJump },
+                new[] { Money5 }, new[] { Money2 });
+            var session = HotSeatSession.Start(game, new[] { "Ada", "Vex", "Nyra", "Korr", "Sol" }, openHands: true);
+
+            void Drop(CardDefinition definition, DropZone zone)
+            {
+                session.DropCard(InHand(game, session.Screen.Viewer, definition).InstanceId, zone);
+                session.PlaybackFinished();
+            }
+
+            void EndTurn()
+            {
+                session.EndTurn();
+                session.PlaybackFinished();
+            }
+
+            session.PlaybackFinished();
+            EndTurn();
+            Drop(WarpJump, DropZone.PlayedPile);
+            Drop(Money2, DropZone.Vault);
+            Drop(Money3, DropZone.Vault);
+            EndTurn();
+            Drop(Money3, DropZone.Vault);
+            Drop(WarpJump, DropZone.PlayedPile);
+            EndTurn();
+            Drop(Money5, DropZone.Vault);
+            EndTurn();
+            Drop(Money2, DropZone.Vault);
+            EndTurn();
+
+            var recap = session.Screen.TurnRecap;
+            CollectionAssert.AreEqual(new[]
+            {
+                Crystals.ToTmp("Vex · put 2 Cr in the Vault"),
+                Crystals.ToTmp("Vex · put 3 Cr in the Vault"),
+                Crystals.ToTmp("Nyra · put 3 Cr in the Vault"),
+                Crystals.ToTmp("Korr · put 5 Cr in the Vault"),
+                Crystals.ToTmp("Sol · put 2 Cr in the Vault")
+            }, recap.Lines);
+            Assert.AreEqual(2, recap.MoreCount);
+        }
+
+        [Test]
+        public void AReshuffleAtTheViewersTurnStart_AddsALineAfterTheOpponentsMove()
+        {
+            var game = GameWhereP0Holds(14, Bounty);
+            var session = HotSeatSession.Start(game, Names, openHands: true);
+            session.DropCard(InHand(game, P0, Bounty).InstanceId, DropZone.PlayedPile);
+            session.SelectPlayer(P1);
+            session.Confirm();
+            session.PlaybackFinished();
+            session.EndTurn();
+            session.PlaybackFinished();
+            session.DropCard(session.Screen.Hand.First().InstanceId, DropZone.Vault);
+            session.PlaybackFinished();
+            session.EndTurn();
+            session.PlaybackFinished();
+
+            CollectionAssert.AreEqual(new[]
+            {
+                Crystals.ToTmp("Vex · put 1 Cr in the Vault"),
+                "The Played Pile was reshuffled into the deck"
+            }, session.Screen.TurnRecap.Lines);
         }
 
         [TestCase(1)]

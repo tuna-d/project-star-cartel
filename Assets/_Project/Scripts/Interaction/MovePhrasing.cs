@@ -52,6 +52,18 @@ namespace StarCartel.Interaction
         public IReadOnlyList<PhrasedMove> MovesOf(IEnumerable<GameEvent> events) =>
             Segments(events).Where(s => s.Move != null).Select(s => Phrase(s.Move)).ToArray();
 
+        /// <summary>The moves and reshuffles to consider for the Turn Recap, in event order.</summary>
+        internal IEnumerable<PhrasedMove> RecapEntries(IEnumerable<GameEvent> events)
+        {
+            foreach (var segment in Segments(events))
+            {
+                if (segment.Move != null) yield return Phrase(segment.Move);
+                else if (segment.Reshuffle != null)
+                    yield return new PhrasedMove(null, new GameEvent[] { segment.Reshuffle }, null,
+                        "The Played Pile was reshuffled into the deck");
+            }
+        }
+
         /// <summary>
         /// The Last Move Tag each player shows after <paramref name="events"/>: that of their latest move, until their next turn
         /// starts. A player without an entry has not moved since their turn started.
@@ -70,7 +82,7 @@ namespace StarCartel.Interaction
             {
                 if (segment.Start >= played) break;
                 if (segment.Move != null) tags[segment.Move.Player] = Phrase(segment.Move).Tag;
-                else tags.Remove(segment.TurnStarted.Value);
+                else if (segment.TurnStarted is PlayerId player) tags.Remove(player);
             }
             return tags;
         }
@@ -136,20 +148,22 @@ namespace StarCartel.Interaction
             public readonly List<GameEvent> Events = new List<GameEvent>();
         }
 
-        /// <summary>A move, or the start of a player's turn that clears their Last Move Tag.</summary>
+        /// <summary>A move, a reshuffle, or the start of a player's turn that clears their Last Move Tag.</summary>
         private readonly struct Segment
         {
             public Move Move { get; }
             public PlayerId? TurnStarted { get; }
+            public DrawPileReshuffled Reshuffle { get; }
 
             /// <summary>The position, among the events given, of the event that opened the move or started the turn.</summary>
             public int Start { get; }
 
-            public Segment(Move move, PlayerId? turnStarted, int start)
+            public Segment(Move move, PlayerId? turnStarted, int start, DrawPileReshuffled reshuffle = null)
             {
                 Move = move;
                 TurnStarted = turnStarted;
                 Start = start;
+                Reshuffle = reshuffle;
             }
         }
 
@@ -179,6 +193,8 @@ namespace StarCartel.Interaction
                 }
                 else
                 {
+                    if (gameEvent is DrawPileReshuffled reshuffle)
+                        segments.Add(new Segment(null, null, position, reshuffle));
                     current?.Events.Add(gameEvent);
                 }
             }
@@ -251,7 +267,7 @@ namespace StarCartel.Interaction
                     var drawn = move.Events.OfType<CardsDrawn>().Where(d => d.Player == move.Player).Sum(d => d.Count);
                     return ("WARP JUMP", drawn == 0 ? $"{actor} · played {name}" : $"{actor} · drew {drawn} {(drawn == 1 ? "card" : "cards")}");
                 case ActionType.GalacticGala:
-                    return ("GALACTIC GALA", $"{actor} · {name} · {Crystals.Format(CoreInfo.GalacticGalaAmount)} each{ViewerPaid(move)}");
+                    return ("GALACTIC GALA", $"{actor} · {name} · {Crystals.Format(CoreInfo.GalacticGalaAmount)} each{GroupDemandResults(move)}");
                 case ActionType.Bounty:
                 case ActionType.SpySatellite:
                 case ActionType.PlanetSwap:
@@ -271,10 +287,13 @@ namespace StarCartel.Interaction
             var actor = Name(move.Player);
             var name = Notifications.CardName(levy.Levy);
             var system = Notifications.System(levy.System);
+            var doubleTaxes = levy.DoubleTaxes?.Count ?? 0;
             var amount = Crystals.Format(levy.Amount);
+            if (doubleTaxes > 0)
+                amount += doubleTaxes == 1 ? " (Double Tax)" : $" ({doubleTaxes} Double Taxes)";
 
             if (levy.Levy.Definition.Kind != CardKind.UniversalTaxLevy)
-                return ($"TAX LEVY · {Upper(system)}", $"{actor} · {name} · {system} {amount} each{ViewerPaid(move)}");
+                return ($"TAX LEVY · {Upper(system)}", $"{actor} · {name} · {system} {amount} each{GroupDemandResults(move)}");
 
             var action = ActionOf(move, levy.Levy);
             if (action == null) return ($"TAX LEVY · {Upper(system)}", $"{actor} · {name} · {system} {amount}");
@@ -328,7 +347,7 @@ namespace StarCartel.Interaction
         private string ResultAgainst(Move move, TargetedAction action)
         {
             if (move.Events.OfType<ActionCancelled>().Any(c => c.Action.Card.InstanceId == action.Card.InstanceId && c.Action.Target == action.Target))
-                return "blocked";
+                return "shielded";
 
             switch (action.Card.Definition.ActionType)
             {
@@ -347,12 +366,18 @@ namespace StarCartel.Interaction
             return action.Card.Definition.Kind == CardKind.Action ? $"charged {Crystals.Format(action.Amount)}" : null;
         }
 
-        /// <summary>" · you paid 3◆": what the viewer paid for a move aimed at every opponent; nothing the others paid, nothing when they did not pay.</summary>
-        private string ViewerPaid(Move move)
+        /// <summary>Who shielded their charge and what the viewer paid for a move aimed at every opponent.</summary>
+        private string GroupDemandResults(Move move)
         {
-            if (_viewer == null) return "";
-            var payment = move.Events.OfType<PaymentMade>().FirstOrDefault(p => p.Payer == _viewer.Value);
-            return payment == null ? "" : " · " + Paid(payment);
+            var results = new List<string>();
+            foreach (var gameEvent in move.Events)
+            {
+                if (gameEvent is ActionCancelled cancelled)
+                    results.Add($"{Who(cancelled.Action.Target, false)} shielded");
+                else if (gameEvent is PaymentMade payment && payment.Payer == _viewer)
+                    results.Add(Paid(payment));
+            }
+            return results.Count == 0 ? "" : " · " + string.Join(" · ", results);
         }
 
         /// <summary>"you paid 3◆", "Korr paid 3◆ and gave Lyra", "you had nothing to pay": what a payer handed over.</summary>
@@ -361,7 +386,13 @@ namespace StarCartel.Interaction
             var payer = Who(payment.Payer, false);
             if (payment.Cards.Count == 0) return $"{payer} had nothing to pay";
 
-            return ActionSummaries.AssetsGiven(payment, payer) + Notifications.TimedOutSuffix(_timedOut != null && _timedOut(payment));
+            var given = ActionSummaries.AssetsGiven(payment, payer);
+            if (payment.EmptiedVault)
+            {
+                var owner = payment.Payer == _viewer ? "your" : $"{payer}'s";
+                given += $", emptying {owner} Vault";
+            }
+            return given + Notifications.TimedOutSuffix(_timedOut != null && _timedOut(payment));
         }
 
         // --- the winner line ---
