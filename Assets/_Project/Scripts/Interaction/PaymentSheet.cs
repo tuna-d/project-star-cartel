@@ -5,6 +5,37 @@ using StarCartel.GameCore;
 namespace StarCartel.Interaction
 {
     /// <summary>
+    /// What the viewer holds on the Payment Sheet while GameCore still asks the payers ahead of them: the sheet is open and usable, and
+    /// what they choose is held until GameCore asks them. Null on the <see cref="ScreenModel"/> once it is their turn to pay.
+    /// </summary>
+    public sealed class EarlyPayment
+    {
+        /// <summary>Whether Pay locked the cards picked in: they are paid, unchanged, when GameCore asks the viewer. Undo unlocks them.</summary>
+        public bool PaymentLocked { get; }
+
+        /// <summary>Whether the Turn Timer ran out and locked in the Auto-Pick payment: it cannot be undone, as a timed-out payment cannot be today.</summary>
+        public bool TimedOut { get; }
+
+        /// <summary>Whether Raise Shields was chosen: it is played when GameCore asks the viewer.</summary>
+        public bool ShieldsHeld { get; }
+
+        /// <summary>Whether the viewer holds a Raise Shields to choose.</summary>
+        public bool HoldsRaiseShields { get; }
+
+        /// <summary>The payer GameCore asks now, whom the viewer's choice waits for; null when it asks none.</summary>
+        public PlayerId? WaitingFor { get; }
+
+        internal EarlyPayment(bool paymentLocked, bool timedOut, bool shieldsHeld, bool holdsRaiseShields, PlayerId? waitingFor)
+        {
+            PaymentLocked = paymentLocked;
+            TimedOut = timedOut;
+            ShieldsHeld = shieldsHeld;
+            HoldsRaiseShields = holdsRaiseShields;
+            WaitingFor = waitingFor;
+        }
+    }
+
+    /// <summary>
     /// The Payment Sheet: the full-screen sheet a viewer pays a Tax Levy, Bounty or Galactic Gala on. It states what the screen
     /// draws and decides nothing: the header (who charges the viewer what, for which card, and how the other payers stand),
     /// the body (the viewer's Vault as Value Stacks and their Planet Groups, with what is picked) and the footer (the meter, the
@@ -69,8 +100,20 @@ namespace StarCartel.Interaction
         /// <summary>The instance ids of the cards picked so far, in the order picked.</summary>
         public IReadOnlyList<int> Picked { get; }
 
-        /// <summary>Whether there is a pick to take back.</summary>
+        /// <summary>Whether there is a pick, a lock or a held Raise Shields to take back.</summary>
         public bool CanUndo { get; }
+
+        /// <summary>Whether Pay locked the payment in and it waits for the viewer's turn to pay.</summary>
+        public bool Locked { get; }
+
+        /// <summary>Whether Raise Shields is chosen and waits for the viewer's turn to pay.</summary>
+        public bool ShieldsHeld { get; }
+
+        /// <summary>
+        /// The footer's line while a locked payment or a chosen Raise Shields waits: "Ready · waiting for Nyra"; null otherwise, including
+        /// once it is the viewer's turn to pay.
+        /// </summary>
+        public string ReadyLine { get; }
 
         /// <summary>Whether Auto-Pick can pick for the viewer.</summary>
         public bool CanAutoPick { get; }
@@ -106,18 +149,28 @@ namespace StarCartel.Interaction
             Groups = screen.Floor;
             Payable = screen.SelectableCards;
             Picked = screen.ChosenCards;
-            CanUndo = screen.ChosenCards.Count > 0;
+            var early = screen.EarlyPayment;
+            Locked = early != null && early.PaymentLocked;
+            ShieldsHeld = early != null && early.ShieldsHeld;
+            ReadyLine = early != null && (early.PaymentLocked || early.ShieldsHeld)
+                ? early.WaitingFor is PlayerId waiting ? $"Ready · waiting for {screen.NameOf(waiting)}" : "Ready"
+                : null;
+            CanUndo = early == null ? screen.ChosenCards.Count > 0 : !early.TimedOut && (screen.ChosenCards.Count > 0 || Locked || ShieldsHeld);
             CanAutoPick = screen.CanAutoPickPayment;
             CanPay = screen.CanConfirm;
-            ShowsRaiseShields = screen.ShieldPrompt != null;
-            CanRaiseShields = screen.CanRaiseShields;
-            RaiseShieldsReason = screen.RaiseShieldsDisabledReason;
+            // Raise Shields is always answered to before the viewer pays, so it is offered from the moment the sheet opens.
+            ShowsRaiseShields = screen.ShieldPrompt != null || early != null;
+            CanRaiseShields = early != null ? early.HoldsRaiseShields && !early.TimedOut : screen.CanRaiseShields;
+            RaiseShieldsReason = early != null ? early.HoldsRaiseShields ? null : "Not in hand" : screen.RaiseShieldsDisabledReason;
         }
 
-        /// <summary>The sheet for <paramref name="screen"/>; null unless its viewer is paying and has cards to pay with.</summary>
+        /// <summary>
+        /// The sheet for <paramref name="screen"/>; null unless its viewer owes a payment and has cards to pay with. While the payers ahead
+        /// pay, a locked payment leaves nothing to pick, and the sheet stands all the same.
+        /// </summary>
         internal static PaymentSheet Of(ScreenModel screen)
         {
-            if (!screen.ViewerPays || screen.SelectableCards.Count == 0) return null;
+            if (!screen.ViewerPays || (screen.EarlyPayment == null && screen.SelectableCards.Count == 0)) return null;
             return new PaymentSheet(screen, screen.Ledger, screen.Ledger.RowOf(screen.Viewer));
         }
 
