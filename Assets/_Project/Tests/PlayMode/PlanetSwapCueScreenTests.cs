@@ -136,9 +136,8 @@ namespace StarCartel.Tests
             Assert.IsNotNull(group);
             if (owner == _renderer.Viewer)
             {
-                var held = group.GetComponentsInChildren<TMP_Text>().SingleOrDefault(t => t.name == "Held");
-                Assert.IsNotNull(held, $"{owner} shows its {system} group.");
-                Assert.AreEqual($"{count}/{StarSystems.Get(system).Size}", held.text);
+                Assert.IsNotNull(group.Find("Group Header/Pips"), $"{owner} shows its {system} group.");
+                Assert.AreEqual($"{count}/{StarSystems.Get(system).Size}", HoloFloorScreenTests.HeldOf(group));
             }
             else
             {

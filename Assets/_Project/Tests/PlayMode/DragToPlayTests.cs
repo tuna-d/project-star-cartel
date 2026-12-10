@@ -337,8 +337,7 @@ namespace StarCartel.Tests
 
             Assert.IsEmpty(Lights());
             Assert.IsFalse(Hand().GetComponentsInChildren<CardView>().Any(c => c != null && c.isActiveAndEnabled && c.name == cardName), "The card left the hand.");
-            var held = Renderer().FloorColumns.Single(n => n.name == "Column Orion").GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Held");
-            Assert.AreEqual("2/4", held.text, "The Planet joined the Orion column of the Holo Floor.");
+            Assert.AreEqual("2/4", HoloFloorScreenTests.HeldOf(Renderer().FloorColumns.Single(n => n.name == "Column Orion")), "The Planet joined the Orion column of the Holo Floor.");
         }
 
         [UnityTest]
@@ -464,8 +463,7 @@ namespace StarCartel.Tests
 
             Assert.IsFalse(Hand().GetComponentsInChildren<CardView>().Any(c => c != null && c.isActiveAndEnabled && c.name == cardName), "The card left the hand.");
             Assert.IsTrue(Renderer().FloorColumns.Any(n => n.name == "Column Orion"), "A new Orion Planet Group joined the floor.");
-            var held = Renderer().FloorColumns.Single(n => n.name == "Column Phoenix").GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Held");
-            Assert.AreEqual("1/2", held.text, "The Phoenix group is unchanged.");
+            Assert.AreEqual("1/2", HoloFloorScreenTests.HeldOf(Renderer().FloorColumns.Single(n => n.name == "Column Phoenix")), "The Phoenix group is unchanged.");
         }
 
         [UnityTest]
@@ -700,7 +698,7 @@ namespace StarCartel.Tests
                 .Any(t => t.isActiveAndEnabled && t.text == "CONFIRM"));
             var column = Renderer().FloorColumns.Single();
             Assert.AreEqual("Column Phoenix", column.name, "The Orion column is gone and the Dual Planet joined Phoenix.");
-            Assert.AreEqual("2/2", column.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Held").text);
+            Assert.AreEqual("2/2", HoloFloorScreenTests.HeldOf(column));
             Assert.IsTrue(column.GetComponentsInChildren<CardView>().Any(c => c.name == name), "The Dual Planet lies in the Phoenix column.");
         }
 
