@@ -160,7 +160,7 @@ namespace StarCartel.Tests
             Assert.Greater(watched.HeldFramesClean, 0, "While the Ledger held the cards, the Floor had no empty Draco column.");
             Assert.AreEqual(0, watched.HeldFramesLeaking, "No card or column part showed while the Ledger held them.");
             Assert.IsTrue(watched.SawColumn, "The column came once the Ledger closed.");
-            Assert.AreEqual(0f, watched.PartsAlphaWhenColumnAppeared, "Its label, Tax and outlines were not shown before the Planet landed.");
+            Assert.AreEqual(0f, watched.PartsAlphaWhenColumnAppeared, "The Group Header and outlines wait for the Planet to land.");
             Assert.AreEqual(0f, watched.TaxAlphaWhenColumnAppeared, "The Tax chip waits for the received Planet to land.");
             Assert.AreEqual(0f, watched.PlanetAlphaWhenColumnAppeared, "The Planet was not shown in its place before it landed.");
 
@@ -175,7 +175,7 @@ namespace StarCartel.Tests
             Assert.IsNotNull(planet);
             Assert.IsTrue(planet.transform.IsChildOf(column), "The Planet lies in its column.");
             Assert.AreEqual(1f, AlphaOf(planet), 0.001f, "The Planet shows.");
-            Assert.IsNotNull(column.Find("Label"), "The column's label came with it.");
+            Assert.IsNotNull(landedTax.transform.parent.parent.Find("Pips"), "The pip row came with the Tax pill.");
         }
 
         [UnityTest]

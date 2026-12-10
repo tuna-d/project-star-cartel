@@ -26,7 +26,7 @@ namespace StarCartel.Tests
         }
 
         /// <summary>An open-hands session in which P0 has just played Spy Satellite on P1's Orion Planet, the Shields Window open for P1.</summary>
-        private static HotSeatSession SessionInP1sShieldsWindow()
+        private static HotSeatSession SessionInP1sShieldsWindow(int turnTimerSeconds = 0)
         {
             var game = GameWhere(new[] { SpySatellite }, new[] { Orion });
             GameAssert.Accepted(game, new EndTurn(P0));
@@ -34,7 +34,7 @@ namespace StarCartel.Tests
             GameAssert.Accepted(game, new EndTurn(P1));
             var orion = game.ViewFor(P0).Tables[P1].Single().Cards.Single().InstanceId;
             GameAssert.Accepted(game, new PlaySpySatellite(P0, InHand(game, P0, SpySatellite).InstanceId, orion));
-            var session = HotSeatSession.Start(game, openHands: true);
+            var session = HotSeatSession.Start(game, openHands: true, turnTimerSeconds: turnTimerSeconds);
             session.PlaybackFinished();
             Assert.AreEqual(DecisionPanel.Shields, session.Screen.Panel);
             return session;
@@ -58,8 +58,9 @@ namespace StarCartel.Tests
         [Test]
         public void HoldingTheKey_NeverAnswersTheShieldsWindow_AndDoesNotShortenIt()
         {
-            var session = SessionInP1sShieldsWindow();
+            var session = SessionInP1sShieldsWindow(turnTimerSeconds: 60);
             var left = session.Screen.ShieldsWindowTimeLeft;
+            Assert.IsNotNull(left);
 
             session.SetSpeedUpHeld(true);
 
@@ -68,6 +69,22 @@ namespace StarCartel.Tests
             Assert.IsEmpty(screen.EventsToPlay);
             Assert.AreEqual(left, screen.ShieldsWindowTimeLeft);
             Assert.IsNotNull(screen.View.PendingDecision);
+        }
+
+        [Test]
+        public void HoldingTheKey_WithTheTurnTimerOff_NeverAnswersTheShieldsWindow_HoweverLongItIsHeld()
+        {
+            var session = SessionInP1sShieldsWindow();
+
+            session.SetSpeedUpHeld(true);
+            for (var second = 0; second < 600; second++) session.TimePassed(1f);
+
+            var screen = session.Screen;
+            Assert.AreEqual(DecisionPanel.Shields, screen.Panel);
+            Assert.IsTrue(screen.CanAcceptAction);
+            Assert.IsEmpty(screen.EventsToPlay);
+            Assert.IsNotNull(screen.View.PendingDecision);
+            Assert.IsFalse(screen.AIStepDue);
         }
 
         [Test]

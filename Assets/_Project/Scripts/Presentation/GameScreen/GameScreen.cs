@@ -104,6 +104,9 @@ namespace StarCartel.Presentation
         /// <summary>When the AI Player a decision waits on is stepped, in unscaled seconds.</summary>
         private float _nextAIStep;
 
+        /// <summary>The frame the screen was last drawn in; the next frame's time is the drawing's own and is not passed to the session.</summary>
+        private int _lastDrawFrame = -1;
+
         /// <summary>The speed the event player was last told to play at after the speed-up key changed; the event player only hears about changes.</summary>
         private PlaybackSpeed _playbackSpeed;
         private InputAction _pointerClick;
@@ -354,6 +357,8 @@ namespace StarCartel.Presentation
         private void Update()
         {
             if (_session == null) return;
+            // While the Pause menu is open no time passes for the game: not the Shields Window's, not the Turn Timer's.
+            _session.SetPaused(pauseScreen.IsPaused);
             // The window may have been resized or the safe area changed; the screen is drawn again once no events play.
             deviceLayout.Refresh();
             // Reduce Motion may be changed on the Settings screen from the pause menu.
@@ -432,7 +437,10 @@ namespace StarCartel.Presentation
         private void PassTime()
         {
             var before = _session.Screen;
-            _session.TimePassed(Time.unscaledDeltaTime);
+            // The frame that drew a timed Shields Window is not counted: its length is the drawing's, and the window must
+            // not lose time to the drawing of itself.
+            var drawingOfTheWindow = before.ShieldsWindowTimeLimit != null && Time.frameCount - _lastDrawFrame == 1;
+            if (!drawingOfTheWindow) _session.TimePassed(Time.unscaledDeltaTime);
             var after = _session.Screen;
             if (ReferenceEquals(before, after) || eventPlayer.IsPlaying) return;
             var onlyTimePassed = after.EventsToPlay.Count == 0 && !after.ShowsHandoffScreen && after.Rejection == before.Rejection
@@ -520,6 +528,7 @@ namespace StarCartel.Presentation
             screenRenderer.OneCommPodAtATime = deviceLayout.Layout == ScreenLayout.Portrait;
             if (sizeChanged)
                 using (FrameSpikeLog.Measure(FramePart.Canvas)) Canvas.ForceUpdateCanvases();
+            _lastDrawFrame = Time.frameCount;
             var screen = _session.Screen;
             RememberTip(screen);
             // The Payment Ledger goes when no payer is awaited any more and no payment plays, or the game is hidden or over.

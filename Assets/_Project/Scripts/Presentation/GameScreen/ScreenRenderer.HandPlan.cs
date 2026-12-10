@@ -14,7 +14,7 @@ namespace StarCartel.Presentation
         private const float RowGapLandscape = 14f, RowGapPortrait = 8f;
 
         /// <summary>How far the front row lies below the back row, as a share of a card's height: enough that the back row's name plate shows above the front row.</summary>
-        private const float RowStepLandscape = 0.5f, RowStepPortrait = 0.8f;
+        private const float RowStepLandscape = 0.5f, RowStepPortrait = 0.68f;
 
         private const float PortraitHandSide = 12f;
         private const float PortraitArcTilt = 5f;

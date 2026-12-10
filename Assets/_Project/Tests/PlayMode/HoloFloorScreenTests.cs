@@ -48,7 +48,8 @@ namespace StarCartel.Tests
             Open(Scenarios.Find(scenario), players, portrait, landscapeWidth);
 
         /// <summary>Opens the scenario on a simulated desktop (landscape) or phone (portrait) screen in world space.</summary>
-        private IEnumerator Open(Scenario scenario, int players, bool portrait, int landscapeWidth = 1920, int portraitHeight = 1280, int landscapeHeight = 1080)
+        private IEnumerator Open(Scenario scenario, int players, bool portrait, int landscapeWidth = 1920, int portraitHeight = 1280,
+            int landscapeHeight = 1080, DevicePlatform platform = DevicePlatform.Mobile)
         {
             GameLaunch.Setup = new GameSetup(scenario, openHands: true,
                 seats: Enumerable.Repeat(SeatKind.HumanPlayer, players).ToArray());
@@ -61,7 +62,8 @@ namespace StarCartel.Tests
             var height = portrait ? portraitHeight : landscapeHeight;
             var versionBefore = _layout.Version;
             var drawsBefore = _renderer.DrawCount;
-            _layout.Simulate(portrait ? DevicePlatform.Mobile : DevicePlatform.Desktop, portrait ? 360f : 800f,
+            // Use the device's orientation lock so a deliberately narrow landscape test stays in landscape.
+            _layout.Simulate(platform, portrait ? 360f : 800f,
                 new Vector2Int(width, height), new Rect(0f, 0f, width, height));
             var scaler = _layout.GetComponent<CanvasScaler>();
             var reference = scaler.referenceResolution;
@@ -124,7 +126,145 @@ namespace StarCartel.Tests
         /// <summary>A point on a column's label, which opens its popover: its cards may have clicks of their own.</summary>
         private static Vector2 LabelPoint(RectTransform column) => RectTransformUtility.WorldToScreenPoint(null, column.TransformPoint(new Vector2(column.rect.center.x, column.rect.yMax - 8f)));
 
-        private static TMP_Text TaxOf(RectTransform column) => column.Find("Tax/Amount").GetComponent<TMP_Text>();
+        private static TMP_Text TaxOf(RectTransform column) => column.Find("Group Header/Tax/Amount").GetComponent<TMP_Text>();
+
+        [UnityTest]
+        public IEnumerator GroupHeadersHaveTheSameSize_AboveShortAndTallStacks([Values(false, true)] bool portrait)
+        {
+            yield return Open(MixedGroupHeaders(), 2, portrait);
+            var columns = _renderer.FloorColumns;
+            CollectionAssert.AreEqual(new[] { "Column Lyra", "Column Centaurus", "Column Orion" }, columns.Select(c => c.name).ToArray());
+            CollectionAssert.AreEqual(new[] { 1, 1, 4 }, columns.Select(CardsIn));
+
+            var headers = columns.Select(c => (RectTransform)c.Find("Group Header")).ToArray();
+            Assert.That(headers, Has.All.Not.Null);
+            CheckPips(headers[0], StarSystemId.Lyra, 1, 2);
+            CheckPips(headers[1], StarSystemId.Centaurus, 1, 3);
+            CheckPips(headers[2], StarSystemId.Orion, 4, 4);
+            for (var i = 0; i < headers.Length; i++)
+            {
+                Assert.AreEqual(headers[0].rect.size, headers[i].rect.size);
+                Assert.AreEqual(headers[0].lossyScale, headers[i].lossyScale);
+                Assert.AreEqual(Bounds(columns[i]).center.x, Bounds(headers[i]).center.x, 0.01f);
+            }
+        }
+
+        private static void CheckPips(Transform header, StarSystemId system, int held, int needed)
+        {
+            var row = header.Find("Pips");
+            Assert.AreEqual(needed, row.childCount);
+            Assert.That(header.GetComponentsInChildren<TMP_Text>().Select(t => t.name).ToArray(), Is.EqualTo(new[] { "Amount" }));
+            for (var i = 0; i < needed; i++)
+            {
+                var pip = row.GetChild(i).GetComponent<Image>();
+                Assert.AreEqual(CardPalette.SystemColour(system), pip.color);
+                Assert.AreEqual(i < held ? Surfaces.Disc : Surfaces.ThickRing, pip.sprite);
+                Assert.AreEqual(held == needed, pip.transform.Find("Pip glow") != null);
+            }
+        }
+
+        internal static Scenario MixedGroupHeaders()
+        {
+            var definitions = DeckFactory.CreateDeck();
+            var deck = Enumerable.Repeat(definitions.First(d => d.Id == "money.1"), 60).ToArray();
+            var systems = new[] { StarSystemId.Lyra, StarSystemId.Centaurus, StarSystemId.Orion,
+                StarSystemId.Orion, StarSystemId.Orion, StarSystemId.Orion };
+            string Id(StarSystemId system) => "planet." + system.ToString().ToLowerInvariant();
+            for (var i = 0; i < 5; i++) deck[2 * i] = definitions.First(d => d.Id == Id(systems[i]));
+            deck[10] = definitions.First(d => d.Id == Id(systems[5]));
+            var viewer = new PlayerId(0);
+            var opponent = new PlayerId(1);
+            System.Func<Game, Command> Place(int i) => g => new PlacePlanet(viewer,
+                g.ViewFor(viewer).Hand.First(c => c.Definition.Id == Id(systems[i])).InstanceId, systems[i]);
+            Command Bank(Game g) => new PlayToVault(opponent, g.ViewFor(opponent).Hand.First().InstanceId);
+            return new Scenario("Mixed Group Headers", "Two partial Planet Groups and a Complete Orion.", 2, deck,
+                new System.Func<Game, Command>[] { Place(0), Place(1), Place(2), _ => new EndTurn(viewer),
+                    _ => new EndTurn(opponent), Place(3), Place(4), _ => new EndTurn(viewer),
+                    Bank, Bank, _ => new EndTurn(opponent), Place(5) });
+        }
+
+        [UnityTest]
+        public IEnumerator SpySatelliteConfirmation_ReachesAllSevenOpponentGroups_At130Percent()
+        {
+            var previous = GameLaunch.Settings.TextSize;
+            try
+            {
+                GameLaunch.Settings.TextSize = TextSize.Percent130;
+                GameLaunch.ApplyTextSettings();
+                var scenario = SevenPlanetGroups(spyConfirmation: true);
+                yield return Open(scenario, 2, portrait: false, platform: DevicePlatform.Desktop);
+                Object.FindFirstObjectByType<GameScreen>().enabled = false;
+                var session = SpyConfirmation(scenario);
+                _renderer.Render(session.Screen, false);
+                Canvas.ForceUpdateCanvases();
+
+                var drawer = _renderer.CommPodDrawerOf(new PlayerId(0));
+                var viewport = (RectTransform)drawer.Find("Table viewport");
+                var scroll = viewport.GetComponent<ScrollRect>();
+                var headers = scroll.content.GetComponentsInChildren<RectTransform>().Where(r => r.name == "Group Header").ToArray();
+                Assert.AreEqual(7, headers.Length);
+                var bounds = Bounds(viewport);
+                var canvas = Bounds((RectTransform)_layout.transform);
+                Assert.GreaterOrEqual(bounds.xMin, canvas.xMin - 0.1f);
+                Assert.LessOrEqual(bounds.xMax, canvas.xMax + 0.1f);
+                if (scroll.horizontal)
+                {
+                    var hint = drawer.Find("Table scroll");
+                    Assert.IsNotNull(hint);
+                    Assert.IsTrue(hint.GetComponent<Scrollbar>().IsActive());
+                }
+                foreach (var header in headers)
+                {
+                    if (scroll.horizontal)
+                    {
+                        var distance = Bounds(header).center.x - Bounds(scroll.content).xMin - bounds.width / 2f;
+                        scroll.horizontalNormalizedPosition = Mathf.Clamp01(distance / (Bounds(scroll.content).width - bounds.width));
+                    }
+                    var headerBounds = Bounds(header);
+                    Assert.GreaterOrEqual(headerBounds.xMin, bounds.xMin - 0.1f);
+                    Assert.LessOrEqual(headerBounds.xMax, bounds.xMax + 0.1f);
+                    var tax = header.GetComponentInChildren<TMP_Text>();
+                    Assert.IsNull(OnScreenText.WhyUnreadable(tax, (RectTransform)_layout.transform));
+                    Assert.IsFalse(tax.isTextTruncated);
+                }
+            }
+            finally
+            {
+                GameLaunch.Settings.TextSize = previous;
+                GameLaunch.ApplyTextSettings();
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator AScrollingOpponentTable_ShowsItsScrollbarAndReachesTheLastGroup()
+        {
+            yield return Open(SevenPlanetGroups(spyConfirmation: true), 2, portrait: false);
+            var opponent = new PlayerId(0);
+            _renderer.ReduceMotion = true;
+            _renderer.ToggleCommPod(opponent);
+            var drawer = _renderer.CommPodDrawerOf(opponent);
+            var viewport = (RectTransform)drawer.Find("Table viewport");
+            var scrollbar = drawer.Find("Table scroll").GetComponent<Scrollbar>();
+            var lastHeader = viewport.GetComponentsInChildren<RectTransform>().Last(r => r.name == "Group Header");
+            Canvas.ForceUpdateCanvases();
+
+            Assert.IsTrue(scrollbar.IsActive());
+            Assert.Less(scrollbar.size, 1f, "The thumb shows that the Table extends past the viewport.");
+            Assert.Greater(Bounds(lastHeader).xMin, Bounds(viewport).xMax);
+            scrollbar.value = 1f;
+            Assert.LessOrEqual(Bounds(lastHeader).xMax, Bounds(viewport).xMax);
+            Assert.GreaterOrEqual(Bounds(lastHeader).xMin, Bounds(viewport).xMin);
+        }
+
+        internal static HotSeatSession SpyConfirmation(Scenario scenario)
+        {
+            var session = HotSeatSession.Start(scenario.CreateGame(), openHands: true);
+            session.SelectCard(session.Screen.Hand.First(c => c.Definition.ActionType == ActionType.SpySatellite).InstanceId);
+            session.ChoosePlay(session.Screen.PlayOptions.ToList().FindIndex(o => o.Label == "Steal a Planet"));
+            session.ClickCard(session.Screen.Opponents.Single().Floor.Last().Cards.Single().InstanceId);
+            Assert.IsTrue(session.Screen.CanConfirm);
+            return session;
+        }
 
         private static int Count(Transform root, string name) => root.GetComponentsInChildren<Image>().Count(i => i.name == name);
 
@@ -154,21 +294,22 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator EveryGroupShowsItsLiveTaxBelowCardsAndMissingSlots([Values(false, true)] bool portrait)
+        public IEnumerator EveryGroupShowsItsLiveTaxBetweenItsPipsAndCards([Values(false, true)] bool portrait)
         {
             yield return Open(Scenarios.OneMoveFromWinning, 2, portrait);
             CollectionAssert.AreEqual(new[] { "TAX " + Crystals.Format(5), "TAX " + Crystals.Format(2), "TAX " + Crystals.Format(3) },
                 _renderer.FloorColumns.Select(c => TaxOf(c).text));
             foreach (var column in _renderer.FloorColumns)
             {
-                Assert.IsNull(column.Find("Label/Tax"));
-                var line = (RectTransform)column.Find("Tax");
-                var name = Bounds((RectTransform)column.Find("Label"));
+                var line = (RectTransform)column.Find("Group Header/Tax");
+                var pips = Bounds((RectTransform)column.Find("Group Header/Pips"));
                 var cards = column.GetComponentsInChildren<CardView>().Select(c => Bounds((RectTransform)c.transform)).ToArray();
                 var outline = column.GetComponentsInChildren<Image>().Where(i => i.name == "Missing" || i.name == "Winning outline")
                     .Select(i => Bounds(i.rectTransform)).ToArray();
                 var top = Mathf.Max(cards.Max(r => r.yMax), outline.Any() ? outline.Max(r => r.yMax) : float.MinValue);
-                Assert.LessOrEqual(Bounds(line).yMax, name.yMin + 0.1f, "The TAX line sits under the name line.");
+                Assert.LessOrEqual(Bounds(line).yMax, pips.yMin + 0.1f, "The TAX line sits under the pips.");
+                Assert.AreEqual(Bounds(column).center.x, Bounds(line).center.x, 0.1f);
+                Assert.AreEqual(Bounds(column).center.x, pips.center.x, 0.1f);
                 Assert.GreaterOrEqual(Bounds(line).yMin, top - 0.1f, "The TAX line is above the cards, not below the column.");
                 var bottom = Mathf.Min(cards.Min(r => r.yMin), outline.Any() ? outline.Min(r => r.yMin) : float.MaxValue);
                 Assert.AreEqual(bottom, Bounds(column).yMin, 0.1f, "Nothing is drawn between the column and its glow: no chip below the stack.");
@@ -176,7 +317,7 @@ namespace StarCartel.Tests
                 Assert.AreEqual(1f, line.GetComponent<Image>().color.a, 0.001f, "The Tax pill's fill is opaque.");
             }
             yield return Open(Scenarios.PaymentDue, 2, portrait);
-            Assert.IsTrue(_renderer.FloorColumns.All(c => c.Find("Tax") == null));
+            Assert.IsTrue(_renderer.FloorColumns.All(c => c.Find("Group Header/Tax") == null));
         }
 
         [UnityTest]
@@ -366,16 +507,6 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator ACompleteSystemsTwoHeaderLines_AreFilledInItsColour([Values(false, true)] bool portrait)
-        {
-            yield return Open(Scenarios.OneMoveFromWinning, 2, portrait);
-            var complete = _renderer.FloorColumns.First(c => c.Find("Complete frame") != null);
-            var system = StarSystems.All.First(d => complete.name == "Column " + d.Id).Id;
-            Assert.AreEqual(CardPalette.SystemColour(system), complete.Find("Label").GetComponent<Image>().color);
-            Assert.AreEqual(CardPalette.SystemColour(system), complete.Find("Tax").GetComponent<Image>().color);
-        }
-
-        [UnityTest]
         public IEnumerator PaymentLayoutRim_FollowsTheSameLook([Values(false, true)] bool portrait)
         {
             yield return Open(Scenarios.PaymentDue, 2, portrait);
@@ -425,7 +556,7 @@ namespace StarCartel.Tests
             Assert.AreEqual(4, _renderer.FloorColumns.Count);
             var cards = _renderer.FloorColumns.SelectMany(c => c.GetComponentsInChildren<CardView>()).ToArray();
             if (!portrait) Assert.AreEqual(0.6607f, cards[0].transform.localScale.x, 0.002f,
-                "Below the 0.715 base scale: at 1920x1080 the Tax chip row is reserved under the cards, so the height allows 0.6607.");
+                "At 1920x1080, the Group Header and reflection leave room for cards at about 0.66 scale.");
             else Assert.LessOrEqual(cards[0].transform.localScale.x, 0.65f, "Portrait still shrinks to fit its two rows.");
             var strip = Bounds((RectTransform)_renderer.HandOf(new PlayerId(0)).Find("Hand pip strip"));
             Assert.GreaterOrEqual(cards.Min(c => Bounds((RectTransform)c.transform).yMin) - strip.yMax, 16f);
@@ -497,32 +628,13 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator TheColumns_AppearInTheOrderStarted_WithTheirLabels_InBothLayouts([Values(false, true)] bool portrait)
+        public IEnumerator TheColumns_AppearInTheOrderStarted_InBothLayouts([Values(false, true)] bool portrait)
         {
             yield return Open(Scenarios.OneMoveFromWinning, 2, portrait);
 
             var columns = _renderer.FloorColumns;
 
             CollectionAssert.AreEqual(new[] { "Column Lyra", "Column Phoenix", "Column Draco" }, columns.Select(c => c.name));
-            CollectionAssert.AreEqual(new[] { "LYRA", "PHOENIX", "DRACO" }, columns.Select(c => TextNamed(c, "System").text));
-            Assert.AreEqual(CardPalette.SystemColour(StarSystemId.Draco), TextNamed(columns[2], "System").color, "The name is in the Star System's colour.");
-            CollectionAssert.AreEqual(new[] { "2/2", "2/2", "1/2" }, columns.Select(c => TextNamed(c, "Held").text));
-            Assert.AreEqual("TAX " + Crystals.Format(5), TaxOf(columns[0]).text, "A Complete System with a Space Station shows its whole Tax.");
-            foreach (var column in columns.Skip(1))
-                Assert.IsFalse(column.Find("Label").GetComponentsInChildren<TMP_Text>().Any(t => t.name == "Amount"),
-                    "Incomplete systems and Complete Systems without Add-ons show no heading Tax.");
-            foreach (var column in columns)
-                Assert.AreEqual(Bounds(column).center.x, Bounds((RectTransform)column.Find("Label")).center.x, 1f, "The heading stays centred.");
-            Assert.IsFalse(columns.Any(c => c.Find("Label/Star") != null), "Complete labels have no star.");
-            foreach (var column in columns.Take(2))
-            {
-                var label = column.Find("Label");
-                var colour = CardPalette.SystemColour(column == columns[0] ? StarSystemId.Lyra : StarSystemId.Phoenix);
-                Assert.AreEqual(colour, label.GetComponent<Image>().color, "The whole Complete label is a Star System colour pill.");
-                Assert.IsTrue(label.GetComponentsInChildren<TMP_Text>().All(t => t.color == Tokens.Colors.Background),
-                    "Every text on the Complete pill is dark.");
-            }
-            Assert.IsNull(columns[2].Find("Label").GetComponent<Image>(), "An incomplete label stays unfilled.");
             CollectionAssert.AreEqual(new[] { true, true, false }, columns.Select(c => c.Find("Complete frame") != null), "A Complete System has a rim.");
             CollectionAssert.AreEqual(new[] { 3, 2, 1 }, columns.Select(CardsIn), "The Planets and the Space Station lie face up.");
             CollectionAssert.AreEqual(new[] { 0, 0, 1 }, columns.Select(c => Count(c, "Missing") + Count(c, "Winning outline")),
@@ -532,7 +644,7 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator CompleteSystemHeaderAndTax_CentreTheirGlyphsInThePills(
+        public IEnumerator TaxPill_CentresItsGlyphs(
             [Values(TextSize.Percent100, TextSize.Percent130)] TextSize textSize)
         {
             var previous = GameLaunch.Settings.TextSize;
@@ -542,9 +654,6 @@ namespace StarCartel.Tests
                 GameLaunch.ApplyTextSettings();
                 yield return Open(FourPlanetGroups(), 2, portrait: false);
                 var column = _renderer.FloorColumns.First(c => c.name == "Column Lyra");
-                var header = (RectTransform)column.Find("Label");
-                Assert.IsNotNull(header.GetComponent<Image>(), "The Complete System has a filled header.");
-                AssertPillTextCentred(header, 1080f, header.GetComponentsInChildren<TMP_Text>());
                 var tax = TaxOf(column);
                 AssertPillTextCentred((RectTransform)tax.transform.parent, 1080f, tax);
             }
@@ -573,20 +682,18 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator OpponentDrawer_CompleteLabelsUseTheSystemColourPill([Values(false, true)] bool portrait)
+        public IEnumerator OpponentDrawer_UsesTheSharedGroupHeader([Values(false, true)] bool portrait)
         {
             yield return Open(Scenarios.TablesInPlay, 3, portrait);
             _renderer.ReduceMotion = true;
             _renderer.ToggleCommPod(new PlayerId(1));
             var drawer = _renderer.CommPodDrawerOf(new PlayerId(1));
             Assert.IsNotNull(drawer);
-            var pill = drawer.GetComponentsInChildren<Image>().Single(i => i.name == "Complete pill");
-            Assert.AreEqual(CardPalette.SystemColour(StarSystemId.Lyra), pill.color);
-            var text = pill.GetComponentInChildren<TMP_Text>();
-            StringAssert.Contains("2/2", text.text);
-            StringAssert.Contains(Crystals.Format(9), text.text, "The drawer keeps the Tax including both add-ons.");
-            Assert.AreEqual(Tokens.Colors.Background, text.color);
-            Assert.IsFalse(drawer.GetComponentsInChildren<TMP_Text>().Any(t => t.text.Contains("?")));
+            var header = drawer.GetComponentsInChildren<RectTransform>().Single(r => r.name == "Group Header");
+            CheckPips(header, StarSystemId.Lyra, 2, 2);
+            Assert.AreEqual("TAX " + Crystals.Format(9), header.GetComponentInChildren<TMP_Text>().text);
+            var miniature = _renderer.CommPodOf(new PlayerId(1)).Find("Miniature Holo Floor/Lyra/Amount");
+            Assert.AreEqual("2/2", miniature.GetComponent<TMP_Text>().text);
         }
 
         [UnityTest]
@@ -598,15 +705,15 @@ namespace StarCartel.Tests
 
             CollectionAssert.AreEqual(new[] { "Column Orion", "Column Unassigned" }, columns.Select(c => c.name));
             Assert.AreEqual("UNASSIGNED", TextNamed(columns[1], "System").text);
-            Assert.IsNull(columns[1].Find("Tax"), "Unassigned Rogue Planets demand no Tax.");
+            Assert.IsNull(columns[1].Find("Group Header/Tax"), "Unassigned Rogue Planets demand no Tax.");
             Assert.AreEqual(1, CardsIn(columns[1]));
             Assert.AreSame(columns[1], _renderer.DropAreaOf(DropZone.OfUnassignedRoguePlanet(0)));
         }
 
         [UnityTest]
-        public IEnumerator InLandscape_TheColumnsLieInOneRow_AndInPortraitInTwo([Values(false, true)] bool portrait)
+        public IEnumerator InLandscape_TheColumnsLieInOneRow_AndInTallPortraitInTwo([Values(false, true)] bool portrait)
         {
-            yield return Open(Scenarios.OneMoveFromWinning, 2, portrait);
+            yield return Open(Scenarios.Find(Scenarios.OneMoveFromWinning), 2, portrait, portraitHeight: 1720);
 
             var tops = _renderer.FloorColumns.Select(c => Bounds(c).yMax).ToArray();
 
@@ -624,7 +731,7 @@ namespace StarCartel.Tests
         /// <summary>Six Planet Groups on the Table (Cassiopeia is the seventh Star System), with the Cassiopeia Planet still in the viewer's hand.</summary>
         private static Scenario SixPlanetGroupsAndCassiopeiaInHand() => SevenPlanetGroups(placeLast: false);
 
-        internal static Scenario SevenPlanetGroups(bool placeLast = true)
+        internal static Scenario SevenPlanetGroups(bool placeLast = true, bool spyConfirmation = false)
         {
             var definitions = DeckFactory.CreateDeck();
             var deck = Enumerable.Repeat(definitions.First(d => d.Id == "money.1"), 60).ToArray();
@@ -643,9 +750,15 @@ namespace StarCartel.Tests
             System.Func<Game, Command> other = g => new EndTurn(new PlayerId(1));
             // The opponent banks two Money so that their hand is back to seven when their second turn ends.
             System.Func<Game, Command> vault = g => new PlayToVault(new PlayerId(1), g.ViewFor(new PlayerId(1)).Hand.First(c => c.Definition.Id == "money.1").InstanceId);
-            var commands = new List<System.Func<Game, Command>>
-                { Place(0), Place(1), Place(2), end, other, Place(3), Place(4), Place(5), end, vault, vault, other };
+            var commands = new List<System.Func<Game, Command>> { Place(0), Place(1), Place(2), end };
+            if (spyConfirmation) commands.AddRange(new[] { vault, vault });
+            commands.AddRange(new[] { other, Place(3), Place(4), Place(5), end, vault, vault, other });
             if (placeLast) commands.Add(Place(6));
+            if (spyConfirmation)
+            {
+                deck[1] = definitions.First(d => d.ActionType == ActionType.SpySatellite);
+                commands.Add(end);
+            }
             return new Scenario("Seven Planet Groups", "Seven Planet Groups on the Holo Floor.", 2, deck, commands.ToArray());
         }
 
@@ -756,6 +869,20 @@ namespace StarCartel.Tests
                 { Place(0), Place(1), Place(2), end, other, Place(3), Place(4), Place(5), end, vault, vault, other, Place(6) });
         }
 
+        internal static Scenario FiveGroupsWithPlanetSwap()
+        {
+            var scenario = TwoCompleteSystemsAmongFive();
+            var definitions = DeckFactory.CreateDeck();
+            var deck = scenario.Deck.ToArray();
+            deck[1] = definitions.First(d => d.Id == "planet.phoenix");
+            deck[14] = definitions.First(d => d.Id == "action.planet-swap");
+            var rival = new PlayerId(1);
+            System.Func<Game, Command> placeRival = game => new PlacePlanet(rival,
+                game.ViewFor(rival).Hand.Single(c => c.Definition.Id == "planet.phoenix").InstanceId, StarSystemId.Phoenix);
+            var script = scenario.Script.Take(4).Append(placeRival).Concat(scenario.Script.Skip(4)).ToArray();
+            return new Scenario(scenario.Name, scenario.Description, scenario.PlayerCount, deck, script);
+        }
+
         /// <summary>The widest empty space between two neighbouring columns of one row, and the narrowest.</summary>
         private (float Smallest, float Largest) ColumnGaps()
         {
@@ -766,16 +893,23 @@ namespace StarCartel.Tests
             return (gaps.Min(), gaps.Max());
         }
 
+        private float MinimumColumnGap(float cardWidth)
+        {
+            var headerWidth = Bounds((RectTransform)_renderer.FloorColumns[0].Find("Group Header")).width;
+            return 8f * _layout.transform.lossyScale.x + Mathf.Max(0f, headerWidth - cardWidth);
+        }
+
         [UnityTest]
-        public IEnumerator AtFullSize_TheColumnsStandAThirdOfACardWidthApart([Values(false, true)] bool portrait)
+        public IEnumerator AtFullSize_TheColumnsStandAThirdOfACardWidthApart_OrClearTheirHeaders([Values(false, true)] bool portrait)
         {
             yield return Open(Scenarios.OneMoveFromWinning, 2, portrait);
 
             var cardWidth = Bounds(_renderer.FloorColumns[0]).width;
             var gaps = ColumnGaps();
 
-            Assert.AreEqual(cardWidth / 3f, gaps.Smallest, 0.5f);
-            Assert.AreEqual(cardWidth / 3f, gaps.Largest, 0.5f);
+            var preferred = Mathf.Max(cardWidth / 3f, MinimumColumnGap(cardWidth));
+            Assert.AreEqual(preferred, gaps.Smallest, 0.5f);
+            Assert.AreEqual(preferred, gaps.Largest, 0.5f);
         }
 
         [UnityTest]
@@ -787,7 +921,7 @@ namespace StarCartel.Tests
 
             var cardWidth = Bounds(_renderer.FloorColumns[0]).width;
             var gaps = ColumnGaps();
-            var minimum = 8f * _layout.transform.lossyScale.x;
+            var minimum = MinimumColumnGap(cardWidth);
 
             Assert.Greater(gaps.Smallest, 0f, "The columns never touch.");
             if (cardWidth < fullWidth - 0.5f)
@@ -799,7 +933,7 @@ namespace StarCartel.Tests
                 Assert.LessOrEqual(gaps.Largest, cardWidth / 3f + 0.5f, "The gap is never more than a third of a card.");
             }
             else
-                Assert.LessOrEqual(gaps.Largest, cardWidth / 3f + 0.5f, "The cards are full size, so only the gap gave way.");
+                Assert.LessOrEqual(gaps.Largest, Mathf.Max(cardWidth / 3f, minimum) + 0.5f, "The cards are full size, so only the gap gave way.");
         }
 
         [UnityTest]
@@ -807,7 +941,7 @@ namespace StarCartel.Tests
         {
             // Compare the same column heights: the four-slot columns may already be height-limited
             // to clear the HAND strip before width starts constraining them.
-            // At 1400 px high, reserving the Tax row leaves 91.19 px cards. Only the gaps shrink between
+            // At 1400 px high, reserving room for the Group Header leaves about 91 px cards. Only the gaps shrink between
             // roughly 2200 and 2264 px wide (the floor is the window less 380 canvas units on the left and the panels' column on the
             // right, GameAreas.LandscapeFloorRightInset = 718, which are 1.296 px each at this height); below that range even the
             // minimum gaps need smaller cards.
@@ -817,7 +951,7 @@ namespace StarCartel.Tests
 
             var cardWidth = Bounds(_renderer.FloorColumns[0]).width;
             var gaps = ColumnGaps();
-            var minimum = 8f * _layout.transform.lossyScale.x;
+            var minimum = MinimumColumnGap(cardWidth);
             Assert.AreEqual(fullWidth, cardWidth, 0.5f, "The cards are still full size.");
             Assert.Less(gaps.Largest, cardWidth / 3f - 0.5f, "The gap is strictly below a third of a card.");
             Assert.Greater(gaps.Smallest, minimum + 0.5f, "The gap has not reached its minimum, so the cards have no reason to shrink.");
@@ -832,7 +966,7 @@ namespace StarCartel.Tests
 
             var cardWidth = Bounds(_renderer.FloorColumns[0]).width;
             var gaps = ColumnGaps();
-            var minimum = 8f * _layout.transform.lossyScale.x;
+            var minimum = MinimumColumnGap(cardWidth);
             Assert.Less(cardWidth, fullWidth - 0.5f, "The cards shrank.");
             Assert.AreEqual(minimum, gaps.Smallest, 0.5f, "The cards shrink only once the gap is at its minimum.");
             Assert.AreEqual(minimum, gaps.Largest, 0.5f);
@@ -979,7 +1113,7 @@ namespace StarCartel.Tests
 
             var column = _renderer.FloorColumns.Single();
             Assert.AreEqual("Column Draco", column.name);
-            Assert.AreEqual("2/2", TextNamed(column, "Held").text, "The Dual Planet joined the Draco Planet Group.");
+            CheckPips(column.Find("Group Header"), StarSystemId.Draco, 2, 2);
         }
 
         [UnityTest]
@@ -1050,7 +1184,7 @@ namespace StarCartel.Tests
             yield return Open(DracoOnTheFloor(), 2, portrait);
             var draco = _renderer.FloorColumns.Single();
             yield return Drop("dual.draco-andromeda", () => Centre(draco));
-            Assert.AreEqual("2/2", TextNamed(_renderer.FloorColumns.Single(), "Held").text, "The Dual Planet joined the Draco Planet Group.");
+            CheckPips(_renderer.FloorColumns.Single().Find("Group Header"), StarSystemId.Draco, 2, 2);
         }
 
         [UnityTest]
@@ -1070,19 +1204,6 @@ namespace StarCartel.Tests
             yield return Click(LabelPoint(_renderer.FloorColumns[0]));
             Assert.IsNull(_renderer.transform.Find("Popover"));
             Assert.IsFalse(_renderer.GetComponentsInChildren<RectTransform>().Any(r => r.name == "Popover"));
-        }
-
-        [UnityTest]
-        public IEnumerator AnIncompleteColumn_ShowsItsPlanetCountWithoutHeadingTax()
-        {
-            yield return OpenWithMouse(Scenarios.TablesInPlay, 3);
-
-            var column = _renderer.FloorColumns.Single();
-
-            Assert.AreEqual("3/4", TextNamed(column, "Held").text);
-            Assert.IsFalse(column.Find("Label").GetComponentsInChildren<TMP_Text>().Any(t => t.name == "Amount"));
-            Assert.IsFalse(column.Find("Label").GetComponentsInChildren<TMP_Text>().Any(t => t.text.Contains("Kr") || t.text.Contains(" Cr")),
-                "Money is an amount with the Cut Gem.");
         }
 
         [UnityTest]
@@ -1114,34 +1235,19 @@ namespace StarCartel.Tests
             }
         }
 
-        /// <summary>The box of a column's header: its name line and its TAX line.</summary>
-        private static Rect HeaderBounds(RectTransform column)
-        {
-            var label = Bounds((RectTransform)column.Find("Label"));
-            var tax = column.Find("Tax");
-            if (tax == null) return label;
-            var line = Bounds((RectTransform)tax);
-            return Rect.MinMaxRect(Mathf.Min(label.xMin, line.xMin), Mathf.Min(label.yMin, line.yMin), Mathf.Max(label.xMax, line.xMax), Mathf.Max(label.yMax, line.yMax));
-        }
-
         private void AssertHeadersNeverTouch()
         {
-            var columns = _renderer.FloorColumns.Where(c => c.Find("Label") != null).ToArray();
+            var headers = _renderer.FloorColumns.Select(c => c.Find("Group Header")).OfType<RectTransform>().ToArray();
             var minimum = 8f * _layout.transform.lossyScale.x - 0.5f;
-            for (var a = 0; a < columns.Length; a++)
-                for (var b = a + 1; b < columns.Length; b++)
+            for (var a = 0; a < headers.Length; a++)
+                for (var b = a + 1; b < headers.Length; b++)
                 {
-                    var first = HeaderBounds(columns[a]);
-                    var second = HeaderBounds(columns[b]);
+                    var first = Bounds(headers[a]);
+                    var second = Bounds(headers[b]);
                     if (first.yMax < second.yMin || second.yMax < first.yMin) continue;
                     var gap = Mathf.Max(second.xMin - first.xMax, first.xMin - second.xMax);
                     Assert.GreaterOrEqual(gap, minimum, $"Headers {a} and {b} come closer than 8 px.");
                 }
-            foreach (var column in columns)
-            {
-                var line = column.Find("Tax");
-                if (line != null) Assert.AreEqual(column.Find("Label").lossyScale.x, line.lossyScale.x, 0.0001f, "Both lines share one size.");
-            }
         }
 
         [UnityTest]
@@ -1165,7 +1271,7 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator AHeaderThatCannotFitAtItsSmallestSize_IsCutWithAnEllipsis_AndHeadersStillNeverTouch()
+        public IEnumerator HeadersKeepTheirSize_WhenTheFloorIsCrowded()
         {
             var previous = GameLaunch.Settings.TextSize;
             try
@@ -1173,9 +1279,8 @@ namespace StarCartel.Tests
                 GameLaunch.Settings.TextSize = TextSize.Percent130;
                 GameLaunch.ApplyTextSettings();
                 yield return Open(TwoCompleteSystemsAmongFive(), 2, false, 700, landscapeHeight: 1400);
-                var names = _renderer.FloorColumns.Select(c => TextNamed(c, "System")).ToArray();
-                Assert.IsTrue(names.Any(t => t.overflowMode == TextOverflowModes.Ellipsis && t.GetPreferredValues(t.text).x > t.rectTransform.rect.width + 0.1f),
-                    "A name that does not fit even at the smallest size is cut with an ellipsis.");
+                var headers = _renderer.FloorColumns.Select(c => (RectTransform)c.Find("Group Header")).ToArray();
+                Assert.That(headers.Select(h => h.localScale), Is.All.EqualTo(Vector3.one));
                 AssertHeadersNeverTouch();
             }
             finally
@@ -1210,14 +1315,13 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator TheLabels_StayReadableOverTheFloor([Values(false, true)] bool portrait)
+        public IEnumerator TheTaxPills_StayReadableOverTheFloor([Values(false, true)] bool portrait)
         {
             yield return Open(Scenarios.OneMoveFromWinning, 2, portrait);
 
             var screen = (RectTransform)_layout.transform;
             foreach (var column in _renderer.FloorColumns)
-                foreach (var text in column.Find("Label").GetComponentsInChildren<TMP_Text>().Concat(column.Find("Tax").GetComponentsInChildren<TMP_Text>()))
-                    Assert.IsNull(OnScreenText.WhyUnreadable(text, screen), $"{column.name}/{text.name}");
+                Assert.IsNull(OnScreenText.WhyUnreadable(TaxOf(column), screen), column.name);
         }
     }
 }
