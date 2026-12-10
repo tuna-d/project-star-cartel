@@ -59,6 +59,16 @@ namespace StarCartel.Interaction
         public int? OpenDemand => _current != null && _current.Open ? _current.Id : (int?)null;
 
         /// <summary>
+        /// What <paramref name="payer"/> owes the open demand while they are still waiting to be asked, as of the last
+        /// <see cref="Record"/>; null when no demand is open or they are not among those waiting (they paid, are asked now or do not pay it).
+        /// </summary>
+        public int? OwedWhileWaiting(PlayerId payer) =>
+            _current != null && _current.Open && _current.Waiting.Contains(payer) ? _current.Amount : (int?)null;
+
+        /// <summary>The payer the open demand asks now, as of the last <see cref="Record"/>; null when no demand is open or it asks none.</summary>
+        public PlayerId? AskedNow => _current != null && _current.Open ? _current.Paying : null;
+
+        /// <summary>
         /// The demand <paramref name="payment"/> answered and what its payer owed, as of the last <see cref="Record"/>; null
         /// when the payment was never <see cref="Record"/>ed.
         /// </summary>
@@ -237,7 +247,8 @@ namespace StarCartel.Interaction
                 var owed = _owed.TryGetValue(paying, out var known) ? known : demand.Amount;
                 rows.Add(new LedgerRow(paying, PayerState.Paying, owed, chosen: paying == viewer ? chosen : null));
             }
-            rows.AddRange(demand.Waiting.Select(p => new LedgerRow(p, PayerState.Waiting, demand.Amount)));
+            // The viewer may choose what to pay before they are asked, so their row holds their choice while they wait too.
+            rows.AddRange(demand.Waiting.Select(p => new LedgerRow(p, PayerState.Waiting, demand.Amount, chosen: p == viewer ? chosen : null)));
             return rows;
         }
     }

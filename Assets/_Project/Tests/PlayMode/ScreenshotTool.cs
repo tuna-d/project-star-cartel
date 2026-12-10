@@ -329,6 +329,52 @@ namespace StarCartel.Tests
         }
 
 
+        /// <summary>Ticket #614: the Human Match Point HUD at 130% and six- and seven-card hands in a narrow landscape window.</summary>
+        [UnityTest]
+        public IEnumerator SavesHumanMatchPointAndNarrowLandscapeHand()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            var previousSize = GameLaunch.Settings.TextSize;
+            GameLaunch.Settings.TextSize = TextSize.Percent130;
+            GameLaunch.ApplyTextSettings();
+            try
+            {
+                var winning = Scenarios.Find(Scenarios.OneMoveFromWinning);
+                GameLaunch.Setup = new GameSetup(winning, openHands: true,
+                    seats: new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer });
+                yield return PlayModeWait.OpenGameScene();
+                var layout = Object.FindFirstObjectByType<DeviceLayout>();
+                yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-614-match-point-130.png");
+
+                GameLaunch.Settings.TextSize = TextSize.Percent100;
+                GameLaunch.ApplyTextSettings();
+                var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+                Object.FindFirstObjectByType<GameScreen>().enabled = false;
+                var session = HotSeatSession.Start(2, 7UL, openHands: true);
+                session.PlaybackFinished();
+                yield return CaptureHand(7);
+                var bankable = session.Screen.Hand.First(c => session.Screen.DropZones.TryGetValue(c.InstanceId, out var offers)
+                    && offers.Any(offer => offer.Zone == DropZone.Vault));
+                session.DropCard(bankable.InstanceId, DropZone.Vault);
+                session.PlaybackFinished();
+                yield return CaptureHand(6);
+
+                IEnumerator CaptureHand(int count)
+                {
+                    Assert.AreEqual(count, session.Screen.Hand.Count);
+                    var draws = renderer.DrawCount;
+                    return Capture(layout, DevicePlatform.Desktop, 800f, 900, 1000, $"screenshot-614-narrow-hand-{count}.png",
+                        () => renderer.Render(session.Screen, false), ready: () => renderer.DrawCount > draws);
+                }
+            }
+            finally
+            {
+                GameLaunch.Settings.TextSize = previousSize;
+                GameLaunch.ApplyTextSettings();
+            }
+        }
+
         /// <summary>Ticket #489: incomplete, Complete and Add-on column headings in both layouts.</summary>
         [UnityTest]
         public IEnumerator SavesTheFloorTaxHeadings_InLandscapeAndPortrait()

@@ -554,6 +554,9 @@ namespace StarCartel.Presentation
         /// <summary>The height of the status line as last drawn; the Holo Floor's headers keep clear of it (see <see cref="GameAreas.StatusLineDrop"/>).</summary>
         private float _statusLineHeight;
 
+        private RectTransform _matchPointChip;
+        private TMP_Text _winHint;
+
         private void PlaceForPayment(ScreenModel screen)
         {
             var device = GetComponent<DeviceLayout>();
@@ -651,21 +654,32 @@ namespace StarCartel.Presentation
             promptText.textWrappingMode = TextWrappingModes.Normal;
             promptText.overflowMode = TextOverflowModes.Overflow;
             var hasStatus = !string.IsNullOrEmpty(promptText.text);
+            var middle = (RectTransform)promptText.rectTransform.parent;
+            var systems = systemsText.rectTransform;
+            var pipsCentre = playsArea.anchoredPosition.x + playsArea.sizeDelta.x / 2f;
+            systems.anchorMin = systems.anchorMax = new Vector2(0.5f, 1f);
+            systems.pivot = new Vector2(0f, 1f);
+            systems.sizeDelta = new Vector2(systemsWidth, systems.sizeDelta.y);
+            var systemsTop = hasStatus ? -playsArea.anchoredPosition.y + playsArea.sizeDelta.y + SystemsGap
+                : GameAreas.StatusLineTop + (systems.sizeDelta.y - StatusLineMinHeight) / 2f;
+            systems.anchoredPosition = new Vector2((hasStatus ? pipsCentre : 0f) - systemsWidth / 2f, -systemsTop);
+            var showsMatchPoint = screen.ViewerAtMatchPoint && !screen.IsSpectatorView;
+            var progressBottom = -systems.anchoredPosition.y + systems.sizeDelta.y;
+            if (showsMatchPoint)
+                progressBottom = ShowMatchPointProgress(middle, systems, hasStatus, screen.WinningHint.Exists) + Tokens.Space.S;
+            else
+            {
+                if (_matchPointChip != null) _matchPointChip.gameObject.SetActive(false);
+                if (_winHint != null) _winHint.gameObject.SetActive(false);
+            }
             float statusHeight;
             if (hasStatus)
             {
                 // SYSTEMS stands on its own row under the PLAYS LEFT pips; the status line takes the width under the turn title,
                 // ends before that right-hand block and wraps to a second line rather than meeting it.
-                var middle = (RectTransform)promptText.rectTransform.parent;
                 var caption = (RectTransform)playsArea.parent.Find("Plays left label");
-                var pipsCentre = playsArea.anchoredPosition.x + playsArea.sizeDelta.x / 2f;
                 var blockWidth = Mathf.Max(playsArea.sizeDelta.x, caption != null ? caption.sizeDelta.x : 0f, systemsWidth);
-                var systems = systemsText.rectTransform;
-                systems.anchorMin = systems.anchorMax = new Vector2(0.5f, 1f);
-                systems.pivot = new Vector2(0f, 1f);
-                systems.sizeDelta = new Vector2(systemsWidth, systems.sizeDelta.y);
-                systems.anchoredPosition = new Vector2(pipsCentre - systemsWidth / 2f, playsArea.anchoredPosition.y - playsArea.sizeDelta.y - SystemsGap);
-                var blockLeft = pipsCentre - blockWidth / 2f;
+                var blockLeft = Mathf.Min(pipsCentre - blockWidth / 2f, systems.anchoredPosition.x);
                 var maxRight = blockLeft - StatusLineGap;
                 var width = Mathf.Min(promptText.GetPreferredValues(promptText.text).x + 4f, StatusLineMaxWidth);
                 var floor = -middle.rect.width / 2f + StatusLineMargin;
@@ -674,7 +688,7 @@ namespace StarCartel.Presentation
                 if (maxRight - floor < StatusLineMinWidth)
                 {
                     // Too little room beside the block (a long title in a narrow window): the line goes under SYSTEMS instead.
-                    top = -systems.anchoredPosition.y + systems.sizeDelta.y + SystemsGap;
+                    top = progressBottom + SystemsGap;
                     width = Mathf.Min(width, middle.rect.width - 2f * StatusLineMargin);
                     left = Mathf.Max(floor, Mathf.Min(left, middle.rect.width / 2f - StatusLineMargin - width));
                 }
@@ -690,15 +704,11 @@ namespace StarCartel.Presentation
                 rect.anchoredPosition = new Vector2(left, -top);
                 rect.sizeDelta = new Vector2(width, lines);
                 // The Holo Floor's headers move down when the status line, or SYSTEMS under the pips, would sit on them.
-                statusHeight = Mathf.Max(top - GameAreas.StatusLineTop + lines, -systems.anchoredPosition.y + systems.sizeDelta.y - GameAreas.StatusLineTop);
+                statusHeight = Mathf.Max(top + lines, progressBottom) - GameAreas.StatusLineTop;
             }
             else
             {
-                // Nothing asked: SYSTEMS alone, centred.
-                var room = promptText.rectTransform.parent.GetComponent<RectTransform>().rect.width - systemsWidth - 40f;
-                GameAreas.BannerRow(promptText.rectTransform, systemsText.rectTransform, Mathf.Min(room, StatusLineMaxWidth), systemsWidth, GameAreas.StatusLineTop, StatusLineMinHeight);
-                systemsText.rectTransform.anchoredPosition = new Vector2(-systemsWidth / 2f, systemsText.rectTransform.anchoredPosition.y);
-                statusHeight = 0f;
+                statusHeight = showsMatchPoint ? progressBottom - GameAreas.StatusLineTop : 0f;
             }
             promptText.gameObject.SetActive(hasStatus);
             if (!Mathf.Approximately(statusHeight, _statusLineHeight))
@@ -710,6 +720,50 @@ namespace StarCartel.Presentation
             // In the Tutorial Game a press END TURN refuses is still answered: the coach shakes (the key itself stays quiet).
             endTurnButton.interactable = screen.CanEndTurn || screen.EndTurnBlocked || AnswersRefusals(screen);
             endTurnButton.GetComponent<ThrusterKey>().Show(screen, ReduceMotion);
+        }
+
+        /// <summary>Places the Match Point chip beside SYSTEMS, and the Winning Hint below the chip when the viewer can win now.</summary>
+        private float ShowMatchPointProgress(RectTransform middle, RectTransform systems, bool hasStatus, bool canWin)
+        {
+            if (_matchPointChip == null)
+            {
+                var chip = Ui.Panel("Match Point", middle, CardPalette.Attack, roundedSprite);
+                _matchPointChip = chip.rectTransform;
+                TurnTagLabel(chip, "MATCH POINT").enableAutoSizing = false;
+                _winHint = Ui.Text("Win hint", middle, boldFont, Tokens.Type.Caption, Tokens.Colors.Accent,
+                    TextAlignmentOptions.Center, WinHintText);
+                _winHint.fontStyle = FontStyles.UpperCase;
+                _winHint.enableAutoSizing = false;
+                _winHint.gameObject.AddComponent<HintPulse>().Configure(0.55f);
+            }
+            _matchPointChip.gameObject.SetActive(true);
+            _winHint.gameObject.SetActive(canWin);
+            var label = _matchPointChip.GetComponentInChildren<TMP_Text>();
+            label.fontSize = Tokens.Type.Scaled(TurnTagFontSize);
+            _winHint.fontSize = Tokens.Type.Scaled(Tokens.Type.Caption);
+            var labelSize = label.GetPreferredValues();
+            var chipWidth = Mathf.Max(MatchPointWidth, Mathf.Ceil(labelSize.x) + 2f * Tokens.Space.S);
+            var chipHeight = Mathf.Max(TagHeight, Mathf.Ceil(labelSize.y) + SystemsGap);
+            var hintSize = canWin ? _winHint.GetPreferredValues(WinHintText) + Vector2.one * 4f : Vector2.zero;
+            var width = systems.sizeDelta.x + StatusLineGap + chipWidth;
+            var left = hasStatus ? systems.anchoredPosition.x : -width / 2f;
+            var rightAllowance = Mathf.Max(0f, (hintSize.x - chipWidth) / 2f);
+            left = Mathf.Min(left, middle.rect.width / 2f - StatusLineMargin - width - rightAllowance);
+            systems.anchoredPosition = new Vector2(left, systems.anchoredPosition.y);
+
+            var chipX = left + systems.sizeDelta.x + StatusLineGap;
+            var chipTop = -systems.anchoredPosition.y + (systems.sizeDelta.y - chipHeight) / 2f;
+            var chipBottom = chipTop + chipHeight;
+            Ui.Place(_matchPointChip, middle.rect.width / 2f + chipX, chipTop, chipWidth, chipHeight);
+            var bottom = Mathf.Max(chipBottom, -systems.anchoredPosition.y + systems.sizeDelta.y);
+            if (canWin)
+            {
+                var hintTop = bottom + SystemsGap;
+                Ui.Place(_winHint.rectTransform, middle.rect.width / 2f + chipX + (chipWidth - hintSize.x) / 2f,
+                    hintTop, hintSize.x, hintSize.y);
+                bottom = hintTop + hintSize.y;
+            }
+            return bottom;
         }
 
         /// <summary>The widest the status line grows before it wraps to a second line.</summary>
@@ -728,7 +782,7 @@ namespace StarCartel.Presentation
             var band = HudBand.In(parent);
             var caption = playsArea.parent.Find("Plays left label");
             HudBand.Fit(band, turnText.rectTransform, playsArea, caption != null ? (RectTransform)caption : null,
-                promptText.rectTransform, systemsText.rectTransform);
+                promptText.rectTransform, systemsText.rectTransform, _matchPointChip, _winHint != null ? _winHint.rectTransform : null);
         }
 
         /// <summary>The active player and plays left, centred as one banner row, above the viewer's progress.</summary>
@@ -1234,9 +1288,11 @@ namespace StarCartel.Presentation
             ClearArea(handArea, held != null ? held.transform : null);
 
             var hand = screen.Hand;
-            var layout = IsPortrait ? ScreenLayout.Portrait : ScreenLayout.Landscape;
-            var plan = PlanHand(hand.Count, handArea.rect.width, handArea.rect.height, IsPortrait,
-                HandRows.IsTwoRows(hand.Count, screen.HandPeakThisTurn, layout));
+            var hasDevice = TryGetComponent<DeviceLayout>(out var device);
+            var layout = hasDevice ? device.Layout : ScreenLayout.Landscape;
+            var narrowLandscape = hasDevice && device.IsNarrowLandscape;
+            var plan = PlanHand(hand.Count, handArea.rect.width, handArea.rect.height, layout == ScreenLayout.Portrait,
+                HandRows.IsTwoRows(hand.Count, screen.HandPeakThisTurn, layout, narrowLandscape));
             if (showsToggle) ShowAutoSortToggle(screen, toggleKept);
             ShowHandPipStrip(screen, plan.StripY);
             if (HandRaisedFor(screen)) ShowHandScrim();
@@ -1638,7 +1694,8 @@ namespace StarCartel.Presentation
             // Answering an action, the one hand card that reacts is a Raise Shields that can answer; playing it lowers a raised hand.
             if (screen.HandAnswersOnly && screen.Hand.Any(c => c.InstanceId == id))
             {
-                if (screen.InputLocked || !screen.IsUsableWhileAnswering(id)) return null;
+                // The sheet open before the viewer is asked answers while the AI Players ahead decide, which lock the rest of the screen.
+                if ((screen.InputLocked && screen.EarlyPayment == null) || !screen.IsUsableWhileAnswering(id)) return null;
                 return () =>
                 {
                     _raisedHandDemand = null;

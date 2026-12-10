@@ -106,6 +106,30 @@ namespace StarCartel.Tests
         private float FloorTop() => WorldRect(_renderer.HoloFloor).yMax;
 
         [UnityTest]
+        public IEnumerator HumanMatchPoint_ChipSitsBesideSystems_WithWinningHintBelow([Values(false, true)] bool portrait)
+        {
+            yield return Open(portrait, TextSize.Percent130);
+            var session = HotSeatSession.Start(Scenarios.Find(Scenarios.OneMoveFromWinning).CreateGame(), openHands: true);
+            yield return Draw(session);
+
+            var hud = _renderer.TurnText.parent;
+            var chip = hud.Find("Match Point") as RectTransform;
+            var hint = hud.Find("Win hint") as RectTransform;
+            Assert.IsNotNull(chip, "The Human Player gets a Match Point chip.");
+            Assert.IsNotNull(hint, "A playable winning Planet gets a hint in the status line.");
+            Assert.AreEqual("MATCH POINT", chip.GetComponentInChildren<TMP_Text>().text);
+            Assert.AreEqual("1 Planet to win", hint.GetComponent<TMP_Text>().text);
+            var systems = WorldRect(_renderer.SystemsCount.rectTransform);
+            var chipBounds = WorldRect(chip);
+            var hintBounds = WorldRect(hint);
+            Assert.Greater(chipBounds.xMin, systems.xMax);
+            Assert.AreEqual(systems.center.y, chipBounds.center.y, 0.5f);
+            Assert.Less(hintBounds.yMax, Mathf.Min(systems.yMin, chipBounds.yMin));
+            Assert.AreEqual(chipBounds.center.x, hintBounds.center.x, 0.5f);
+            Assert.LessOrEqual(FloorTop(), hintBounds.yMin + 0.5f);
+        }
+
+        [UnityTest]
         public IEnumerator AWrappedStatusLine_SitsAboveTheHoloFloorHeaders_AndTheHudBandCoversBothLines(
             [Values(false, true)] bool portrait, [Values(false, true)] bool largestText)
         {
