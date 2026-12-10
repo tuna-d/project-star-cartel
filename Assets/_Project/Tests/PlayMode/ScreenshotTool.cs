@@ -795,6 +795,72 @@ namespace StarCartel.Tests
             }
         }
 
+        /// <summary>
+        /// #612: seven Planet Groups at 130 % with the Turn Recap open, with the Action Summary open and with the Move Log opened over
+        /// the Recap (the Recap closes), and the hot-seat victim's Action Summary holding the screen before the Handoff Screen. Saved as
+        /// <c>Logs/screenshot-612-{recap,summary,log-on-top,hotseat-summary}-landscape.png</c>.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesTheFloorClearOfThePanels_TheMoveLogOnTop_AndTheHotSeatSummary()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            var sizeBefore = GameLaunch.Settings.TextSize;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Settings.TextSize = TextSize.Percent130;
+            GameLaunch.ApplyTextSettings();
+            try
+            {
+                var seven = HoloFloorScreenTests.SevenPlanetGroups();
+                GameLaunch.Setup = new GameSetup(seven, openHands: true);
+                yield return PlayModeWait.OpenGameScene();
+                Object.FindFirstObjectByType<GameScreen>().enabled = false;
+                var layout = Object.FindFirstObjectByType<DeviceLayout>();
+                var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+                var log = Object.FindFirstObjectByType<MoveLogView>();
+                var names = GameLaunch.Setup.PlayerNames;
+                var session = HotSeatSession.Start(seven.CreateGame(), openHands: true);
+                session.PlaybackFinished();
+                log.Show(Enumerable.Range(0, 12).Select(i => $"Entry number {i}.").ToArray());
+                var deck = DeckFactory.CreateDeck();
+                var summary = new ActionSummary(new TurnStarted(new PlayerId(1)), new PlayerId(1),
+                    "Vex swapped your Andromeda Planet for their Draco Planet.", new[] { new Card(900, deck[0]), new Card(901, deck[1]) }, 0,
+                    "Your Andromeda 2/3 → 1/3 · Your Draco 0/2 → 1/2");
+
+                yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-612-recap-landscape.png", () =>
+                {
+                    renderer.Render(session.Screen, false);
+                    renderer.TurnRecapPanel.Set(TurnRecapScreenTests.RecapOf(7), names);
+                }, ready: () => renderer.TurnRecapPanel.IsOpen);
+                // LOG opens the Move Log on top and closes the Recap.
+                yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-612-log-on-top-landscape.png",
+                    () => log.Toggle(), ready: () => log.IsOpen && !renderer.TurnRecapPanel.IsOpen);
+                log.Close();
+                renderer.TurnRecapPanel.Set(null, names);
+                yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-612-summary-landscape.png", () =>
+                {
+                    renderer.SummaryCard.SetNames(names);
+                    renderer.SummaryCard.Offer(new[] { summary });
+                }, ready: () => renderer.SummaryCard.IsOpen);
+                renderer.ClearSummaries();
+
+                // Hot-seat: Ada let Vex's Spy Satellite through and holds the screen until she taps its summary.
+                var hotSeat = HotSeatSession.Start(SummaryCardScreenTests.VexActsAgainstAda(ActionType.SpySatellite, played: true).CreateGame(),
+                    new[] { "Ada", "Vex" }, seats: new[] { SeatKind.HumanPlayer, SeatKind.HumanPlayer });
+                hotSeat.ConfirmHandoff();
+                hotSeat.PlaybackFinished();
+                hotSeat.AcceptAction();
+                renderer.OfferSummaries(hotSeat.Screen);
+                hotSeat.PlaybackFinished();
+                yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-612-hotseat-summary-landscape.png",
+                    () => renderer.Render(hotSeat.Screen, false), ready: () => renderer.SummaryCard.IsOpen);
+            }
+            finally
+            {
+                GameLaunch.Settings.TextSize = sizeBefore;
+                GameLaunch.ApplyTextSettings();
+            }
+        }
+
         private static void LogFloorGap(string name, ScreenRenderer renderer, DeviceLayout layout)
         {
             var columns = renderer.FloorColumns;

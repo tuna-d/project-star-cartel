@@ -124,6 +124,12 @@ namespace StarCartel.Interaction
         /// </summary>
         private PlayerId? _answeredAtScreen;
 
+        /// <summary>
+        /// Whether <see cref="_answeredAtScreen"/> has seen their events play and now holds the screen until they close their
+        /// Action Summary (<see cref="CloseActionSummary"/>), so the Handoff Screen does not replace it unread.
+        /// </summary>
+        private bool _summaryHeld;
+
         /// <summary>The queue of events the screen is still to play, as the viewer may see them; input is locked until it is empty.</summary>
         private IReadOnlyList<GameEvent> _eventsToPlay;
         // An event can wait for a different viewer's Handoff Screen. Keep its line with the event until it is released.
@@ -968,8 +974,24 @@ namespace StarCartel.Interaction
         public void PlaybackFinished()
         {
             if (_eventsToPlay.Count == 0) return;
+            // The Unity layer offers the summaries of these events right before it reports them played, in the same frame: the
+            // next player's Handoff Screen would clear them unread, so the viewer who answered keeps the screen until they close them.
+            var holdsScreen = _answeredAtScreen != null && SummariesToPlay(Viewer).Count > 0;
             _eventsToPlay = NoEvents;
             _alertsToPlay.Clear();
+            if (holdsScreen) _summaryHeld = true;
+            else _answeredAtScreen = null;
+            Refresh();
+        }
+
+        /// <summary>
+        /// The player who let a steal, swap or invasion through closes the Action Summary of it, and the screen goes on to the
+        /// next player's Handoff Screen. Ignored unless <see cref="ScreenModel.HoldsForActionSummary"/> and the events have played.
+        /// </summary>
+        public void CloseActionSummary()
+        {
+            if (!_summaryHeld) return;
+            _summaryHeld = false;
             _answeredAtScreen = null;
             Refresh();
         }
@@ -1732,7 +1754,7 @@ namespace StarCartel.Interaction
             var waitingOnAI = WaitingOnAI;
             var playing = _eventsToPlay.Count > 0;
             var tutorialComplete = TutorialIsComplete;
-            var inputLocked = playing || waitingOnAI != null || tutorialComplete;
+            var inputLocked = playing || waitingOnAI != null || tutorialComplete || _summaryHeld;
             var aiStepDue = waitingOnAI != null && !hidden && !playing && !tutorialComplete;
             var aiThinking = _aiThinking = _aiThinking && aiStepDue;
             // Only the Human Player a decision waits on has moves, and only they see the game.
@@ -1767,6 +1789,7 @@ namespace StarCartel.Interaction
             _timed = Timed(hidden || _answeredAtScreen != null);
             var tip = TipToShow(view, viewer, hidden, playing, shieldsWindow, payment != null);
 
+            var summaries = hidden ? null : SummariesToPlay(viewer);
             var ledgersToPlay = hidden ? null : _payments.LedgersOf(_eventsToPlay);
             var openLedger = _payments.Open(viewer, payment != null ? ChosenCards : NoHandCards);
             var received = hidden ? NoReceived : ReceivedBy(viewer, ledgersToPlay, openLedger);
@@ -1837,7 +1860,7 @@ namespace StarCartel.Interaction
                 confirmationOutcome: ConfirmationOutcome(view),
                 confirmLabel: BountyAgainstNothing(view) ? "CHARGE ANYWAY" : DualMoveToConfirm(view) != null ? "MOVE" : "CONFIRM",
                 confirmationGroups: ConfirmationGroups(view),
-                summariesToPlay: hidden ? null : SummariesToPlay(viewer),
+                summariesToPlay: summaries,
                 matchPointAlerts: hidden ? null : _alertsToPlay.ToArray(),
                 aiStepInstant: aiStepDue && !aiThinking && (_speedUpHeld || _game.LegalMoves().HasSingleOption),
                 tip: tip,
@@ -1848,7 +1871,8 @@ namespace StarCartel.Interaction
                 raiseShieldsDisabledReason: RaiseShieldsDisabledReason(view, shield, canRaiseShields),
                 playerPaymentOffers: choosing && !hidden ? PlayerPaymentOffers(view) : null,
                 turnRecap: hidden ? null : TurnRecapFor(viewer),
-                coachRefusals: _coachRefusals);
+                coachRefusals: _coachRefusals,
+                holdsForActionSummary: _summaryHeld || (_answeredAtScreen != null && summaries?.Count > 0));
 
             EndTurnIfNothingElseLeft();
         }

@@ -35,13 +35,18 @@ namespace StarCartel.Interaction
         public AutoPlayer(IRandom random) => _random = random;
 
         /// <summary>
-        /// Makes one intent in <paramref name="session"/>: confirms the Handoff Screen, answers the open decision panel a
+        /// Makes one intent in <paramref name="session"/>: confirms the Handoff Screen, closes the Action Summary a player holds the screen for, answers the open decision panel a
         /// card or a button at a time, or takes the next step of a play (selecting a card, choosing from its menu, a
         /// target, confirming) or ends the turn. Returns false, doing nothing, while events play and on the winner screen.
         /// </summary>
         public bool Step(HotSeatSession session)
         {
             var screen = session.Screen;
+            if (screen.HoldsForActionSummary && screen.EventsToPlay.Count == 0 && screen.WinnerScreen == null)
+            {
+                session.CloseActionSummary();
+                return true;
+            }
             if (screen.InputLocked || screen.WinnerScreen != null) return false;
             if (screen.ShowsHandoffScreen)
             {

@@ -66,6 +66,15 @@ namespace StarCartel.Presentation
         /// <summary>The Vault's area: in landscape the card stands left of it and the LOG pill (see <see cref="LogPillSide"/>).</summary>
         public RectTransform VaultColumn { get; set; }
 
+        /// <summary>
+        /// Whether the card stays until it is tapped instead of leaving after <see cref="SummaryQueue.HoldSeconds"/>: in hot-seat the
+        /// next player's Handoff Screen waits for it (<see cref="ScreenModel.HoldsForActionSummary"/>), so it must not leave unread.
+        /// </summary>
+        public bool HoldUntilTapped { get; set; }
+
+        /// <summary>Whether the card has nothing on screen or waiting: no summary shows, is leaving or is queued.</summary>
+        public bool IsIdle => _shown == null && _queue.Current == null;
+
         /// <summary>The card's own rectangle, under the LOG pill.</summary>
         public RectTransform Rect => _rect;
 
@@ -123,7 +132,7 @@ namespace StarCartel.Presentation
 
         private void Update()
         {
-            _queue.Advance(Time.unscaledDeltaTime);
+            if (!HoldUntilTapped) _queue.Advance(Time.unscaledDeltaTime);
             Sync();
         }
 
@@ -249,6 +258,13 @@ namespace StarCartel.Presentation
             var height = Mathf.Max(Height, contentBottom + RowGap + ButtonHeight + Padding);
             _rect.sizeDelta = new Vector2(Width, height);
             Ui.Place((RectTransform)button.transform, Width - Padding - 150f, height - Padding - ButtonHeight, 150f, ButtonHeight);
+
+            // A tap anywhere on the card closes it, as on the Turn Recap; VIEW IN LOG has its own click.
+            if (!_rect.TryGetComponent<Button>(out var card)) card = _rect.gameObject.AddComponent<Button>();
+            card.transition = Selectable.Transition.None;
+            card.onClick.RemoveAllListeners();
+            card.onClick.AddListener(_queue.Dismiss);
+            button.transform.SetAsLastSibling();
         }
 
         /// <summary>

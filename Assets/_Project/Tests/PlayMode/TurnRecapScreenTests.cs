@@ -239,6 +239,48 @@ namespace StarCartel.Tests
             finally { Object.DestroyImmediate(parent.gameObject); }
         }
 
+        /// <summary>QA N-09: LOG opened the Move Log under the Turn Recap, which draws itself to the front.</summary>
+        [UnityTest]
+        public IEnumerator LogWithTheRecapOpen_ShowsTheMoveLogOnTop_AndClosesTheRecap()
+        {
+            yield return OpenGame();
+            Log.Show(Enumerable.Range(0, 12).Select(i => $"Entry number {i}.").ToArray());
+            var panel = Renderer.TurnRecapPanel;
+            Assert.IsNotNull(Renderer.SummaryCard);
+            var dismissed = 0;
+            panel.Dismissed += () => dismissed++;
+            panel.Set(RecapOf(5), GameLaunch.Setup.PlayerNames);
+            yield return PlayModeWait.Until(() => panel.IsOpen, "the Turn Recap to open");
+            Canvas.ForceUpdateCanvases();
+            Assert.Less(Log.transform.GetSiblingIndex(), panel.transform.GetSiblingIndex(), "The recap draws itself to the front when it opens.");
+
+            yield return Click(Log.GetComponentInChildren<Button>());
+            yield return null;
+
+            Assert.IsTrue(Log.IsOpen, "LOG opens the Move Log.");
+            Assert.IsFalse(panel.IsOpen, "...and closes the Turn Recap.");
+            Assert.AreEqual(1, dismissed, "The session is told, so the recap stays closed.");
+            // The window would be drawn under the recap, or the Action Summary, if they were still the last to open.
+            Assert.Greater(Log.transform.GetSiblingIndex(), panel.transform.GetSiblingIndex());
+            Assert.Greater(Log.transform.GetSiblingIndex(), Renderer.SummaryCard.transform.GetSiblingIndex());
+        }
+
+        [UnityTest]
+        public IEnumerator TheMoveLog_StaysOnTop_OfAnActionSummaryThatOpensWhileItIsOpen()
+        {
+            yield return OpenGame();
+            Log.Show(Enumerable.Range(0, 12).Select(i => $"Entry number {i}.").ToArray());
+            yield return Click(Log.GetComponentInChildren<Button>());
+            Assert.IsTrue(Log.IsOpen);
+
+            Renderer.SummaryCard.Offer(new[] { Summary("Vex stole your Draco Planet.") });
+            yield return PlayModeWait.Until(() => Renderer.SummaryCard.IsOpen, "the Action Summary card to open");
+            yield return null;
+
+            Assert.IsTrue(Log.IsOpen);
+            Assert.Greater(Log.transform.GetSiblingIndex(), Renderer.SummaryCard.transform.GetSiblingIndex(), "The open Move Log is still on top.");
+        }
+
         [UnityTest]
         public IEnumerator AClosedPanel_StaysClosed_AfterAnotherDrawOfTheSameScreen()
         {

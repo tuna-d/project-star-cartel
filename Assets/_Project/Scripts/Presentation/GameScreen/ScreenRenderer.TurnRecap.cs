@@ -36,6 +36,9 @@ namespace StarCartel.Presentation
                     () => _summaryCard != null && (_summaryCard.Shown != null || _summaryCard.Current != null));
                 _turnRecapView.VaultColumn = vaultArea;
                 _turnRecapView.Dismissed += () => TurnRecapDismissed?.Invoke();
+                // LOG opens the Move Log on top and closes the recap.
+                moveLogView.Opened += _turnRecapView.DismissForMoveLog;
+                moveLogView.StayAbove(_turnRecapView.transform);
                 return _turnRecapView;
             }
         }

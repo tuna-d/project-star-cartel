@@ -93,6 +93,23 @@ namespace StarCartel.Presentation
         private const float VaultClearance = 16f;
 
         private const float LandscapeVaultHeight = 156f;
+        private const float LandscapeVaultWidth = 210f;
+        private const float LandscapeVaultMargin = 36f;
+
+        /// <summary>The widest panel that opens under the LOG pill: the Turn Recap and the Action Summary card, which share a width.</summary>
+        private const float PanelColumnWidth = TurnRecapView.Width > SummaryCardView.Width ? TurnRecapView.Width : SummaryCardView.Width;
+
+        /// <summary>The air between the Holo Floor and the column of panels that opens right of it.</summary>
+        private const float FloorPanelClearance = 16f;
+
+        /// <summary>
+        /// How far in from the screen's right edge the landscape Holo Floor stops, so its Planet Groups never lie under the Turn Recap and
+        /// the Action Summary: they open left of the Vault and the LOG pill (see <see cref="LogPillSide"/>), top level with the pill, over
+        /// the rows of a floor that reached further. The room is kept whether or not one is open, so the floor never moves when they
+        /// come and go. The left side keeps its own margin, clear of the piles.
+        /// </summary>
+        public const float LandscapeFloorRightInset =
+            LandscapeVaultMargin + LandscapeVaultWidth + LogPillSide.GapLeftOfColumn + PanelColumnWidth + FloorPanelClearance;
 
         /// <summary>The middle band (turn heading, status line, SYSTEMS) from the top of the screen.</summary>
         private const float LandscapeMiddleTop = 256f, PortraitMiddleTop = 250f;
@@ -279,12 +296,12 @@ namespace StarCartel.Presentation
                 return;
             }
 
-            Bottom(vault, new Vector2(1f, 0f), new Vector2(-36f, LandscapeVaultBottom), new Vector2(210f, LandscapeVaultHeight));
+            Bottom(vault, new Vector2(1f, 0f), new Vector2(-LandscapeVaultMargin, LandscapeVaultBottom), new Vector2(LandscapeVaultWidth, LandscapeVaultHeight));
             if (!viewerPays)
             {
                 // Move the Holo Floor up under the banner, then trim its lower room so even the
                 // tallest column's reflection clears the HAND strip. FloorGeometry fits the columns.
-                Top(table, 380f, LandscapeTableTop + StatusLineDrop(layout, statusLineHeight), 380f, 336f);
+                Top(table, 380f, LandscapeTableTop + StatusLineDrop(layout, statusLineHeight), LandscapeFloorRightInset, 336f);
                 BottomStretch(hand, LandscapeHandSide, 6f, LandscapeHandSide, HandHeight);
                 return;
             }
