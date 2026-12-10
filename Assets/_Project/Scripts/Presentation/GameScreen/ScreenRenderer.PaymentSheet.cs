@@ -643,8 +643,12 @@ namespace StarCartel.Presentation
             Ui.Place(fill.rectTransform, 0f, 0f, width * Mathf.Clamp01((float)sheet.PickedTotal / Mathf.Max(1, sheet.Owed)), SheetMeterBarHeight);
             view.MeterTrack = track.rectTransform;
             view.MeterFill = fill.rectTransform;
-            if (sheet.OverpayNote == null) return;
-            var note = _style.Body("Overpay note", footer, sheet.OverpayNote, Tokens.Type.Caption, TextAlignmentOptions.Left, Tokens.Colors.Warning);
+            // A locked payment or a held Raise Shields says whom it waits for in the note's place, with the overpay after it when there is one.
+            var noteText = sheet.ReadyLine == null ? sheet.OverpayNote
+                : sheet.OverpayNote == null ? sheet.ReadyLine : sheet.ReadyLine + " · " + sheet.OverpayNote;
+            if (noteText == null) return;
+            var note = _style.Body("Overpay note", footer, noteText, Tokens.Type.Caption, TextAlignmentOptions.Left,
+                sheet.ReadyLine == null ? Tokens.Colors.Warning : Tokens.Colors.Accent);
             note.richText = true;
             note.enableAutoSizing = true;
             note.fontSizeMin = Tokens.Type.Small;

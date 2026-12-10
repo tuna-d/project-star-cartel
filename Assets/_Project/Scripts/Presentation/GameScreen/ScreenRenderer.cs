@@ -1637,7 +1637,8 @@ namespace StarCartel.Presentation
             // Answering an action, the one hand card that reacts is a Raise Shields that can answer; playing it lowers a raised hand.
             if (screen.HandAnswersOnly && screen.Hand.Any(c => c.InstanceId == id))
             {
-                if (screen.InputLocked || !screen.IsUsableWhileAnswering(id)) return null;
+                // The sheet open before the viewer is asked answers while the AI Players ahead decide, which lock the rest of the screen.
+                if ((screen.InputLocked && screen.EarlyPayment == null) || !screen.IsUsableWhileAnswering(id)) return null;
                 return () =>
                 {
                     _raisedHandDemand = null;

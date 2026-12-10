@@ -301,8 +301,18 @@ namespace StarCartel.Interaction
         /// </summary>
         public PaymentLedger Ledger { get; }
 
-        /// <summary>Whether it is the viewer's turn to pay: the Payment Ledger is open and their row of the ledger is the one paying.</summary>
-        public bool ViewerPays => Panel == DecisionPanel.Payment && Ledger?.RowOf(Viewer)?.State == PayerState.Paying;
+        /// <summary>
+        /// Whether the viewer pays, on the Payment Sheet: it is their turn to pay (the Payment Ledger is open and their row of it is the one
+        /// paying), or the payers ahead of them are still being asked and the sheet is open for them to prepare their payment
+        /// (<see cref="EarlyPayment"/>).
+        /// </summary>
+        public bool ViewerPays => EarlyPayment != null || (Panel == DecisionPanel.Payment && Ledger?.RowOf(Viewer)?.State == PayerState.Paying);
+
+        /// <summary>
+        /// While the payers ahead of the viewer are still being asked and the viewer has cards to pay with, what the Payment Sheet holds
+        /// for them until GameCore asks them; null otherwise, including when it is their turn to pay.
+        /// </summary>
+        public EarlyPayment EarlyPayment { get; }
 
         /// <summary>
         /// The Payment Sheet the viewer pays on while it is their turn to pay and they have cards to pay with; null otherwise, so
@@ -492,7 +502,7 @@ namespace StarCartel.Interaction
         /// Shields Window (<see cref="DecisionPanel.Shields"/>): the only hand cards usable right then are the ones of
         /// <see cref="UsableSpecialCards"/>, a Raise Shields that can answer, and every other hand card is dimmed and takes no click.
         /// </summary>
-        public bool HandAnswersOnly => Panel == DecisionPanel.Payment || Panel == DecisionPanel.Shields;
+        public bool HandAnswersOnly => Panel == DecisionPanel.Payment || Panel == DecisionPanel.Shields || EarlyPayment != null;
 
         /// <summary>
         /// Whether the hand holds a card the viewer can play right now while they answer (see <see cref="HandAnswersOnly"/>): a Raise
@@ -685,7 +695,8 @@ namespace StarCartel.Interaction
                 turnRecap: TurnRecap,
                 coachRefusals: CoachRefusals,
                 holdsForActionSummary: HoldsForActionSummary,
-                shieldsWindowTimeLimit: ShieldsWindowTimeLimit);
+                shieldsWindowTimeLimit: ShieldsWindowTimeLimit,
+                earlyPayment: EarlyPayment);
         }
 
         public ScreenModel(
@@ -766,7 +777,8 @@ namespace StarCartel.Interaction
             int handPeakThisTurn = 0,
             int coachRefusals = 0,
             bool holdsForActionSummary = false,
-            float? shieldsWindowTimeLimit = null)
+            float? shieldsWindowTimeLimit = null,
+            EarlyPayment earlyPayment = null)
         {
             HoldsForActionSummary = holdsForActionSummary;
             CoachRefusals = coachRefusals;
@@ -834,6 +846,7 @@ namespace StarCartel.Interaction
             PanelText = panelText;
             ShieldsWindowTimeLeft = shieldsWindowTimeLeft;
             ShieldsWindowTimeLimit = shieldsWindowTimeLimit;
+            EarlyPayment = earlyPayment;
             TurnTimeLeft = turnTimeLeft;
             TurnTimeLimit = turnTimeLimit;
             TurnTimerExpirations = turnTimerExpirations;

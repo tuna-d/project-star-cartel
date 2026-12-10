@@ -241,6 +241,24 @@ namespace StarCartel.Interaction
         private float _decisionTime;
 
         /// <summary>
+        /// The payment the viewer prepares on the Payment Sheet while GameCore still asks the payers ahead of them: the cards they may pay
+        /// with and what they owe. Null when it is their turn to pay, or the sheet is not open for them. Set at each drawing of the screen.
+        /// </summary>
+        private PaymentChoice _early;
+
+        /// <summary>Whether Pay locked the picks of the early payment in: they are paid when GameCore asks the viewer.</summary>
+        private bool _paymentLocked;
+
+        /// <summary>Whether the lock was made by the Turn Timer running out (an Auto-Pick payment, which cannot be undone).</summary>
+        private bool _lockedByTimer;
+
+        /// <summary>Whether Raise Shields was chosen on the sheet: it is played when GameCore asks the viewer.</summary>
+        private bool _shieldsHeld;
+
+        /// <summary>The demand the held choice belongs to (see <see cref="PaymentBreakdown.OpenDemand"/>); 0 for none.</summary>
+        private int _heldDemand;
+
+        /// <summary>
         /// The seconds the decision waiting now has on the Turn Timer, and whether they are the turn's own; null when no
         /// Turn Timer counts for it.
         /// </summary>
@@ -637,7 +655,14 @@ namespace StarCartel.Interaction
         public void Confirm()
         {
             if (!Screen.CanConfirm) return;
-            if (_step == Step.Confirming) Submit(CommandToConfirm);
+            if (_early != null)
+            {
+                // Not yet asked: the payment is locked in and made when GameCore asks the viewer.
+                _paymentLocked = true;
+                _shieldsHeld = false;
+                Refresh();
+            }
+            else if (_step == Step.Confirming) Submit(CommandToConfirm);
             else if (_moves.Discard != null) Submit(new DiscardCards(Screen.Viewer, _chosen.ToArray()));
             else if (_moves.Payment != null) Submit(new PayDebt(Screen.Viewer, _chosen.ToArray()));
             else if (_moves.PaymentOnDecline != null)
@@ -668,6 +693,15 @@ namespace StarCartel.Interaction
         /// </summary>
         public void RaiseShields()
         {
+            if (_early != null)
+            {
+                // Not yet asked: Raise Shields is chosen, or taken back, and played when GameCore asks the viewer. It replaces a locked payment.
+                if (_lockedByTimer || Screen.View.Hand.All(c => c.Definition.ActionType != ActionType.RaiseShields)) return;
+                _shieldsHeld = !_shieldsHeld;
+                if (_shieldsHeld) _paymentLocked = false;
+                Refresh();
+                return;
+            }
             // Every Raise Shields in hand is alike, so the first will do.
             if (Screen.CanRaiseShields) Submit(_moves.Commands.OfType<PlayRaiseShields>().First());
         }
@@ -718,7 +752,7 @@ namespace StarCartel.Interaction
         /// </summary>
         public void ToggleCard(int cardId)
         {
-            if (Choosable == null || Choosable.All(c => c.InstanceId != cardId)) return;
+            if (Choosable == null || Choosable.All(c => c.InstanceId != cardId) || _paymentLocked && _early != null) return;
             if (!_chosen.Remove(cardId)) _chosen.Add(cardId);
             Refresh();
         }
@@ -729,6 +763,14 @@ namespace StarCartel.Interaction
         /// </summary>
         public void UnchooseAll()
         {
+            if (_early != null && (_paymentLocked || _shieldsHeld))
+            {
+                // Undo takes back what is held first, the picks stay; the next Undo takes the picks back. A payment the time ran out for stands.
+                if (_lockedByTimer) return;
+                _paymentLocked = _shieldsHeld = false;
+                Refresh();
+                return;
+            }
             if (Choosable == null || _chosen.Count == 0) return;
             _chosen.Clear();
             Refresh();
@@ -895,7 +937,7 @@ namespace StarCartel.Interaction
                     return;
                 }
             }
-            if (_moves != null && _timed is { } timed)
+            if ((_moves != null || _early != null) && _timed is { } timed)
             {
                 if (timed.Turn) _turnTime += seconds;
                 else _decisionTime += seconds;
@@ -949,6 +991,16 @@ namespace StarCartel.Interaction
         private void TimeRanOut()
         {
             var player = Screen.Viewer;
+            if (_early != null)
+            {
+                // Not yet asked: the Auto-Pick payment is locked in, and made, with its note, when GameCore asks the viewer.
+                _chosen.Clear();
+                _chosen.AddRange(AutoPickedCards(_early));
+                _paymentLocked = _lockedByTimer = true;
+                _shieldsHeld = false;
+                Refresh();
+                return;
+            }
             if (_moves.Discard is DiscardChoice discard)
                 Submit(new DiscardCards(player, Ids(Screen.Hand.Skip(Screen.Hand.Count - discard.Count))));
             else if (_moves.Payment is PaymentChoice payment) SubmitTimedOutPayment(new PayDebt(player, AutoPickedCards(payment)));
@@ -981,7 +1033,10 @@ namespace StarCartel.Interaction
         /// </summary>
         private (float Limit, bool Turn)? Timed(bool hidden)
         {
-            if (_turnTimer == 0 || hidden || _game.Outcome != null || IsAI(Decider)) return null;
+            if (_turnTimer == 0 || hidden || _game.Outcome != null) return null;
+            // The sheet opened early counts the payment time from when it opened until Pay locks the payment, whoever GameCore asks meanwhile.
+            if (_early != null) return _paymentLocked ? ((float, bool)?)null : (_turnTimer / 2f, false);
+            if (IsAI(Decider)) return null;
             var decision = _game.PendingDecision;
             if (decision is DiscardDecision || (decision is RoguePlanetDecision && Decider == _game.ActivePlayer)) return (_turnTimer, false);
             if (Decider == _game.ActivePlayer) return (_turnTimer, true);
@@ -1079,8 +1134,12 @@ namespace StarCartel.Interaction
             }
             if (events.Count > 0)
             {
-                _chosen.Clear();
-                _decisionTime = 0f;
+                // A payment of a payer ahead of the viewer leaves what the viewer chose on the sheet, and the time it has taken, alone.
+                if (_early == null)
+                {
+                    _chosen.Clear();
+                    _decisionTime = 0f;
+                }
                 if (events.OfType<TurnStarted>().Any()) _turnTime = 0f;
                 Show(events);
             }
@@ -1611,9 +1670,10 @@ namespace StarCartel.Interaction
 
         /// <summary>
         /// The payment the viewer chooses the cards for: the one they owe, or the one letting a demand through leads to
-        /// while they can still raise shields against it instead. Null without either.
+        /// while they can still raise shields against it instead; while the payers ahead of them are asked, the one they prepare on the
+        /// Payment Sheet (<see cref="_early"/>). Null without any.
         /// </summary>
-        private PaymentChoice PaymentToMake => _moves?.Payment ?? _moves?.PaymentOnDecline;
+        private PaymentChoice PaymentToMake => _moves?.Payment ?? _moves?.PaymentOnDecline ?? _early;
 
         /// <summary>
         /// Whether the Shields Window is open: the Human Player at the screen answers an action in a Shield Chain, and
@@ -1777,6 +1837,7 @@ namespace StarCartel.Interaction
             var aiThinking = _aiThinking = _aiThinking && aiStepDue;
             // Only the Human Player a decision waits on has moves, and only they see the game.
             _moves = inputLocked || hidden ? null : OpenMoves(_game.LegalMoves());
+            _early = hidden || playing ? null : EarlyPaymentOf(viewer, view, waitingOnAI != null);
             var winningHint = WinningHint.Of(view, viewer, hidden ? NoHandCards : view.Hand, _moves);
             // An AI Player's decision is theirs to answer: the viewer gets no panel for it.
             var decision = hidden || waitingOnAI != null || _answeredAtScreen != null ? null : view.PendingDecision;
@@ -1797,7 +1858,7 @@ namespace StarCartel.Interaction
             var shield = decision as ShieldDecision;
             var canConfirm = _step == Step.Confirming
                 || (discard != null && _chosen.Count == discard.Count)
-                || (payment != null && payment.Accepts(ChosenCards));
+                || (payment != null && !(_early != null && _paymentLocked) && payment.Accepts(ChosenCards));
             var choosing = _step == Step.ChoosingTarget;
             var targetCards = TargetCards;
             var systems = choosing ? _targets.Where(t => t.System != null).Select(t => t.System.Value).ToArray()
@@ -1895,8 +1956,11 @@ namespace StarCartel.Interaction
                 turnRecap: hidden ? null : TurnRecapFor(viewer),
                 coachRefusals: _coachRefusals,
                 holdsForActionSummary: _summaryHeld || (_answeredAtScreen != null && summaries?.Count > 0),
-                shieldsWindowTimeLimit: shieldsWindowLimit);
+                shieldsWindowTimeLimit: shieldsWindowLimit,
+                earlyPayment: _early == null ? null : new EarlyPayment(_paymentLocked, _lockedByTimer, _shieldsHeld,
+                    view.Hand.Any(c => c.Definition.ActionType == ActionType.RaiseShields), _payments.AskedNow));
 
+            MakeHeldChoice();
             EndTurnIfNothingElseLeft();
         }
 
@@ -1948,6 +2012,53 @@ namespace StarCartel.Interaction
             }
             return received;
         }
+
+        /// <summary>
+        /// The payment the viewer prepares on the Payment Sheet while GameCore still asks the payers ahead of them: what they owe the open
+        /// demand and the cards they may pay with. Null when they owe it already and GameCore asks them now, when they are not among those
+        /// still waiting, when they have nothing to pay with, and when no Human Player has the screen to pay on (a Tutorial Game, the
+        /// Spectator View, a held Action Summary). Forgets what was held for a demand that is over.
+        /// </summary>
+        private PaymentChoice EarlyPaymentOf(PlayerId viewer, PlayerView view, bool waitingOnAI)
+        {
+            var demand = _payments.OpenDemand ?? 0;
+            if (demand != _heldDemand)
+            {
+                _heldDemand = demand;
+                _paymentLocked = _lockedByTimer = _shieldsHeld = false;
+            }
+            if (!waitingOnAI || Spectating || IsAI(viewer) || _tutorial != null || _summaryHeld || _answeredAtScreen != null || _game.Outcome != null)
+                return null;
+            if (_payments.OwedWhileWaiting(viewer) is not int owed) return null;
+            var payable = _game.PayableCards(viewer);
+            if (payable.Count == 0) return null;
+            // GameCore knows the Complete Systems of the payer when it asks them; the same cards are read off their Table here.
+            var completeSystemCards = view.Tables[viewer].Where(g => g.IsComplete).SelectMany(g => g.Cards.Concat(g.AddOns)).ToArray();
+            return new PaymentChoice(payable.ToArray(), owed, completeSystemCards);
+        }
+
+        /// <summary>
+        /// Once GameCore asks the viewer to pay, makes what they held on the Payment Sheet: the Raise Shields they chose, or the payment
+        /// they locked in (with the note of a payment the Turn Timer made when it ran out). What cannot be made as it was held, because the
+        /// card or the amount changed, is dropped and left to the viewer.
+        /// </summary>
+        private void MakeHeldChoice()
+        {
+            if (!_paymentLocked && !_shieldsHeld) return;
+            if (_moves == null || (_moves.Payment ?? _moves.PaymentOnDecline) is not PaymentChoice payment) return;
+            var viewer = Screen.Viewer;
+            var raise = _shieldsHeld ? _moves.Commands.OfType<PlayRaiseShields>().FirstOrDefault() : null;
+            var pay = _paymentLocked && payment.Accepts(ChosenCards) ? _lockedByTimer : (bool?)null;
+            _paymentLocked = _lockedByTimer = _shieldsHeld = false;
+            if (raise != null) Submit(raise);
+            else if (pay == true) SubmitTimedOutPayment(PayCommands(viewer));
+            else if (pay == false) Submit(PayCommands(viewer));
+        }
+
+        /// <summary>What paying with <see cref="_chosen"/> submits: the payment, after letting the demand through when it is still to be answered.</summary>
+        private Command[] PayCommands(PlayerId payer) => _moves.Payment != null
+            ? new Command[] { new PayDebt(payer, _chosen.ToArray()) }
+            : new Command[] { new DeclineShields(payer), new PayDebt(payer, _chosen.ToArray()) };
 
         /// <summary>
         /// With <see cref="AutoEndTurn"/> on, ends the turn of the Human Player at the screen when ending it is their only
@@ -2056,6 +2167,9 @@ namespace StarCartel.Interaction
         /// </summary>
         private IReadOnlyCollection<int> UsableSpecialCards(PlayerView view, bool canRaiseShields)
         {
+            // The sheet open before the viewer is asked takes a Raise Shields from the hand, held until they are.
+            if (_early != null)
+                return _lockedByTimer ? NoCards : view.Hand.Where(c => c.Definition.ActionType == ActionType.RaiseShields).Select(c => c.InstanceId).ToArray();
             if (_moves == null) return NoCards;
             var usable = new List<int>();
             if (canRaiseShields)
@@ -2068,6 +2182,7 @@ namespace StarCartel.Interaction
 
         private IReadOnlyCollection<int> SelectableCards(PlayerView view)
         {
+            if (_early != null) return _paymentLocked ? NoCards : _early.Cards.Select(c => c.InstanceId).ToArray();
             if (_moves == null) return NoCards;
             if (Choosable != null) return Choosable.Select(c => c.InstanceId).ToArray();
             if (_picks.Length > 0) return TargetCards.Concat(TargetedCards).ToArray();
