@@ -119,7 +119,7 @@ namespace StarCartel.Tests
                 var hand = _renderer.HandOf(_renderer.Viewer);
                 var handTop = hand.GetComponentsInChildren<CardView>().Max(c => LocalBounds((RectTransform)c.transform, _layout.SafeArea).yMax);
                 handTop = Mathf.Max(handTop, LocalBounds((RectTransform)hand.Find("Hand pip strip"), _layout.SafeArea).yMax);
-                var chips = _renderer.FloorColumns.Select(c => c.Find("Tax")).Where(t => t != null).Cast<RectTransform>().ToArray();
+                var chips = _renderer.FloorColumns.Select(c => c.Find("Group Header/Tax")).OfType<RectTransform>().ToArray();
                 Assert.IsNotEmpty(chips);
                 foreach (var chip in chips)
                 {
@@ -683,6 +683,84 @@ namespace StarCartel.Tests
                     Assert.AreEqual(onRogue ? 2 : 1, session.Screen.View.Tables[new PlayerId(0)].Single().Cards.Count);
                 }
             }
+        }
+
+        [UnityTest]
+        public IEnumerator PortraitOwnHoloFloor_StaysReadableAndClearOfTheVault(
+            [Values(false, true)] bool phone)
+        {
+            var previous = GameLaunch.Settings.TextSize;
+            try
+            {
+                GameLaunch.Settings.TextSize = TextSize.Percent130;
+                GameLaunch.ApplyTextSettings();
+                yield return Open();
+                var width = phone ? 720 : 552;
+                var height = phone ? 1280 : 900;
+                yield return SimulateDevice(phone ? DevicePlatform.Mobile : DevicePlatform.Desktop,
+                    phone ? 360f : width, width, height, new Rect(0f, 0f, width, height));
+                var session = HotSeatSession.Start(HoloFloorScreenTests.FiveGroupsWithPlanetSwap().CreateGame(), openHands: true);
+                session.PlaybackFinished();
+                _renderer.Render(session.Screen, false);
+                Canvas.ForceUpdateCanvases();
+
+                var safe = _layout.SafeArea;
+                var vault = LocalBounds(_renderer.VaultOf(session.Screen.Viewer), safe);
+                var rival = _renderer.CommPodOf(new PlayerId(1)).GetComponentsInChildren<CardView>().Single();
+                var rivalHeight = LocalBounds((RectTransform)rival.transform, safe).height;
+                Assert.AreEqual(5, _renderer.FloorColumns.Count);
+                foreach (var column in _renderer.FloorColumns)
+                {
+                    Assert.IsFalse(LocalBounds(column, safe).Overlaps(vault), $"{column.name} crosses the Vault dial.");
+                    foreach (var planet in column.GetComponentsInChildren<CardView>())
+                    {
+                        var bounds = LocalBounds((RectTransform)planet.transform, safe);
+                        Assert.Greater(bounds.height, rivalHeight, $"{planet.name} is larger than the Comm Pod card.");
+                        Assert.GreaterOrEqual(bounds.height * width / 720f, 84f, $"{planet.name} meets the portrait minimum.");
+                    }
+                }
+
+                session.SelectCard(session.Screen.Hand.Single(c => c.Definition.Id == "action.planet-swap").InstanceId);
+                session.ChoosePlay(session.Screen.PlayOptions.ToList().FindIndex(o => o.Label == "Swap Planets"));
+                Assert.AreEqual(CardChoiceSide.Own, session.Screen.ChoiceSide);
+                _renderer.Render(session.Screen, false);
+                Canvas.ForceUpdateCanvases();
+                var planets = _renderer.FloorColumns.SelectMany(c => c.GetComponentsInChildren<CardView>())
+                    .Where(c => session.Screen.SelectableCards.Any(id => c.name.EndsWith($"#{id}"))).ToArray();
+                Assert.AreEqual(7, planets.Length, "Any of the viewer's Planets can be offered in the swap.");
+                foreach (var planet in planets)
+                {
+                    var name = planet.GetComponentsInChildren<TMP_Text>().Single(t => t.name == "Name");
+                    Assert.IsNull(OnScreenText.WhyUnreadable(name, safe), planet.name);
+                    Assert.IsFalse(name.isTextOverflowing, name.text);
+                    Assert.GreaterOrEqual(name.fontSize * name.transform.lossyScale.y * width / 720f, 10f, name.text);
+                }
+            }
+            finally
+            {
+                GameLaunch.Settings.TextSize = previous;
+                GameLaunch.ApplyTextSettings();
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator SevenPortraitHandCards_DoNotShrinkAsTheWindowWidens()
+        {
+            yield return Open();
+            var session = HotSeatSession.Start(Game.Create(2, DeckFactory.CreateDeck(), new Pcg32(7)), openHands: true);
+            session.PlaybackFinished();
+            Assert.AreEqual(7, session.Screen.Hand.Count);
+            var widths = new List<float>();
+            foreach (var width in new[] { 483, 552 })
+            {
+                yield return SimulateDevice(DevicePlatform.Desktop, width, width, 900, new Rect(0f, 0f, width, 900f));
+                _renderer.Render(session.Screen, false);
+                Canvas.ForceUpdateCanvases();
+                var card = _renderer.HandOf(session.Screen.Viewer).GetComponentsInChildren<CardView>().First();
+                widths.Add(LocalBounds((RectTransform)card.transform, _layout.SafeArea).width * width / 720f);
+            }
+            Assert.GreaterOrEqual(widths[0], 94f, "The narrow window keeps its seven-card hand readable.");
+            Assert.GreaterOrEqual(widths[1], widths[0] - 0.5f);
         }
 
         internal static HotSeatSession ConfirmingACrowdedPlanetSwap()
