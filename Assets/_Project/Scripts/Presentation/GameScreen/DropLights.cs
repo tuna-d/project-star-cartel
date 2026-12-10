@@ -75,7 +75,11 @@ namespace StarCartel.Presentation
         /// </summary>
         public bool Contains(RectTransform area, Vector2 screenPoint)
         {
-            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(area, screenPoint, CanvasCamera(area), out var local)) return false;
+            var camera = CanvasCamera(area);
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(area, screenPoint, camera, out var local)) return false;
+            // A group in a scrolling Holo Floor only takes a drop where its viewport shows it.
+            var mask = area.GetComponentInParent<RectMask2D>();
+            if (mask != null && !mask.IsRaycastLocationValid(screenPoint, camera)) return false;
             var rect = area.rect;
             var half = new Vector2(Mathf.Max(rect.width, MinHitSize), Mathf.Max(rect.height, MinHitSize)) / 2f;
             var offset = local - rect.center;

@@ -571,7 +571,43 @@ namespace StarCartel.Tests
             }
         }
 
-        /// <summary>Clarity #458: the enlarged four-group Floor and Complete pills on the Floor and in a drawer.</summary>
+        [UnityTest]
+        public IEnumerator SavesGroupHeaders_OnTheHoloFloorAndSevenGroupOpponentTable()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            var previousTextSize = GameLaunch.Settings.TextSize;
+            try
+            {
+                GameLaunch.Settings.ReduceMotion = true;
+                GameLaunch.Settings.TextSize = TextSize.Percent100;
+                GameLaunch.ApplyTextSettings();
+                var scenario = HoloFloorScreenTests.MixedGroupHeaders();
+                GameLaunch.Setup = new GameSetup(scenario, openHands: true);
+                yield return PlayModeWait.OpenGameScene();
+                Object.FindFirstObjectByType<GameScreen>().enabled = false;
+                var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+                var layout = Object.FindFirstObjectByType<DeviceLayout>();
+                var floor = HotSeatSession.Start(scenario.CreateGame(), openHands: true);
+                yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-603-holo-floor.png",
+                    () => renderer.Render(floor.Screen, false),
+                    ready: () => renderer.FloorColumns.Count(c => c.Find("Group Header") != null) == 3);
+
+                GameLaunch.Settings.TextSize = TextSize.Percent130;
+                GameLaunch.ApplyTextSettings();
+                var confirmation = HoloFloorScreenTests.SpyConfirmation(HoloFloorScreenTests.SevenPlanetGroups(spyConfirmation: true));
+                var opponent = new PlayerId(0);
+                yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-603-opponent-table.png",
+                    () => renderer.Render(confirmation.Screen, false),
+                    ready: () => renderer.CommPodDrawerOf(opponent) != null);
+            }
+            finally
+            {
+                GameLaunch.Settings.TextSize = previousTextSize;
+                GameLaunch.ApplyTextSettings();
+            }
+        }
+
+        /// <summary>Clarity #458: the enlarged four-group Floor and Group Headers on the Floor and in a drawer.</summary>
         [UnityTest]
         public IEnumerator SavesTheClarityFloorAndCompletePills_InLandscapeAndPortrait()
         {
@@ -597,6 +633,39 @@ namespace StarCartel.Tests
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-458-floor-portrait.png", () => Show(floor, false));
             yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-458-drawer-landscape.png", () => Show(drawer, true));
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-458-drawer-portrait.png", () => Show(drawer, true));
+        }
+
+        [UnityTest]
+        public IEnumerator SavesFiveGroupsOnThePortraitHoloFloor()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            var previous = GameLaunch.Settings.TextSize;
+            try
+            {
+                GameLaunch.Settings.TextSize = TextSize.Percent130;
+                GameLaunch.ApplyTextSettings();
+                var scenario = HoloFloorScreenTests.FiveGroupsWithPlanetSwap();
+                GameLaunch.Setup = new GameSetup(scenario, openHands: true);
+                yield return PlayModeWait.OpenGameScene();
+                Object.FindFirstObjectByType<GameScreen>().enabled = false;
+                var layout = Object.FindFirstObjectByType<DeviceLayout>();
+                var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+                var session = HotSeatSession.Start(scenario.CreateGame(), openHands: true);
+                session.PlaybackFinished();
+                void Redraw()
+                {
+                    renderer.ReduceMotion = true;
+                    renderer.Render(session.Screen, false);
+                }
+                yield return Capture(layout, DevicePlatform.Desktop, 552f, 552, 900, "screenshot-608-floor-552x900.png", Redraw);
+                yield return Capture(layout, DevicePlatform.Mobile, 360f, 720, 1280, "screenshot-608-floor-720x1280.png", Redraw);
+            }
+            finally
+            {
+                GameLaunch.Settings.TextSize = previous;
+                GameLaunch.ApplyTextSettings();
+            }
         }
 
         [UnityTest]
