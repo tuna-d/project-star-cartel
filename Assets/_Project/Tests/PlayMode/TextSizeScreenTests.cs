@@ -96,7 +96,7 @@ namespace StarCartel.Tests
             _renderer.Render(shields.Screen, false);
             yield return null;
             Canvas.ForceUpdateCanvases();
-            var window = (RectTransform)_renderer.OverlayArea.Find("Shields Window");
+            var window = (RectTransform)_renderer.OverlayArea.Find("Shields Window/Decision bar");
             Assert.IsNotNull(window, "The Shields Window is open.");
             Check(window, "Shields Window");
             AssertInside(window, "Shields Window");

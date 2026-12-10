@@ -635,6 +635,45 @@ namespace StarCartel.Tests
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-458-drawer-portrait.png", () => Show(drawer, true));
         }
 
+        /// <summary>
+        /// Saves the Tutorial Game's portrait coach strip at steps 2 and 12, at Text Size 130%:
+        /// <c>Logs/screenshot-611-coach-step{2,12}-{552x900,720x1280}.png</c>.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesThePortraitTutorialCoachStrip_AtSteps2And12()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            var previous = GameLaunch.Settings.TextSize;
+            try
+            {
+                GameLaunch.Settings.TextSize = TextSize.Percent130;
+                GameLaunch.ApplyTextSettings();
+                GameLaunch.Setup = GameSetup.ForTutorialGame("Ada");
+                yield return PlayModeWait.OpenGameScene();
+                Object.FindFirstObjectByType<GameScreen>().enabled = false;
+                var layout = Object.FindFirstObjectByType<DeviceLayout>();
+                var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+                foreach (var step in new[] { 2, 12 })
+                {
+                    var session = TutorialWalkthrough.PlayToTheEnd(step - 1);
+                    void Redraw()
+                    {
+                        renderer.ReduceMotion = true;
+                        renderer.OneCommPodAtATime = true;
+                        renderer.Render(session.Screen, false);
+                    }
+                    yield return Capture(layout, DevicePlatform.Desktop, 552f, 552, 900, $"screenshot-611-coach-step{step}-552x900.png", Redraw);
+                    yield return Capture(layout, DevicePlatform.Mobile, 360f, 720, 1280, $"screenshot-611-coach-step{step}-720x1280.png", Redraw);
+                }
+            }
+            finally
+            {
+                GameLaunch.Settings.TextSize = previous;
+                GameLaunch.ApplyTextSettings();
+            }
+        }
+
         [UnityTest]
         public IEnumerator SavesFiveGroupsOnThePortraitHoloFloor()
         {
@@ -2445,6 +2484,64 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
+        public IEnumerator SavesTheVaultTiebreakAndTheLargeTextPortraitWinner()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            var textSizeBefore = GameLaunch.Settings.TextSize;
+            try
+            {
+                GameLaunch.Settings.ReduceMotion = true;
+                GameLaunch.Settings.TextSize = TextSize.Percent130;
+                GameLaunch.ApplyTextSettings();
+                GameLaunch.Setup = new GameSetup(2, seed: 7UL);
+                yield return PlayModeWait.OpenGameScene();
+                Object.FindFirstObjectByType<GameScreen>().enabled = false;
+                var layout = Object.FindFirstObjectByType<DeviceLayout>();
+                var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+                var exhaustion = GameWonByVault();
+                var winner = WinnerCelebrationScreenTests.WinnerScreenModel();
+                Assert.AreEqual("Tied on 2 Complete Systems; Vex had the larger Vault", exhaustion.WinnerScreen.Note);
+                yield return CaptureWinner(exhaustion, 1920, 1080, "screenshot-615-deck-exhaustion-vault-tiebreak.png");
+                yield return CaptureWinner(winner, 552, 900, "screenshot-615-winner-portrait-130.png");
+
+                IEnumerator CaptureWinner(ScreenModel screen, int width, int height, string filename)
+                {
+                    var previous = renderer.OverlayArea.Find("Winner");
+                    return Capture(layout, DevicePlatform.Desktop, 800f, width, height, filename,
+                        () => renderer.Render(screen, false),
+                        ready: () => previous == null && renderer.OverlayArea.Find("Winner") != null);
+                }
+            }
+            finally
+            {
+                GameLaunch.Settings.TextSize = textSizeBefore;
+                GameLaunch.ApplyTextSettings();
+            }
+        }
+
+        private static ScreenModel GameWonByVault()
+        {
+            var ids = new[]
+            {
+                "planet.draco", "planet.phoenix", "planet.draco", "planet.phoenix", "planet.lyra", "planet.aquila",
+                "planet.lyra", "planet.aquila", "money.1", "planet.aquila", "money.1", "money.1", "money.5",
+            };
+            var deck = DeckFactory.CreateDeck();
+            var game = Game.Create(2, ids.Select(id => deck.First(card => card.Id == id)).ToArray(), new Pcg32(1));
+            while (game.Outcome == null)
+            {
+                var player = game.ActivePlayer;
+                var view = game.ViewFor(player);
+                var card = view.Hand.FirstOrDefault();
+                Command move = card == null || view.PlaysLeft == 0 ? new EndTurn(player)
+                    : card.Definition.IsPlanet ? new PlacePlanet(player, card.InstanceId, card.Definition.Systems[0])
+                    : new PlayToVault(player, card.InstanceId);
+                Assert.IsTrue(game.Execute(move).Accepted);
+            }
+            return HotSeatSession.Start(game, new[] { "Nyra", "Vex" }, openHands: true).Screen;
+        }
+
+        [UnityTest]
         public IEnumerator SavesTheWinnerAndTie_InLandscapeAndPortrait()
         {
             _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
@@ -2552,6 +2649,46 @@ namespace StarCartel.Tests
             void RedrawWith() => renderer.Render(with.Screen, false);
             yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-shields-window-with-landscape.png", RedrawWith);
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-shields-window-with-portrait.png", RedrawWith);
+        }
+
+        /// <summary>
+        /// Saves the Shields Window drawn on the table (#609): Player 1's Planet Swap of their Orion for Player 2's Andromeda, as
+        /// <c>Logs/screenshot-shields-table-swap-landscape.png</c> and <c>-portrait.png</c>, and a System Invasion of Player 3's
+        /// Complete Draco (<c>-invasion-</c>, in landscape) for the whole Planet Group marked.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesTheShieldsWindowOnTheTable_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.PlanetsToTake));
+            yield return PlayModeWait.LoadGameScene();
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+            yield return PlayModeWait.Until(() => !playback.IsPlaying, "the game screen to settle");
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+
+            var player = new PlayerId(0);
+            var game = Scenarios.Find(Scenarios.PlanetsToTake).CreateGame();
+            var view = game.ViewFor(player);
+            var swap = view.Hand.First(c => c.Definition.ActionType == ActionType.PlanetSwap);
+            var given = view.Tables[player].SelectMany(g => g.Cards).First(c => c.Definition.Id == "planet.orion");
+            var taken = view.Tables[new PlayerId(1)].SelectMany(g => g.Cards).First(c => c.Definition.Id == "planet.andromeda");
+            Assert.IsTrue(game.Execute(new PlayPlanetSwap(player, swap.InstanceId, given.InstanceId, taken.InstanceId)).Accepted);
+            var session = HotSeatSession.Start(game, openHands: true, turnTimerSeconds: 60);
+            session.TimePassed(3f);
+            void Redraw() => renderer.Render(session.Screen, false);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-shields-table-swap-landscape.png", Redraw);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-shields-table-swap-portrait.png", Redraw);
+
+            var invasionGame = Scenarios.Find(Scenarios.PlanetsToTake).CreateGame();
+            var invasion = invasionGame.ViewFor(player).Hand.First(c => c.Definition.ActionType == ActionType.SystemInvasion);
+            var draco = invasionGame.ViewFor(player).Tables[new PlayerId(2)].SelectMany(g => g.Cards).First(c => c.Definition.Id == "planet.draco");
+            Assert.IsTrue(invasionGame.Execute(new PlaySystemInvasion(player, invasion.InstanceId, draco.InstanceId)).Accepted);
+            var invading = HotSeatSession.Start(invasionGame, openHands: true);
+            void RedrawInvasion() => renderer.Render(invading.Screen, false);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-shields-table-invasion-landscape.png", RedrawInvasion);
         }
 
         /// <summary>Saves the disabled Raise Shields reasons in a Shield Chain and a Payment Ledger.</summary>

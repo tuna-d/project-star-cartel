@@ -1004,7 +1004,37 @@ namespace StarCartel.Interaction
         /// </summary>
         public string Target { get; }
 
-        public ShieldPrompt(IReadOnlyList<string> chain, string status, bool actionIsCancelled, string source, string action, string target)
+        /// <summary>
+        /// The other player of the action, the one the decision bar shows: the player who acted when the viewer is its target,
+        /// the target who raised shields when the viewer is the player who acted.
+        /// </summary>
+        public PlayerId Counterpart { get; }
+
+        /// <summary>The action card as played; it shows beside the Counterpart's Comm Pod.</summary>
+        public Card PlayedCard { get; }
+
+        /// <summary>
+        /// The ids of the Planets the action would take, wherever they lie on the table: the one Planet of a Spy Satellite or
+        /// Planet Swap, every card of the Planet Group a System Invasion takes. Empty for an action that demands Crystals.
+        /// They glow red.
+        /// </summary>
+        public IReadOnlyCollection<int> TakenPlanets { get; }
+
+        /// <summary>The id of the Planet a Planet Swap would give the target, which glows teal; null for any other action.</summary>
+        public int? GivenPlanet { get; }
+
+        /// <summary>The bar's first line: who it is about and what: "VEX · PLANET SWAP", "ADA · SHIELDS RAISED".</summary>
+        public string BarTitle { get; }
+
+        /// <summary>
+        /// The bar's second line. At the first link what the action would do ("Your Centaurus ⇄ Vex's Lyra"), at every later
+        /// link the question for the viewer, which is <see cref="Status"/>.
+        /// </summary>
+        public string BarText { get; }
+
+        public ShieldPrompt(IReadOnlyList<string> chain, string status, bool actionIsCancelled, string source, string action, string target,
+            PlayerId counterpart = default, Card playedCard = null, IReadOnlyCollection<int> takenPlanets = null, int? givenPlanet = null,
+            string barTitle = null, string barText = null)
         {
             Source = source;
             Action = action;
@@ -1012,6 +1042,12 @@ namespace StarCartel.Interaction
             Chain = chain;
             Status = status;
             ActionIsCancelled = actionIsCancelled;
+            Counterpart = counterpart;
+            PlayedCard = playedCard;
+            TakenPlanets = takenPlanets ?? new int[0];
+            GivenPlanet = givenPlanet;
+            BarTitle = barTitle ?? Source;
+            BarText = barText ?? Status;
         }
     }
 
@@ -1024,6 +1060,8 @@ namespace StarCartel.Interaction
         public int CrystalsCollected => _summary.CrystalsCollected;
         public int PlanetsTaken => _summary.PlanetsTaken;
         public int ActionsBlocked => _summary.ActionsBlocked;
+        public int CompleteSystems => _summary.CompleteSystems;
+        public int VaultValue => _summary.VaultValue;
         public bool IsWinner { get; }
 
         public WinnerSummaryRow(GameSummaryRow summary, bool isWinner)

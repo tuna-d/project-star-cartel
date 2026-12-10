@@ -601,6 +601,8 @@ namespace StarCartel.Presentation
                     view.transform.localScale = new Vector3(scale, scale, 1f);
                     _pool.Show(view, card.Definition, visual, placement);
                     view.PlateOnTop = false;
+                    _podCards[card.InstanceId] = view;
+                    MarkForShields(view, card.InstanceId, ShieldsMarkWidth / Mathf.Max(scale, 0.1f));
                     cardScope.Dispose();
                     // The miniature belongs to the pod's button; touching a card still opens the drawer.
                     _pool.IgnorePointer(view);
