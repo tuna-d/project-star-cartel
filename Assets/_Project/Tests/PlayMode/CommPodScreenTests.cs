@@ -1888,14 +1888,14 @@ namespace StarCartel.Tests
         /// <paramref name="screen"/> with <paramref name="tags"/> as the Last Move Tags of its opponents in turn order (a null tag is a pod
         /// that has not moved), and <paramref name="active"/>, if given, the opponent whose turn it is, without a tag as theirs has just started.
         /// </summary>
-        internal static ScreenModel WithLastMoveTags(ScreenModel screen, IReadOnlyList<string> tags, PlayerId? active = null)
+        internal static ScreenModel WithLastMoveTags(ScreenModel screen, IReadOnlyList<string> tags, PlayerId? active = null, int? sequence = null)
         {
             var opponents = (IList<OpponentTable>)screen.Opponents;
             for (var i = 0; i < opponents.Count; i++)
             {
                 var o = opponents[i];
                 opponents[i] = new OpponentTable(o.Player, o.Floor, o.HandSize, o.VaultTotal, o.VaultCards, o.CompleteSystems,
-                    o.Player == active ? 3 : (int?)null, o.IsNext, o.Player == active ? null : tags[i % tags.Count]);
+                    o.Player == active ? 3 : (int?)null, o.IsNext, o.Player == active ? null : tags[i % tags.Count], sequence);
             }
             return screen;
         }
@@ -1920,7 +1920,7 @@ namespace StarCartel.Tests
             var seats = Enumerable.Range(0, players).Select(i => i == 0 ? SeatKind.HumanPlayer : SeatKind.AIPlayer).ToArray();
             var difficulties = Enumerable.Repeat(Difficulty.Normal, players).ToArray();
             var names = new[] { "You", "Vex", "Nyra", "Korr", "Zael" }.Take(players).ToArray();
-            var tags = new[] { "SPY SATELLITE → KORR", "BOUNTY → YOU", "TAX LEVY · DRACO", "SYSTEM INVASION → NYRA" };
+            var tags = new[] { "PLACED A ROGUE PLANET IN LYRA", Crystals.ToTmp("CHARGED YOU 5 Cr"), "CHARGED CENTAURUS TAX", "TOOK NYRA'S DRACO SYSTEM" };
             yield return ShowTagged(matchPoint ? OpponentsAtMatchPoint(players) : Game.Create(players, 7UL), seats, difficulties, names, tags);
 
             for (var seat = 1; seat < players; seat++)
@@ -1931,7 +1931,7 @@ namespace StarCartel.Tests
                 var label = tag.GetComponentInChildren<TMP_Text>();
                 label.ForceMeshUpdate();
                 Assert.AreEqual(tags[(seat - 1) % tags.Length], label.text, $"Seat {seat}: the tag's words.");
-                Assert.LessOrEqual(label.textBounds.size.x, tag.rect.width + 0.5f, $"Seat {seat}: the words fit inside the tag.");
+                Assert.IsFalse(label.isTextTruncated, $"Seat {seat}: the full message fits.");
 
                 var tagBounds = Bounds(tag);
                 var pill = Bounds((RectTransform)pod.Find("Pill"));
@@ -1958,6 +1958,48 @@ namespace StarCartel.Tests
         private const string AvatarNameForTests = "Avatar";
 
         [UnityTest]
+        public IEnumerator LastMoveTag_AnimatesThenExpires_AndTheNextMoveReplacesIt([Values(false, true)] bool reduceMotion)
+        {
+            yield return Open(2);
+            yield return UseLayout(false);
+            _renderer.ReduceMotion = reduceMotion;
+            var screen = HotSeatSession.Start(Game.Create(2, 7UL), openHands: true).Screen;
+            var opponent = new PlayerId(1);
+            RectTransform Tag() => (RectTransform)_renderer.CommPodOf(opponent).Find(ScreenRenderer.LastMoveTagName);
+
+            _renderer.Render(WithLastMoveTags(screen, new[] { "PLACED PEGASUS" }, sequence: 1), false);
+            var first = Tag();
+            var yAtEntry = first.anchoredPosition.y;
+            var fade = first.GetComponent<CanvasGroup>();
+            Assert.IsNotNull(fade);
+            if (reduceMotion) Assert.Less(fade.alpha, 1f);
+            yield return PlayModeWait.Until(() => fade.alpha == 1f, "the first tag to finish entering");
+            if (reduceMotion) Assert.AreEqual(yAtEntry, first.anchoredPosition.y);
+            else Assert.Greater(first.anchoredPosition.y, yAtEntry + 1f);
+
+            // A second play of the same Planet is a new move even though its message is identical.
+            _renderer.Render(WithLastMoveTags(screen, new[] { "PLACED PEGASUS" }, sequence: 2), false);
+            var replacement = Tag();
+            var replacedAt = Time.unscaledTime;
+            Assert.AreEqual("PLACED PEGASUS", replacement.GetComponentInChildren<TMP_Text>().text);
+            Assert.Less(replacement.GetComponent<CanvasGroup>().alpha, 1f, "The next move starts its own animation.");
+            yield return PlayModeWait.Until(() => replacement.GetComponent<CanvasGroup>().alpha == 1f, "the replacement tag to finish entering");
+
+            _renderer.Render(screen, false);
+            var redrawn = Tag();
+            var redrawnFade = redrawn.GetComponent<CanvasGroup>();
+            Assert.AreEqual(1f, redrawnFade.alpha, "Redrawing the same move does not restart the animation.");
+            var restY = redrawn.anchoredPosition.y;
+            yield return PlayModeWait.Until(() => redrawnFade != null && redrawnFade.alpha < 1f, "the tag to begin fading out", 5f);
+            Assert.AreEqual(restY, redrawn.anchoredPosition.y, "The tag fades away in place.");
+            yield return PlayModeWait.Until(() => Tag() == null, "the faded tag to disappear", 1f);
+            Assert.That(Time.unscaledTime - replacedAt, Is.InRange(3.8f, 5f));
+
+            _renderer.Render(screen, false);
+            Assert.IsNull(Tag(), "A redraw does not bring back an expired tag.");
+        }
+
+        [UnityTest]
         public IEnumerator TheActingPlayersPod_HasNoTag_UntilTheyPlay([Values(false, true)] bool portrait)
         {
             yield return Open(5);
@@ -1966,7 +2008,7 @@ namespace StarCartel.Tests
             _renderer.ReduceMotion = true;
             var seats = Enumerable.Range(0, 5).Select(i => i == 0 ? SeatKind.HumanPlayer : SeatKind.AIPlayer).ToArray();
             yield return ShowTagged(Game.Create(5, 7UL), seats, Enumerable.Repeat(Difficulty.Normal, 5).ToArray(), null,
-                new[] { "BOUNTY → YOU", "PLANET · ORION", "VAULT +3◆", "WARP JUMP" }, active: new PlayerId(2));
+                new[] { Crystals.ToTmp("CHARGED YOU 5 Cr"), "PLACED ORION", Crystals.ToTmp("BANKED 3 Cr"), "DREW 2 CARDS" }, active: new PlayerId(2));
 
             Assert.IsNull(_renderer.CommPodOf(new PlayerId(2)).Find(ScreenRenderer.LastMoveTagName), "The acting player has not played yet.");
             foreach (var seat in new[] { 1, 3, 4 })

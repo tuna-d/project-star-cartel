@@ -46,8 +46,14 @@ namespace StarCartel.Interaction
         /// <summary>How many Double Taxes the amount already includes.</summary>
         public int DoubleTaxes { get; }
 
-        /// <summary>How many times the Tax is multiplied by the Double Taxes chosen: each one doubles it.</summary>
-        public int Multiplier => 1 << DoubleTaxes;
+        /// <summary>The final amount on the Star System strip, with a note for any Double Taxes already included.</summary>
+        public string AmountText => Crystals.Format(Tax) + (DoubleTaxes switch
+        {
+            0 => "",
+            1 => " (doubled)",
+            2 => " (doubled twice)",
+            _ => $" (doubled {DoubleTaxes} times)"
+        });
 
         public SystemTaxOffer(StarSystemId system, int tax, TaxPayers payers, int doubleTaxes = 0)
         {
@@ -892,15 +898,19 @@ namespace StarCartel.Interaction
         public bool IsActive => PlaysLeft != null;
 
         /// <summary>
-        /// The Last Move Tag of their latest move that has played on the screen ("BOUNTY → YOU", see <see cref="MovePhrasing"/>),
-        /// for the tag on their Comm Pod; null until they move, and again once their next turn starts.
+        /// The Last Move Tag of their latest resolved move ("CHARGED YOU 5◆", see <see cref="MovePhrasing"/>).
         /// </summary>
         public string LastMoveTag { get; }
 
+        /// <summary>The position of the event behind the tag, stable across redraws.</summary>
+        public int? LastMoveTagSequence { get; }
+
         public OpponentTable(PlayerId player, IReadOnlyList<FloorColumn> floor, int handSize, int vaultTotal,
-            IReadOnlyList<Card> vaultCards, int completeSystems, int? playsLeft, bool isNext, string lastMoveTag = null)
+            IReadOnlyList<Card> vaultCards, int completeSystems, int? playsLeft, bool isNext, string lastMoveTag = null,
+            int? lastMoveTagSequence = null)
         {
             LastMoveTag = lastMoveTag;
+            LastMoveTagSequence = lastMoveTagSequence;
             Player = player;
             Floor = floor;
             HandSize = handSize;

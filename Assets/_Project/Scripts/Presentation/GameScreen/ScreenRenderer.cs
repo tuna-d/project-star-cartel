@@ -318,6 +318,7 @@ namespace StarCartel.Presentation
         /// <param name="autoPlaying">Whether auto-play is on, which the badge shows.</param>
         public void Render(ScreenModel screen, bool autoPlaying)
         {
+            _visibleLastMoveTags.Clear();
             PreparePlayPicture(screen);
             if (screen.ShowsHandoffScreen || screen.Viewer != _viewer
                 || screen.PlayedPile != null) ClosePlayedPilePreview();
@@ -2412,10 +2413,7 @@ namespace StarCartel.Presentation
         {
             var who = offer.Payers == TaxPayers.EveryOpponent ? "each" : "from one opponent";
             var dim = ColorUtility.ToHtmlStringRGB(Tokens.Colors.TextMuted);
-            // Double Taxes chosen so far are already in the amount; the multiplier beside it says why it is larger.
-            var multiplier = offer.DoubleTaxes > 0
-                ? $" <color=#{ColorUtility.ToHtmlStringRGB(Tokens.Colors.Accent)}>×{offer.Multiplier}</color>" : "";
-            AddChoiceDetail(button, "Tax", $"{Crystals.Format(offer.Tax)}{multiplier} <color=#{dim}>{who}</color>", CardPalette.Crystal);
+            AddChoiceDetail(button, "Tax", $"{offer.AmountText} <color=#{dim}>{who}</color>", CardPalette.Crystal);
         }
 
         private void AddChoiceDetail(HoloButton button, string detailName, string text, Color colour)

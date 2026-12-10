@@ -53,9 +53,9 @@ namespace StarCartel.Tests
             CollectionAssert.IsEmpty(session.Screen.SummariesToPlay, "Played summaries are not offered again.");
         }
 
-        [TestCase(false, "Vault empty, ")]
-        [TestCase(true, "")]
-        public void PayingWithABankedActionCard_UsesItsCashValueInTheSummaryAndRecap(bool keepCash, string vaultNote)
+        [TestCase(false)]
+        [TestCase(true)]
+        public void PayingWithABankedActionCard_UsesItsCashValueInTheSummaryAndRecap(bool keepCash)
         {
             var game = GameWhere(new[] { OrbitalColony, Money2, Lyra }, new[] { Bounty });
             GameAssert.Accepted(game, new PlayToVault(P0, InHand(game, P0, OrbitalColony).InstanceId));
@@ -71,8 +71,9 @@ namespace StarCartel.Tests
             session.ClickCard(lyra);
             session.Confirm();
 
-            var payment = Crystals.ToTmp(vaultNote + "you paid 4 Cr and gave Lyra");
-            Assert.AreEqual(Crystals.ToTmp("Vex charged you 5 Cr (Bounty) · ") + payment + ".",
+            var payment = Crystals.ToTmp("you paid 4 Cr and gave Lyra");
+            var summaryNote = keepCash ? "" : "Vault empty, ";
+            Assert.AreEqual(Crystals.ToTmp("Vex charged you 5 Cr (Bounty) · ") + summaryNote + payment + ".",
                 session.Screen.SummariesToPlay.Single().Text);
             for (var i = 0; i < 30; i++)
             {
@@ -80,7 +81,8 @@ namespace StarCartel.Tests
                 else if (session.Screen.WaitingOnAI != null) session.StepAI();
                 else break;
             }
-            Assert.AreEqual("Vex · Bounty → you · " + payment,
+            var recapNote = keepCash ? "" : ", emptying your Vault";
+            Assert.AreEqual("Vex · Bounty → you · " + payment + recapNote,
                 session.Screen.TurnRecap.Lines.Single(line => line.Contains("Bounty")));
         }
 

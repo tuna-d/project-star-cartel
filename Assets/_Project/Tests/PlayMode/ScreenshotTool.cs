@@ -41,7 +41,7 @@ namespace StarCartel.Tests
             var owner = new PlayerId(1);
             var complete = CommPodScreenTests.WithLastMoveTags(
                 HotSeatSession.Start(CommPodScreenTests.OpponentsAtMatchPoint(5), openHands: true).Screen,
-                new[] { "PLACED PHOENIX", "SPY SATELLITE", "BOUNTY", "PLACED LYRA" });
+                new[] { "PLACED PHOENIX", "STOLE YOUR DRACO", Crystals.ToTmp("CHARGED YOU 5 Cr"), "PLACED LYRA" });
             void Completion()
             {
                 renderer.ReduceMotion = false;
@@ -1463,7 +1463,7 @@ namespace StarCartel.Tests
             Snap(layout, 1920, 1080, "screenshot-593-card-menu-landscape.png");
         }
 
-        /// <summary>#581: four Comm Pods with Last Move Tags, one of them acting (its turn has just started, so it has no tag yet).</summary>
+        /// <summary>Captures the verb-first Last Move Tags once they have entered, alongside a pod without a recent move.</summary>
         [UnityTest]
         public IEnumerator SavesTheLastMoveTags_OnFourCommPods_InLandscapeAndPortrait()
         {
@@ -1477,19 +1477,24 @@ namespace StarCartel.Tests
             var layout = Object.FindFirstObjectByType<DeviceLayout>();
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
             var seats = Enumerable.Range(0, 5).Select(i => i == 0 ? SeatKind.HumanPlayer : SeatKind.AIPlayer).ToArray();
-            var tags = new[] { "BOUNTY → YOU", "SPY SATELLITE → KORR", "TAX LEVY · DRACO", "SYSTEM INVASION → NYRA" };
+            var tags = new[] { "PLACED PEGASUS", Crystals.ToTmp("CHARGED YOU 5 Cr"), "DREW 2 CARDS", "STOLE KORR'S DRACO" };
+            var sequence = 0;
 
             void Redraw()
             {
                 renderer.OneCommPodAtATime = layout.Layout == ScreenLayout.Portrait;
                 var session = HotSeatSession.Start(CommPodScreenTests.OpponentsAtMatchPoint(5), names, openHands: true, seats: seats, difficulties: difficulties);
-                // Korr (seat 3) is acting: their turn has just started, so their pod carries no tag.
-                renderer.Render(CommPodScreenTests.WithLastMoveTags(session.Screen, tags, active: new PlayerId(3)), false);
+                renderer.Render(CommPodScreenTests.WithLastMoveTags(session.Screen, tags, active: new PlayerId(3), sequence: ++sequence), false);
             }
-            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-581-last-move-tags-landscape.png", Redraw,
-                ready: () => GameObject.Find("Turn banner") == null);
-            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-581-last-move-tags-portrait.png", Redraw,
-                ready: () => GameObject.Find("Turn banner") == null);
+            bool TagsAreVisible()
+            {
+                var tag = renderer.CommPodOf(new PlayerId(1)).Find(ScreenRenderer.LastMoveTagName);
+                return tag != null && tag.GetComponent<CanvasGroup>().alpha == 1f && GameObject.Find("Turn banner") == null;
+            }
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-610-last-move-tags-landscape.png", Redraw,
+                ready: TagsAreVisible);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-610-last-move-tags-portrait.png", Redraw,
+                ready: TagsAreVisible);
         }
 
         [UnityTest]
@@ -2003,6 +2008,52 @@ namespace StarCartel.Tests
                 view.Fill(0);
             });
             renderer.CloseLedger();
+        }
+
+        /// <summary>Captures the crowded portrait Payment Sheet at 130% Text Size, at both ends of the Planet grid.</summary>
+        [UnityTest]
+        public IEnumerator SavesThePaymentSheet_InPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            var previousTextSize = GameLaunch.Settings.TextSize;
+            try
+            {
+                GameLaunch.Settings.TextSize = TextSize.Percent130;
+                GameLaunch.ApplyTextSettings();
+                GameLaunch.Setup = new GameSetup(2, seed: 7UL);
+                yield return PlayModeWait.OpenGameScene();
+                Object.FindFirstObjectByType<GameScreen>().enabled = false;
+                var layout = Object.FindFirstObjectByType<DeviceLayout>();
+                var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+                var crowded = ValueStackScreenTests.CrowdedLandscape();
+                foreach (var (platform, dp, width, height) in new[]
+                {
+                    (DevicePlatform.Mobile, 360f, 720, 1280),
+                    (DevicePlatform.Desktop, 800f, 552, 900),
+                })
+                {
+                    var filename = $"screenshot-606-payment-sheet-{width}x{height}";
+                    yield return Prepare(layout, platform, dp, width, height);
+                    renderer.Render(crowded, false);
+                    var scroll = renderer.Sheet.PlanetGrid.GetComponentInChildren<ScrollRect>();
+                    Assert.IsNotNull(scroll, "The crowded Planet grid scrolls.");
+                    yield return PlayModeWait.Until(() => GameObject.Find("Turn banner") == null, "the turn banner to clear the Payment Sheet");
+                    scroll.verticalNormalizedPosition = 1f;
+                    yield return PlayModeWait.Until(() => Mathf.Approximately(scroll.verticalScrollbar.value, 1f), "the scrollbar to reach the top");
+                    Canvas.ForceUpdateCanvases();
+                    Snap(layout, width, height, filename + ".png");
+                    scroll.verticalNormalizedPosition = 0f;
+                    yield return PlayModeWait.Until(() => Mathf.Approximately(scroll.verticalScrollbar.value, 0f), "the scrollbar to reach the bottom");
+                    Canvas.ForceUpdateCanvases();
+                    Snap(layout, width, height, filename + "-scrolled.png");
+                }
+            }
+            finally
+            {
+                GameLaunch.Settings.TextSize = previousTextSize;
+                GameLaunch.ApplyTextSettings();
+            }
         }
 
         /// <summary>

@@ -129,9 +129,13 @@ namespace StarCartel.Tests
             Assert.AreSame(reason, renderer.Sheet.RaiseShieldsReason);
             var buttonBounds = GameAreas.LocalRect(sheet, (RectTransform)shields.transform);
             var reasonBounds = GameAreas.LocalRect(sheet, reason.rectTransform);
-            // The sheet's y axis points up: the reason lies over the button, in the footer, so the sheet's edge does not cut it off.
-            Assert.GreaterOrEqual(reasonBounds.yMin, buttonBounds.yMax - 0.5f, "The reason sits over Raise Shields.");
-            Assert.LessOrEqual(reasonBounds.yMax, sheet.rect.yMax + 0.5f, "The reason is inside the sheet.");
+            if (layout.Layout == ScreenLayout.Portrait)
+                Assert.LessOrEqual(reasonBounds.yMax, buttonBounds.yMin + 0.5f, "The reason sits under Raise Shields.");
+            else
+                Assert.GreaterOrEqual(reasonBounds.yMin, buttonBounds.yMax - 0.5f, "The reason sits over Raise Shields.");
+            var footer = GameAreas.LocalRect(sheet, renderer.Sheet.Footer);
+            Assert.LessOrEqual(reasonBounds.yMax, footer.yMax + 0.5f, "The reason is inside the footer.");
+            Assert.GreaterOrEqual(reasonBounds.yMin, footer.yMin - 0.5f, "The reason is inside the footer.");
         }
 
         [UnityTest]

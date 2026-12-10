@@ -177,8 +177,7 @@ namespace StarCartel.Tests
             {
                 Assert.AreEqual(singles[offer.System] * 2, offer.Tax);
                 var tax = TaxLine(Button(StarSystems.Get(offer.System).Name.ToUpperInvariant()));
-                StringAssert.StartsWith(Crystals.Format(offer.Tax), tax.text, "The button shows the doubled amount.");
-                StringAssert.Contains("×2", tax.text);
+                StringAssert.StartsWith($"{Crystals.Format(offer.Tax)} (doubled)", tax.text, "The button shows the final amount once.");
             }
             yield return ClickButton("DRACO");
             yield return ClickButton("VEX");

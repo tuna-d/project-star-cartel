@@ -182,7 +182,7 @@ namespace StarCartel.Interaction
         private readonly List<GameEvent>[] _seenEvents;
 
         /// <summary>The Last Move Tags of each player's played events, and how many events they were phrased from, so Refresh phrases again only when more have played.</summary>
-        private readonly (int Played, int Seen, IReadOnlyDictionary<PlayerId, string> Tags)[] _lastMoveTags;
+        private readonly (int Played, int Seen, IReadOnlyDictionary<PlayerId, (string Text, int Sequence)> Tags)[] _lastMoveTags;
 
         /// <summary>Whether each player closed the Turn Recap of their current turn, by a click, its × or their first play; reset when their next turn starts.</summary>
         private readonly bool[] _recapClosed;
@@ -389,7 +389,7 @@ namespace StarCartel.Interaction
             _autoSorts = new bool[game.PlayerCount];
             _moveLogs = Enumerable.Range(0, game.PlayerCount).Select(_ => new List<string>()).ToArray();
             _seenEvents = Enumerable.Range(0, game.PlayerCount).Select(_ => new List<GameEvent>()).ToArray();
-            _lastMoveTags = new (int, int, IReadOnlyDictionary<PlayerId, string>)[game.PlayerCount];
+            _lastMoveTags = new (int, int, IReadOnlyDictionary<PlayerId, (string, int)>)[game.PlayerCount];
             _recapClosed = new bool[game.PlayerCount];
             _turnRecaps = new (int, TurnRecap)[game.PlayerCount];
             _eventsToPlay = NoEvents;
@@ -1171,22 +1171,22 @@ namespace StarCartel.Interaction
         /// The Last Move Tag of each player as <paramref name="viewer"/> sees it, from the events that have played on their
         /// screen: the events still to play, the last ones of what they may see, join once they have played (as the Move Log does).
         /// </summary>
-        private IReadOnlyDictionary<PlayerId, string> LastMoveTagsFor(PlayerId viewer)
+        private IReadOnlyDictionary<PlayerId, (string Text, int Sequence)> LastMoveTagsFor(PlayerId viewer)
         {
             var seen = _seenEvents[viewer.Index];
             var played = Math.Max(0, seen.Count - _eventsToPlay.Count);
             var cached = _lastMoveTags[viewer.Index];
             if (cached.Tags != null && cached.Played == played && cached.Seen == seen.Count) return cached.Tags;
 
-            var tags = new MovePhrasing(Spectating ? (PlayerId?)null : viewer, _names).LastMoveTags(seen, played);
+            var tags = new MovePhrasing(Spectating ? (PlayerId?)null : viewer, _names).LastMoveTagsWithSequence(seen, played);
             _lastMoveTags[viewer.Index] = (played, seen.Count, tags);
             return tags;
         }
 
         /// <summary>
-        /// The Turn Recap of <paramref name="viewer"/>: the opponents' moves among the events that have played since the viewer's
+        /// The Turn Recap of <paramref name="viewer"/>: the opponents' moves and reshuffles that have played since the viewer's
         /// previous turn ended (or since the game started), once the viewer's turn has started and until they close it or
-        /// play. Null when none moved, with the Action Summary setting off, in the Spectator View and in a Tutorial Game.
+        /// play. Null when there are no entries, with the Action Summary setting off, in the Spectator View and in a Tutorial Game.
         /// </summary>
         private TurnRecap TurnRecapFor(PlayerId viewer)
         {
@@ -1204,7 +1204,7 @@ namespace StarCartel.Interaction
                 if (seen[i] is TurnEnded ended && ended.Player == viewer) since = i + 1;
             var slice = seen.Skip(since).Take(played - since).ToArray();
             var turnStarted = slice.OfType<TurnStarted>().Any(e => e.Player == viewer);
-            var recap = turnStarted ? TurnRecap.Of(new MovePhrasing(viewer, _names, _payments.IsTimedOut).MovesOf(slice), viewer) : null;
+            var recap = turnStarted ? TurnRecap.Of(new MovePhrasing(viewer, _names, _payments.IsTimedOut).RecapEntries(slice), viewer) : null;
             _turnRecaps[viewer.Index] = (played, recap);
             return recap;
         }
@@ -1399,9 +1399,8 @@ namespace StarCartel.Interaction
                     break;
                 case ActionType.GalacticGala:
                     // Like Bounty and the Tax Levies, it asks to confirm before it charges anyone.
-                    var gala = Crystals.Format(CoreInfo.GalacticGalaAmount);
-                    options.AddRange(actions.Select(p => new MenuEntry($"Charge every opponent {gala}",
-                        new[] { Target.Confirm(p, $"Charge every other player {gala}") })));
+                    var gala = $"Charge every opponent {Crystals.Format(CoreInfo.GalacticGalaAmount)}";
+                    options.AddRange(actions.Select(p => new MenuEntry(gala, new[] { Target.Confirm(p, gala) })));
                     break;
                 case ActionType.Bounty when actions.Count > 0:
                     var amount = Crystals.Format(CoreInfo.BountyAmount);
@@ -1982,20 +1981,24 @@ namespace StarCartel.Interaction
         /// <summary>
         /// Every opponent's Table in <paramref name="view"/>, in turn order from the player after its viewer.
         /// </summary>
-        private static IReadOnlyList<OpponentTable> OpponentTables(PlayerView view, IReadOnlyDictionary<PlayerId, string> lastMoveTags)
+        private static IReadOnlyList<OpponentTable> OpponentTables(PlayerView view,
+            IReadOnlyDictionary<PlayerId, (string Text, int Sequence)> lastMoveTags)
         {
             var count = view.Tables.Count;
             return Enumerable.Range(1, count - 1)
                 .Select(i => new PlayerId((view.Viewer.Index + i) % count))
-                .Select(player => new OpponentTable(player,
-                    FloorColumn.Of(view, player),
-                    view.OpponentHandSizes[player],
-                    view.VaultValue(player),
-                    view.Vaults[player].OrderByDescending(c => c.Definition.CashValue).ToArray(),
-                    view.CountedCompleteSystems(player).Count,
-                    player == view.ActivePlayer ? view.PlaysLeft : (int?)null,
-                    player == view.NextPlayer,
-                    lastMoveTags.TryGetValue(player, out var lastMoveTag) ? lastMoveTag : null))
+                .Select(player =>
+                {
+                    var hasTag = lastMoveTags.TryGetValue(player, out var tag);
+                    return new OpponentTable(player,
+                        FloorColumn.Of(view, player),
+                        view.OpponentHandSizes[player],
+                        view.VaultValue(player),
+                        view.Vaults[player].OrderByDescending(c => c.Definition.CashValue).ToArray(),
+                        view.CountedCompleteSystems(player).Count,
+                        player == view.ActivePlayer ? view.PlaysLeft : (int?)null,
+                        player == view.NextPlayer, tag.Text, hasTag ? tag.Sequence : (int?)null);
+                })
                 .ToArray();
         }
 
@@ -2613,7 +2616,7 @@ namespace StarCartel.Interaction
             public static Target ToUnassigned(Command command, string label) =>
                 new Target(null, null, null, command, label) { Unassigned = true };
 
-            /// <summary>The play to confirm as it stands, read as <paramref name="label"/>, such as "Charge every other player 2 Cr".</summary>
+            /// <summary>The play to confirm as it stands, read as <paramref name="label"/>, such as "Charge every opponent 2 Cr".</summary>
             public static Target Confirm(Command command, string label) => new Target(null, null, null, command, label);
 
             /// <summary>A player, the play read as <paramref name="label"/>, such as "Charge Player 2 5 Cr".</summary>
