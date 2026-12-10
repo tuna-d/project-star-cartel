@@ -17,6 +17,8 @@ namespace StarCartel.Tests
     [Explicit("Developer tool: saves landscape and portrait main menu screenshots under Logs; needs graphics.")]
     public class MenuScreenshotTool : PlayModeInputFixture
     {
+        private enum Page { Online, Reference, NewMission, Settings }
+
         [UnityTest]
         public IEnumerator SavesTheMenu_InLandscapeAndPortrait()
         {
@@ -33,17 +35,43 @@ namespace StarCartel.Tests
         [UnityTest]
         public IEnumerator SavesTheReferencePage_InA552By900Window()
         {
-            yield return Capture(552, 900, "menu-reference-552x900.png", referencePage: true);
+            yield return Capture(552, 900, "menu-reference-552x900.png", page: Page.Reference);
+        }
+
+        [UnityTest]
+        public IEnumerator SavesNewMissionAndSettingsPolish()
+        {
+            var settings = GameLaunch.Settings;
+            var previousSize = settings.TextSize;
+            var previousMotion = settings.ReduceMotion;
+            var previousMusic = settings.MusicVolume;
+            var previousSound = settings.SoundVolume;
+            try
+            {
+                settings.TextSize = TextSize.Percent130;
+                GameLaunch.ApplyTextSettings();
+                yield return Capture(1920, 1080, "menu-new-mission-130-landscape.png", 5, page: Page.NewMission);
+                yield return Capture(1080, 2340, "menu-new-mission-130-portrait.png", 5, page: Page.NewMission);
+                settings.MusicVolume = settings.SoundVolume = 47;
+                yield return Capture(1920, 1080, "menu-settings-47-landscape.png", page: Page.Settings);
+            }
+            finally
+            {
+                settings.TextSize = previousSize;
+                settings.ReduceMotion = previousMotion;
+                settings.MusicVolume = previousMusic;
+                settings.SoundVolume = previousSound;
+                GameLaunch.ApplyTextSettings();
+            }
         }
 
         private static IEnumerator Capture(int width, int height, string fileName, int players = 2, bool human = false,
-            bool referencePage = false)
+            Page page = Page.Online)
         {
             GameLaunch.Setup = null;
             GameLaunch.Settings.ReduceMotion = false;
-            SceneManager.LoadScene(GameLaunch.MainMenuScene);
-            yield return null;
-            yield return null;
+            yield return SceneManager.LoadSceneAsync(GameLaunch.MainMenuScene);
+            yield return PlayModeWait.Until(() => GameObject.Find("Seat 1") != null, "the main menu to draw");
             var canvas = Object.FindFirstObjectByType<MainMenuScreen>().GetComponent<Canvas>();
             canvas.renderMode = RenderMode.WorldSpace;
             var rect = (RectTransform)canvas.transform;
@@ -56,9 +84,12 @@ namespace StarCartel.Tests
             rect.position = Vector3.zero;
             Canvas.ForceUpdateCanvases();
             Object.FindFirstObjectByType<MainMenuScreen>().Rebuild();
-            yield return null;
             GameObject.Find("Crew seat " + players).GetComponent<Button>().onClick.Invoke();
-            yield return new WaitForSecondsRealtime(0.3f);
+            yield return PlayModeWait.Until(() =>
+            {
+                var lastSeat = GameObject.Find("Seat " + players);
+                return lastSeat != null && lastSeat.GetComponent<CanvasGroup>().alpha >= 1f;
+            }, "the selected crew to finish sliding in");
             if (human)
             {
                 GameObject.Find("Seat 2").transform.Find("Kind").GetComponent<Button>().onClick.Invoke();
@@ -70,7 +101,7 @@ namespace StarCartel.Tests
                 direction: 1, cartelLeads: true, baseY: 330f, rightSide: false, centerY: 560f, chaseHit: 3f, new[] { 3f, -3f });
             traffic.Show(fight, fight.Bursts[0].Time + 0.05f);
             yield return null;
-            if (referencePage)
+            if (page == Page.Reference)
             {
                 ButtonLabelled("HOW TO PLAY").onClick.Invoke();
                 yield return PlayModeWait.Until(() => ButtonLabelled("Reference") != null, "the How to Play tabs");
@@ -78,9 +109,15 @@ namespace StarCartel.Tests
                 yield return PlayModeWait.Until(() => GameObject.Find("How to Play").GetComponent<Image>()
                     .canvasRenderer.GetInheritedAlpha() == 1f, "How to Play to finish opening");
             }
-            else
+            else if (page == Page.Online)
             {
                 GameObject.Find("Online tab").GetComponent<Button>().onClick.Invoke();
+            }
+            else if (page == Page.Settings)
+            {
+                ButtonLabelled("SETTINGS").onClick.Invoke();
+                yield return PlayModeWait.Until(() => GameObject.Find("Settings").GetComponent<Image>()
+                    .canvasRenderer.GetInheritedAlpha() == 1f, "Settings to finish opening");
             }
             Canvas.ForceUpdateCanvases();
 
