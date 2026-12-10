@@ -65,6 +65,13 @@ namespace StarCartel.Interaction
         public int? OwedWhileWaiting(PlayerId payer) =>
             _current != null && _current.Open && _current.Waiting.Contains(payer) ? _current.Amount : (int?)null;
 
+        /// <summary>
+        /// What <paramref name="payer"/> owes the open demand when it asks them now, as of the last <see cref="Record"/>; null when no
+        /// demand is open or it asks someone else.
+        /// </summary>
+        public int? OwedWhenAsked(PlayerId payer) =>
+            _current != null && _current.Open && _current.Paying == payer ? (_owed.TryGetValue(payer, out var known) ? known : _current.Amount) : (int?)null;
+
         /// <summary>The payer the open demand asks now, as of the last <see cref="Record"/>; null when no demand is open or it asks none.</summary>
         public PlayerId? AskedNow => _current != null && _current.Open ? _current.Paying : null;
 

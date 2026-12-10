@@ -327,6 +327,25 @@ namespace StarCartel.Tests
             Assert.AreEqual(StarSystemId.Phoenix, move.System);
         }
 
+        [Test]
+        public void PaymentChoiceFor_AnyPlayer_OffersTheirPayableCards_AndNamesTheCardsOfTheirCompleteSystems()
+        {
+            var game = GameWhere(new[] { Money1 }, new[] { Lyra, Lyra, Draco, Money5 });
+            GameAssert.Accepted(game, new PlayToVault(P0, InHand(game, P0, Money1).InstanceId));
+            GameAssert.Accepted(game, new EndTurn(P0));
+            foreach (var planet in new[] { Lyra, Lyra })
+                GameAssert.Accepted(game, new PlacePlanet(P1, InHand(game, P1, planet).InstanceId, StarSystemId.Lyra));
+            GameAssert.Accepted(game, new PlacePlanet(P1, InHand(game, P1, Draco).InstanceId, StarSystemId.Draco));
+
+            var choice = game.PaymentChoiceFor(P1, 3);
+
+            Assert.AreEqual(3, choice.Amount);
+            CollectionAssert.AreEquivalent(game.PayableCards(P1).Select(c => c.InstanceId), choice.Cards.Select(c => c.InstanceId));
+            CollectionAssert.AreEquivalent(game.ViewFor(P1).Tables[P1].Where(g => g.System == StarSystemId.Lyra).SelectMany(g => g.Cards).Select(c => c.InstanceId),
+                choice.CompleteSystemCards.Select(c => c.InstanceId), "Only the Planets of the finished Lyra system: not the lone Draco.");
+            Assert.AreEqual(2, choice.CompleteSystemCards.Count);
+        }
+
         // --- the query agrees with Execute ---
 
         [Test]

@@ -259,9 +259,10 @@ namespace StarCartel.Interaction
 
         /// <summary>
         /// Whether an Action Summary on screen leaves now: a payment or a choice (the Shields Window, a discard, a received
-        /// Planet's placement) is open and asks the viewer, who has no room for the summary as well.
+        /// Planet's placement) is open and asks the viewer, who has no room for the summary as well. The Payment Sheet open before
+        /// GameCore asks the viewer to pay (<see cref="EarlyPayment"/>) is a payment open too.
         /// </summary>
-        public bool ClosesActionSummary => Panel != DecisionPanel.None;
+        public bool ClosesActionSummary => Panel != DecisionPanel.None || EarlyPayment != null;
 
         /// <summary>
         /// The Turn Recap the screen opens under the LOG pill once the Action Summary cards have played: what the opponents did

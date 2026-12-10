@@ -106,6 +106,32 @@ namespace StarCartel.Tests
             Assert.Greater(WorldRect(title.rectTransform).yMin, WorldRect(note.rectTransform).yMax);
         }
 
+        /// <summary>
+        /// A game over by Deck Exhaustion in which Nyra and Vex tie on 2 Complete Systems and Vex's larger Vault breaks the tie; its winner
+        /// screen's note is "Tied on 2 Complete Systems; Vex had the larger Vault".
+        /// </summary>
+        internal static ScreenModel TieBrokenByTheVault()
+        {
+            var ids = new[]
+            {
+                "planet.draco", "planet.phoenix", "planet.draco", "planet.phoenix", "planet.lyra", "planet.aquila",
+                "planet.lyra", "planet.aquila", "money.1", "planet.aquila", "money.1", "money.1", "money.5",
+            };
+            var deck = DeckFactory.CreateDeck();
+            var game = Game.Create(2, ids.Select(id => deck.First(card => card.Id == id)).ToArray(), new Pcg32(1));
+            while (game.Outcome == null)
+            {
+                var player = game.ActivePlayer;
+                var view = game.ViewFor(player);
+                var card = view.Hand.FirstOrDefault();
+                Command move = card == null || view.PlaysLeft == 0 ? new EndTurn(player)
+                    : card.Definition.IsPlanet ? new PlacePlanet(player, card.InstanceId, card.Definition.Systems[0])
+                    : new PlayToVault(player, card.InstanceId);
+                Assert.IsTrue(game.Execute(move).Accepted);
+            }
+            return HotSeatSession.Start(game, new[] { "Nyra", "Vex" }, openHands: true).Screen;
+        }
+
         // Stage the public renderer input, including the spec's six-card stress case.
         internal static ScreenModel FinishedGame(int players, int columnCards, bool tie)
         {
@@ -219,6 +245,40 @@ namespace StarCartel.Tests
                         Assert.LessOrEqual(heading.textInfo.lineCount, heading.text.Split(' ').Length, heading.text);
                     }
                 }
+            }
+            finally
+            {
+                GameLaunch.Settings.TextSize = before;
+                GameLaunch.ApplyTextSettings();
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator TheVaultTieBreakSubtitle_DoesNotTouchTheTitleAt130Percent_InLandscapeAndPortrait(
+            [Values(false, true)] bool portrait)
+        {
+            yield return Open();
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var before = GameLaunch.Settings.TextSize;
+            try
+            {
+                GameLaunch.Settings.TextSize = TextSize.Percent130;
+                GameLaunch.ApplyTextSettings();
+                UseWindow(portrait ? 552 : 1920, portrait ? 900 : 1080);
+                var screen = TieBrokenByTheVault();
+                Assert.AreEqual("Tied on 2 Complete Systems; Vex had the larger Vault", screen.WinnerScreen.Note);
+                var previous = _renderer.OverlayArea.Find("Winner");
+                _renderer.Render(screen, false);
+                yield return PlayModeWait.Until(() => previous == null && _renderer.OverlayArea.Find("Winner") != null,
+                    "the winner screen to render at 130% Text Size");
+                Canvas.ForceUpdateCanvases();
+                var winner = _renderer.OverlayArea.Find("Winner");
+
+                AssertTitleAndNoteFit(winner, "Title");
+                var title = WorldRect((RectTransform)winner.Find("Title"));
+                var note = WorldRect((RectTransform)winner.Find("Note"));
+                Assert.Greater(title.yMin - note.yMax, 0f, "The subtitle sits clear below the title, with a gap.");
+                Assert.AreEqual("Tied on 2 Complete Systems; Vex had the larger Vault", winner.Find("Note").GetComponent<TMP_Text>().text);
             }
             finally
             {

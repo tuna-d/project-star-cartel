@@ -77,9 +77,9 @@ namespace StarCartel.Interaction
             LastMoveTagsWithSequence(events, played).ToDictionary(pair => pair.Key, pair => pair.Value.Text);
 
         // The event position distinguishes consecutive moves with identical wording.
-        internal IReadOnlyDictionary<PlayerId, (string Text, int Sequence)> LastMoveTagsWithSequence(IEnumerable<GameEvent> events, int played)
+        internal IReadOnlyDictionary<PlayerId, SequencedTag> LastMoveTagsWithSequence(IEnumerable<GameEvent> events, int played)
         {
-            var tags = new Dictionary<PlayerId, (string, int)>();
+            var tags = new Dictionary<PlayerId, SequencedTag>();
             foreach (var segment in Segments(events))
             {
                 if (segment.Start >= played) break;
@@ -87,7 +87,7 @@ namespace StarCartel.Interaction
                 if (move == null) continue;
                 var offset = TagEventOffset(move);
                 if (offset < 0 || offset >= played - segment.Start) continue;
-                tags[move.Player] = (Phrase(move).Tag, segment.Start + offset);
+                tags[move.Player] = new SequencedTag(Phrase(move).Tag, segment.Start + offset);
             }
             return tags;
         }
@@ -495,5 +495,17 @@ namespace StarCartel.Interaction
             player == _viewer ? (tag ? "YOU" : "you") : tag ? Upper(Name(player)) : Name(player);
 
         private static string Upper(string text) => text.ToUpperInvariant();
+    }
+    /// <summary>A Last Move Tag's text and the position of the event it was phrased at, which tells consecutive moves with identical wording apart.</summary>
+    internal readonly struct SequencedTag
+    {
+        public string Text { get; }
+        public int Sequence { get; }
+
+        public SequencedTag(string text, int sequence)
+        {
+            Text = text;
+            Sequence = sequence;
+        }
     }
 }

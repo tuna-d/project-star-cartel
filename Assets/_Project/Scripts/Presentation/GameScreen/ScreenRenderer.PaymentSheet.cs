@@ -351,24 +351,15 @@ namespace StarCartel.Presentation
             }
         }
 
-        /// <summary>How the stacks lie in <paramref name="room"/>: the columns of cells, the cell size and the card scale of every pile.</summary>
+        /// <summary>How the stacks lie in <paramref name="room"/> in landscape: one column of cells, the cell size and the card scale of every pile.</summary>
         private static (int Columns, float CellWidth, float CellHeight, float Scale) FitStacks(IReadOnlyList<VaultStack> stacks, Vector2 room,
             float labelRoom)
         {
             var most = stacks.Max(s => s.Count);
-            var maxColumns = Mathf.Min(2, stacks.Count);
-            var best = (Columns: 1, CellWidth: room.x, CellHeight: room.y, Scale: 0f);
-            for (var columns = 1; columns <= maxColumns; columns++)
-            {
-                var rows = (stacks.Count + columns - 1) / columns;
-                var cellWidth = (room.x - (columns - 1) * SheetGap) / columns;
-                var cellHeight = (room.y - (rows - 1) * SheetGap / 2f) / rows;
-                var byHeight = (cellHeight - labelRoom) / (CardHeight * (1f + SheetStackLift));
-                var byWidth = cellWidth / (CardWidth * (1f + (most - 1) * SheetPileStep));
-                var scale = Mathf.Min(SheetStackMaxScale, byHeight, byWidth);
-                if (scale > best.Scale * 1.05f) best = (columns, cellWidth, cellHeight, scale);
-            }
-            return (best.Columns, best.CellWidth, best.CellHeight, Mathf.Max(0.12f, best.Scale));
+            var cellHeight = (room.y - (stacks.Count - 1) * SheetGap / 2f) / stacks.Count;
+            var byHeight = (cellHeight - labelRoom) / (CardHeight * (1f + SheetStackLift));
+            var byWidth = room.x / (CardWidth * (1f + (most - 1) * SheetPileStep));
+            return (1, room.x, cellHeight, Mathf.Max(0.12f, Mathf.Min(SheetStackMaxScale, byHeight, byWidth)));
         }
 
         /// <summary>The Planet Groups and the Unassigned Rogue Planets in a grid, each column under its Group Header; it scrolls when it cannot fit readably.</summary>
@@ -563,7 +554,8 @@ namespace StarCartel.Presentation
         /// </summary>
         private RectTransform ShowCantPay(RectTransform column, RectTransform card, Card data, float scale)
         {
-            const float height = 36f, width = 124f, inset = 4f;
+            // A card overlay: its words keep their size at any Text Size, as card faces do, and the pill is as large as they are.
+            const float inset = 4f, paddingX = 14f, paddingY = 6f;
             var id = data.InstanceId;
             var origin = card.anchoredPosition;
             var top = -origin.y;
@@ -571,12 +563,15 @@ namespace StarCartel.Presentation
             pill.pixelsPerUnitMultiplier = Tokens.Radius.Control;
             pill.raycastTarget = false;
             Highlight(pill.gameObject, 2f, Tokens.Colors.TextMuted);
+            var text = Ui.Text("Cant pay text", pill.transform, boldFont, Tokens.Type.Body, Tokens.Colors.Text, TextAlignmentOptions.Center, "CAN'T PAY");
+            text.raycastTarget = false;
+            text.overflowMode = TextOverflowModes.Overflow;
+            var preferred = text.GetPreferredValues(text.text);
+            var width = Mathf.Min(CardWidth - 2f * inset, Mathf.Ceil(preferred.x) + 2f * paddingX);
+            var height = Mathf.Min(CardView.PlateOnTopReveal - 2f * inset, Mathf.Ceil(preferred.y) + 2f * paddingY);
             Ui.Place(pill.rectTransform, origin.x + (CardWidth - width - inset) * scale,
                 top + (CardView.PlateOnTopReveal - height - inset) * scale, width, height);
             pill.rectTransform.localScale = new Vector3(scale, scale, 1f);
-            var text = Ui.Text("Cant pay text", pill.transform, boldFont, 24f, Tokens.Colors.Text, TextAlignmentOptions.Center, "CAN'T PAY");
-            text.raycastTarget = false;
-            text.overflowMode = TextOverflowModes.Overflow;
             Ui.Stretch(text.rectTransform);
             Ui.CentrePillText(text, pill.rectTransform);
             return pill.rectTransform;

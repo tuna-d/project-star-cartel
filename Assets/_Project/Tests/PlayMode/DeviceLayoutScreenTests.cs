@@ -743,23 +743,34 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator SevenPortraitHandCards_DoNotShrinkAsTheWindowWidens()
+        public IEnumerator SevenPortraitHandCards_DoNotShrinkAsTheWindowWidens([Values(TextSize.Percent100, TextSize.Percent130)] TextSize textSize)
         {
-            yield return Open();
-            var session = HotSeatSession.Start(Game.Create(2, DeckFactory.CreateDeck(), new Pcg32(7)), openHands: true);
-            session.PlaybackFinished();
-            Assert.AreEqual(7, session.Screen.Hand.Count);
-            var widths = new List<float>();
-            foreach (var width in new[] { 483, 552 })
+            var previous = GameLaunch.Settings.TextSize;
+            try
             {
-                yield return SimulateDevice(DevicePlatform.Desktop, width, width, 900, new Rect(0f, 0f, width, 900f));
-                _renderer.Render(session.Screen, false);
-                Canvas.ForceUpdateCanvases();
-                var card = _renderer.HandOf(session.Screen.Viewer).GetComponentsInChildren<CardView>().First();
-                widths.Add(LocalBounds((RectTransform)card.transform, _layout.SafeArea).width * width / 720f);
+                GameLaunch.Settings.TextSize = textSize;
+                GameLaunch.ApplyTextSettings();
+                yield return Open();
+                var session = HotSeatSession.Start(Game.Create(2, DeckFactory.CreateDeck(), new Pcg32(7)), openHands: true);
+                session.PlaybackFinished();
+                Assert.AreEqual(7, session.Screen.Hand.Count);
+                var widths = new List<float>();
+                foreach (var width in new[] { 483, 552 })
+                {
+                    yield return SimulateDevice(DevicePlatform.Desktop, width, width, 900, new Rect(0f, 0f, width, 900f));
+                    _renderer.Render(session.Screen, false);
+                    Canvas.ForceUpdateCanvases();
+                    var card = _renderer.HandOf(session.Screen.Viewer).GetComponentsInChildren<CardView>().First();
+                    widths.Add(LocalBounds((RectTransform)card.transform, _layout.SafeArea).width * width / 720f);
+                }
+                Assert.GreaterOrEqual(widths[0], 94f, $"The narrow window keeps its seven-card hand readable at {textSize}.");
+                Assert.GreaterOrEqual(widths[1], widths[0] - 0.5f, $"The wider window's hand cards are no smaller at {textSize}.");
             }
-            Assert.GreaterOrEqual(widths[0], 94f, "The narrow window keeps its seven-card hand readable.");
-            Assert.GreaterOrEqual(widths[1], widths[0] - 0.5f);
+            finally
+            {
+                GameLaunch.Settings.TextSize = previous;
+                GameLaunch.ApplyTextSettings();
+            }
         }
 
         internal static HotSeatSession ConfirmingACrowdedPlanetSwap()

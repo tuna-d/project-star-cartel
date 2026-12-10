@@ -66,7 +66,7 @@ namespace StarCartel.Interaction
 
         /// <summary>
         /// One small line on the other payers, such as "Nyra ✓ paid 4◆ · Korr deciding…", ending "you are the last" once every other
-        /// payer has answered; null when the viewer is the only payer.
+        /// payer has answered, which is all it says when the viewer is the only payer.
         /// </summary>
         public string OthersLine { get; }
 
@@ -191,8 +191,8 @@ namespace StarCartel.Interaction
         private static string OthersLineOf(ScreenModel screen, PaymentLedger ledger)
         {
             var others = ledger.Rows.Where(r => r.Payer != screen.Viewer).ToArray();
-            if (others.Length == 0) return null;
             var parts = others.Select(r => PartOf(screen.NameOf(r.Payer), r)).ToList();
+            // With no other payer left to wait for (none ahead of the viewer, or every one has answered), they are the last.
             if (others.All(r => r.State == PayerState.Paid || r.State == PayerState.Shielded)) parts.Add("you are the last");
             return string.Join(" · ", parts);
         }
