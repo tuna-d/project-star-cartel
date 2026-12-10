@@ -149,7 +149,7 @@ The result of a Deck Exhaustion in which several players share the most Complete
 _Avoid_: Draw (that is drawing cards), stalemate
 
 **Game Summary**:
-The numbers a finished game is remembered by, one row per player: turns played, Crystals collected (from Tax Levies, Bounty and Galactic Gala), Planets taken from opponents (by Spy Satellite, Planet Swap and System Invasion; a Planet Swap counts only for the player who played it, and a System Invasion counts every Planet of the taken Complete System, Rogue Planets included) and actions blocked with Raise Shields. Shown on the winner screen with the winner's row standing out.
+The numbers a finished game is remembered by, one row per player: turns played, Crystals collected (from Tax Levies, Bounty and Galactic Gala), Planets taken from opponents (by Spy Satellite, Planet Swap and System Invasion; a Planet Swap counts only for the player who played it, and a System Invasion counts every Planet of the taken Complete System, Rogue Planets included) and actions blocked with Raise Shields, then the Complete Systems held and the Vault at the end. Shown on the winner screen with the winner's row standing out; when a tie on Complete Systems was broken by the Vault, the screen says so.
 _Avoid_: Stats, scoreboard, match report
 
 ## Hidden information
@@ -205,11 +205,11 @@ A setting, off by default: while it is on, the screen leaves out its shakes, fla
 _Avoid_: Disable animations, low effects, screen shake toggle
 
 **Turn Timer**:
-A per-game choice made when the game is set up: Off (the default), 60, 90 or 120 seconds for each Human Player's turn. When it runs out the turn ends as if the player had ended it, and a discard still owed gets the same time again, after which the rightmost excess cards go. A payment owed on another player's turn gets half the time, after which the Auto-Pick payment is made. AI Players have no Turn Timer, and it stands still while the Pause menu is open or a Handoff Screen waits.
+A per-game choice made when the game is set up: Off (the default), 60, 90 or 120 seconds for each Human Player's turn. When it runs out the turn ends as if the player had ended it, and a discard still owed gets the same time again, after which the rightmost excess cards go. A payment owed on another player's turn gets half the time, counted from when the Payment Sheet opens until Pay, after which the Auto-Pick payment is made; a Shields Window gets half the time too, after which the action goes through. AI Players have no Turn Timer, and it stands still while the Pause menu is open or a Handoff Screen waits.
 _Avoid_: Clock, time limit, chess clock
 
 **Shields Window**:
-The eight seconds a Human Player gets to raise shields against an action that demands no payment (Spy Satellite, Planet Swap, System Invasion) before it goes through; they may also let it through at once. Against an action that demands a payment, raising shields is offered beside the payment instead, and paying lets the action through. Every Human Player targeted is asked, holding Raise Shields or not, for the same time, so the question never tells anyone what is in their hand; without Raise Shields the button is there but dimmed, with "Not in hand" under it. The window opens centred on the screen and shows who the action comes from, the action, what it is aimed at and a countdown ring with the seconds left. The one exception is a payer with nothing to pay: everyone can see that, so no player, Human or AI, is asked, and the payment simply goes through as nothing.
+The time a Human Player gets to raise shields against an action that demands no payment (Spy Satellite, Planet Swap, System Invasion) before it goes through; they may also let it through at once. Against an action that demands a payment, raising shields is offered on the Payment Sheet instead, and paying lets the action through. Every Human Player targeted is asked, holding Raise Shields or not, so the question never tells anyone what is in their hand; without Raise Shields the button is there but dimmed, with "Not in hand" under it. The move is shown on the table itself: the rest of the screen dims, the Planets it would take glow red where they lie, the Planets it would give glow teal where they lie, arrows show which way each would go, and the played card shows beside the acting player's Comm Pod. The decision sits in a bar above the hand: who acts, the action, what it would do ("Your Centaurus ⇄ Vex's Lyra"), Raise Shields and Let it through. Every later link of the Shield Chain keeps the same view; only the bar's words change. With the Turn Timer off it waits for an answer; with it on, it lasts half the Turn Timer, counted only while it is shown. The one exception is a payer with nothing to pay: everyone can see that, so no player, Human or AI, is asked, and the payment simply goes through as nothing.
 _Avoid_: Accept prompt, shield question, reaction window
 
 **Pause menu**:
@@ -229,31 +229,39 @@ A toggle on the game screen, off at the start of every game: while it is on, the
 _Avoid_: Auto-arrange, sort button
 
 **Drop Zone**:
-A place on the game screen where a dragged card can be let go to act on it: the Vault, the Table, one of its Planet Groups or its Unassigned Rogue Planet, the Played Pile, the viewer's row of an open Payment Ledger. While a card is held, the Drop Zones it can go to light up, and over one the card shrinks and says what letting it go there does; letting it go on one does what choosing that play by clicking would do, and anywhere else it returns to where it came from. Dropping it back inside the hand only changes the Hand order.
+A place on the game screen where a dragged card can be let go to act on it: the Vault, the Table, one of its Planet Groups or its Unassigned Rogue Planet, the Played Pile, an open Payment Sheet. While a card is held, the Drop Zones it can go to light up, and over one the card shrinks and says what letting it go there does; letting it go on one does what choosing that play by clicking would do, and anywhere else it returns to where it came from. Dropping it back inside the hand only changes the Hand order.
 _Avoid_: Target area, slot, drop target
 
 **Holo Floor**:
-The dark glass floor in the middle of the game screen where the viewer's own Table lies face up: each Planet Group is a column of its cards, in the order they were started, under its Star System, how many Planets it holds of how many and, beneath those, its current Tax, Add-ons included, with a faint outline for each missing Planet; their Unassigned Rogue Planets lie together at the end. Any empty part of it is the Drop Zone that starts a new Planet Group: while a Planet is held the whole floor lights up, and the Planet Groups it fits light up too.
+The dark glass floor in the middle of the game screen where the viewer's own Table lies face up: each Planet Group is a column of its cards, in the order they were started, under its Group Header, with a faint outline for each missing Planet; their Unassigned Rogue Planets lie together at the end. Any empty part of it is the Drop Zone that starts a new Planet Group: while a Planet is held the whole floor lights up, and the Planet Groups it fits light up too.
 _Avoid_: Orbit Rail, orbit map, board, mat, slots
 
+**Group Header**:
+The header over a Planet Group wherever its cards are shown full size (the Holo Floor, the Payment Sheet, an opponent's Table): a row of pips, one per Planet its Star System needs, filled for each Planet held, and under them a TAX pill with its current Tax, Add-ons included, both centred over the column and the same size for every group. It does not name the Star System; the cards' colour and name plates do. A Complete System's pips glow. The small Holo Floor on a Comm Pod keeps a plain count ("1/3") instead.
+_Avoid_: Group label, system title, set header
+
 **Comm Pod**:
-The badge at the top of the game screen that stands for one opponent: their name, their avatar, whose three ring segments light up one per Complete System, their hand size, their Vault value, a small Holo Floor of their Planet Groups, each with its Tax, and the Last Move Tag of their latest move. Opening it shows that player's Table and Vault card by card in a drawer, which a click on empty space or Esc closes, and which folds away while a choice asks for the viewer's own cards.
+The badge at the top of the game screen that stands for one opponent: their name, their avatar, whose three ring segments light up one per Complete System, their hand size, their Vault value, a small Holo Floor of their Planet Groups, each with its Tax, and, for a few seconds after each of their moves, its Last Move Tag. Opening it shows that player's Table and Vault card by card in a drawer, which a click on empty space or Esc closes, and which folds away while a choice asks for the viewer's own cards.
 _Avoid_: Player Orb, opponent panel, avatar, portrait
 
 **Payment Ledger**:
-The glass panel at the top of the game screen that shows a Tax Levy, Bounty or Galactic Gala being paid: the played card and one row per payer with the cards they gave and, until they have paid, what they owe, then what they paid. On the viewer's turn to pay, their row holds the cards chosen so far, "Selected x / owes y", Undo, Auto-Pick, Raise Shields and Pay, and the viewer's whole Table is laid out under it in two rows: the Vault as Value Stacks on top, the Planet Groups and Unassigned Rogue Planets below, each card with its value; a card covered by others there shows whole when hovered, the cards in front of it making room; a card chosen to pay with lifts out of that layout, and choosing it again takes it back. Meanwhile their hand waits below the screen behind a HAND button that raises it over the Table; only a card playable right then, such as Raise Shields, can be played from it. It stays open until every payer has paid.
+The glass panel at the top of the game screen that shows a Tax Levy, Bounty or Galactic Gala being paid: the played card and one row per payer with the cards they gave and, until they have paid, what they owe, then what they paid. It stays open until every payer has paid. A viewer who owes pays on the Payment Sheet, which covers it until they have paid; afterwards the Ledger shows the rest of the payments at its full size.
 _Avoid_: Payment panel, payment box, bill, invoice
 
+**Payment Sheet**:
+The full-screen sheet a viewer pays on, opened over the dimmed game as soon as a Tax Levy, Bounty or Galactic Gala is played against them, before the payers ahead of them have paid. Its header says who charges what and why ("Vex charges you 8◆ · Tax Levy · Aquila · Double Tax") with a short line on the other payers ("Nyra ✓ paid 4◆ · you are the last"); under it lie the viewer's Vault as Value Stacks and their Planet Groups and Unassigned Rogue Planets, each card with its value; a footer holds what is picked against what is owed ("8 / 8◆") with its bar and any overpay, Undo, Auto-Pick, Raise Shields, HAND and Pay. A picked card glows where it lies, and picking it again puts it back. HAND raises the hand over the sheet; only a card playable right then, such as Raise Shields, can be played from it. Pay before the payers ahead have paid locks the payment in ("Ready · waiting for Nyra") and it is made when the viewer's turn to pay comes; Undo unlocks it. In hot-seat each Human payer gets their sheet in turn, after their Handoff Screen. It closes once the viewer has paid. In portrait the same parts stack: header, Vault row, Planet Groups in a grid that scrolls, footer.
+_Avoid_: Payment tray, pay screen, bill, payment panel
+
 **Auto-Pick**:
-The button in the viewer's Payment Ledger row that replaces the cards chosen so far with the payment that settles the debt with the least overpay, from the Vault first: while the Vault alone covers the debt it gives no Planet, choosing the smallest covering Vault total and then the fewest cards; when the Vault is short it gives the whole Vault and the cheapest Planets that cover the rest, taking a Planet of a Complete System only when the Planets outside Complete Systems fall short, even if that overpays; when the Table is worth less than the debt, everything. It does not pay; the viewer can still change the choice before Pay. A Turn Timer that runs out during a payment makes this payment.
+The button on the Payment Sheet that replaces the cards chosen so far with the payment that settles the debt with the least overpay, from the Vault first: while the Vault alone covers the debt it gives no Planet, choosing the smallest covering Vault total and then the fewest cards; when the Vault is short it gives the whole Vault and the cheapest Planets that cover the rest, taking a Planet of a Complete System only when the Planets outside Complete Systems fall short, even if that overpays; when the Table is worth less than the debt, everything. It does not pay; the viewer can still change the choice before Pay. A Turn Timer that runs out during a payment makes this payment.
 _Avoid_: Auto-pay, quick pay, best pay
 
 **Value Stack**:
-One pile of the viewer's Vault cards of one Cash Value, laid out while they pay, labelled with the value and how many there are ("2◆ ×4") and how many are picked. The Vault shows as at most six of them, highest value first, however many cards it holds. A click on a stack picks its top card; a click on a picked card puts it back.
+One pile of the viewer's Vault cards of one Cash Value, laid out on the Payment Sheet, labelled over its own pile with the value and how many there are ("2◆ ×4"); picked cards glow. The Vault shows as at most six of them, highest value first, however many cards it holds. A click on a stack picks its top card; a click on a picked card puts it back.
 _Avoid_: Money pile, denomination, chip
 
 **Vault Shelf**:
-The row the viewer's Vault cards slide out onto, under the Vault icon, when the viewer opens their Vault to look at it; it folds back when closed. Not used for paying: during a payment the Vault cards are laid out with the Table under the Payment Ledger.
+The row the viewer's Vault cards slide out onto, under the Vault icon, when the viewer opens their Vault to look at it; it folds back when closed. Not used for paying: during a payment the Vault cards are laid out on the Payment Sheet.
 _Avoid_: Vault fan, Vault drawer, rack
 
 **Sky Traffic**:
@@ -277,7 +285,7 @@ A short hint shown once, the first time something happens to a Human Player in a
 _Avoid_: Hint, tooltip, contextual help
 
 **Action Summary**:
-The card that slides in from the right, under the LOG pill, when an action against the viewer has resolved: the avatar of the player who acted, one line saying what happened, a line with what it changed before and after ("Your Vault 7◆ → 2◆", "Your Andromeda 3/3 → 2/3 · Vex's 1/3 → 2/3"), the cards that changed hands and VIEW IN LOG, which opens the Move Log at that entry. It holds for a few seconds and slides out. Its own setting, Action Summary, on by default, turns it off, together with the Turn Recap; then what happened is in the Move Log only.
+The card that slides in from the right, under the LOG pill, when an action against the viewer has resolved: the avatar of the player who acted, one line saying what happened, a line with what it changed before and after ("Your Vault 7◆ → 2◆", "Your Andromeda 3/3 → 2/3 · Vex's 1/3 → 2/3"), the cards that changed hands and VIEW IN LOG, which opens the Move Log at that entry. It holds for a few seconds and slides out, or at once when a payment or a choice opens. Its own setting, Action Summary, on by default, turns it off, together with the Turn Recap; then what happened is in the Move Log only.
 _Avoid_: Log window, toast, notification, summary card
 
 **Turn Recap**:
@@ -285,7 +293,7 @@ The panel titled "SINCE YOUR TURN" that opens under the LOG pill when a Human Pl
 _Avoid_: Recap screen, catch-up, digest, since-last-turn
 
 **Last Move Tag**:
-The small tag on the bottom edge of a Comm Pod naming that player's latest move: the card and its target ("BOUNTY → YOU", "SPY SATELLITE → KORR") or, without a target, what it did ("PLANET · ORION", "VAULT +3◆", "WARP JUMP", "TAX LEVY · DRACO"). It stays until that player's next turn starts, so the acting player's tag is empty until they play.
+The short message that slides up from under a Comm Pod when that player's move has resolved and says, verb first, what they did ("PLACED PEGASUS", "CHARGED CENTAURUS TAX", "BANKED 3◆", "STOLE YOUR DRACO"). It fades after about four seconds, and the same player's next move replaces it; under Reduce Motion it fades in and out without sliding. What happened stays in the Turn Recap and the Move Log.
 _Avoid_: Last action label, status chip, activity badge
 
 ## Hot-seat play
