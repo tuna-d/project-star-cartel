@@ -119,7 +119,7 @@ namespace StarCartel.Tests
                 var hand = _renderer.HandOf(_renderer.Viewer);
                 var handTop = hand.GetComponentsInChildren<CardView>().Max(c => LocalBounds((RectTransform)c.transform, _layout.SafeArea).yMax);
                 handTop = Mathf.Max(handTop, LocalBounds((RectTransform)hand.Find("Hand pip strip"), _layout.SafeArea).yMax);
-                var chips = _renderer.FloorColumns.Select(c => c.Find("Tax")).Where(t => t != null).Cast<RectTransform>().ToArray();
+                var chips = _renderer.FloorColumns.Select(c => c.Find("Group Header/Tax")).OfType<RectTransform>().ToArray();
                 Assert.IsNotEmpty(chips);
                 foreach (var chip in chips)
                 {
