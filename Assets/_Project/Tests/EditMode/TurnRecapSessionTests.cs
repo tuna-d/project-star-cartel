@@ -360,7 +360,7 @@ namespace StarCartel.Tests
 
             CollectionAssert.AreEqual(new[] { "Vex · placed a Rogue Planet, unassigned", "Vex · placed Aquila",
                 "Vex · placed a Rogue Planet in Aquila" }, session.Screen.TurnRecap.Lines);
-            Assert.AreEqual("ROGUE PLANET · AQUILA", session.Screen.Opponents.Single().LastMoveTag);
+            Assert.AreEqual("PLACED A ROGUE PLANET IN AQUILA", session.Screen.Opponents.Single().LastMoveTag);
         }
 
         [Test]

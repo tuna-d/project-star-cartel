@@ -898,15 +898,19 @@ namespace StarCartel.Interaction
         public bool IsActive => PlaysLeft != null;
 
         /// <summary>
-        /// The Last Move Tag of their latest move that has played on the screen ("BOUNTY → YOU", see <see cref="MovePhrasing"/>),
-        /// for the tag on their Comm Pod; null until they move, and again once their next turn starts.
+        /// The Last Move Tag of their latest resolved move ("CHARGED YOU 5◆", see <see cref="MovePhrasing"/>).
         /// </summary>
         public string LastMoveTag { get; }
 
+        /// <summary>The position of the event behind the tag, stable across redraws.</summary>
+        public int? LastMoveTagSequence { get; }
+
         public OpponentTable(PlayerId player, IReadOnlyList<FloorColumn> floor, int handSize, int vaultTotal,
-            IReadOnlyList<Card> vaultCards, int completeSystems, int? playsLeft, bool isNext, string lastMoveTag = null)
+            IReadOnlyList<Card> vaultCards, int completeSystems, int? playsLeft, bool isNext, string lastMoveTag = null,
+            int? lastMoveTagSequence = null)
         {
             LastMoveTag = lastMoveTag;
+            LastMoveTagSequence = lastMoveTagSequence;
             Player = player;
             Floor = floor;
             HandSize = handSize;

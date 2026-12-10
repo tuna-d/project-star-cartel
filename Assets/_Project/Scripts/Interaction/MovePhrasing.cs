@@ -8,7 +8,7 @@ namespace StarCartel.Interaction
     /// <summary>
     /// The one place that turns a move into text for the viewer, in three forms:
     /// <list type="bullet">
-    /// <item><description><see cref="PhrasedMove.Tag"/>, the Last Move Tag on a Comm Pod: "BOUNTY → YOU", "PLANET · ORION", "VAULT +3◆".</description></item>
+    /// <item><description><see cref="PhrasedMove.Tag"/>, the Last Move Tag on a Comm Pod: "CHARGED YOU 5◆", "PLACED ORION", "BANKED 3◆".</description></item>
     /// <item><description><see cref="PhrasedMove.RecapLine"/>, a line of the Turn Recap: "Vex · Bounty → you · you paid 3◆", "Nyra · placed Orion".</description></item>
     /// <item><description><see cref="BeforeAfter"/>, the Action Summary's line of what an action against the viewer changed: "Your Vault 7◆ → 2◆".</description></item>
     /// </list>
@@ -50,7 +50,7 @@ namespace StarCartel.Interaction
         /// Recap line. A player's own moves are included; the Turn Recap leaves the viewer's out by <see cref="PhrasedMove.Player"/>.
         /// </summary>
         public IReadOnlyList<PhrasedMove> MovesOf(IEnumerable<GameEvent> events) =>
-            Segments(events).Where(s => s.Move != null).Select(s => Phrase(s.Move)).ToArray();
+            Segments(events).Select(s => Phrase(s.Move)).ToArray();
 
         /// <summary>The moves and reshuffles to consider for the Turn Recap, in event order.</summary>
         internal IEnumerable<PhrasedMove> RecapEntries(IEnumerable<GameEvent> events)
@@ -65,26 +65,47 @@ namespace StarCartel.Interaction
         }
 
         /// <summary>
-        /// The Last Move Tag each player shows after <paramref name="events"/>: that of their latest move, until their next turn
-        /// starts. A player without an entry has not moved since their turn started.
+        /// The Last Move Tag each player shows after <paramref name="events"/>: that of their latest resolved move.
         /// </summary>
         public IReadOnlyDictionary<PlayerId, string> LastMoveTags(IEnumerable<GameEvent> events) => LastMoveTags(events, int.MaxValue);
 
         /// <summary>
         /// The Last Move Tags after the first <paramref name="played"/> of <paramref name="events"/> have played on the screen. A move
-        /// that has played shows the target its whole move put to it, even when the events that carry the target (the answer) are among
-        /// those still to play: the target was chosen when the card was played.
+        /// that transfers a Planet or a System waits for the transfer or cancellation to play. A charge describes the demand as played.
         /// </summary>
-        public IReadOnlyDictionary<PlayerId, string> LastMoveTags(IEnumerable<GameEvent> events, int played)
+        public IReadOnlyDictionary<PlayerId, string> LastMoveTags(IEnumerable<GameEvent> events, int played) =>
+            LastMoveTagsWithSequence(events, played).ToDictionary(pair => pair.Key, pair => pair.Value.Text);
+
+        // The event position distinguishes consecutive moves with identical wording.
+        internal IReadOnlyDictionary<PlayerId, (string Text, int Sequence)> LastMoveTagsWithSequence(IEnumerable<GameEvent> events, int played)
         {
-            var tags = new Dictionary<PlayerId, string>();
+            var tags = new Dictionary<PlayerId, (string, int)>();
             foreach (var segment in Segments(events))
             {
                 if (segment.Start >= played) break;
-                if (segment.Move != null) tags[segment.Move.Player] = Phrase(segment.Move).Tag;
-                else if (segment.TurnStarted is PlayerId player) tags.Remove(player);
+                var move = segment.Move;
+                if (move == null) continue;
+                var offset = TagEventOffset(move);
+                if (offset < 0 || offset >= played - segment.Start) continue;
+                tags[move.Player] = (Phrase(move).Tag, segment.Start + offset);
             }
             return tags;
+        }
+
+        private static int TagEventOffset(Move move)
+        {
+            if (!(move.Events[0] is ActionPlayed action)) return 0;
+            switch (action.Card.Definition.ActionType)
+            {
+                case ActionType.SpySatellite:
+                case ActionType.PlanetSwap:
+                case ActionType.SystemInvasion:
+                    return move.Events.FindIndex(e => e is PlanetStolen || e is PlanetsSwapped || e is SystemInvaded || e is ActionCancelled);
+                case ActionType.WarpJump:
+                    return Math.Max(0, move.Events.FindIndex(e => e is CardsDrawn));
+                default:
+                    return 0;
+            }
         }
 
         /// <summary>
@@ -148,20 +169,18 @@ namespace StarCartel.Interaction
             public readonly List<GameEvent> Events = new List<GameEvent>();
         }
 
-        /// <summary>A move, a reshuffle, or the start of a player's turn that clears their Last Move Tag.</summary>
+        /// <summary>A move or reshuffle and its position in the event stream.</summary>
         private readonly struct Segment
         {
             public Move Move { get; }
-            public PlayerId? TurnStarted { get; }
             public DrawPileReshuffled Reshuffle { get; }
 
-            /// <summary>The position, among the events given, of the event that opened the move or started the turn.</summary>
+            /// <summary>The position, among the events given, of the event that opened the move.</summary>
             public int Start { get; }
 
-            public Segment(Move move, PlayerId? turnStarted, int start, DrawPileReshuffled reshuffle = null)
+            public Segment(Move move, int start, DrawPileReshuffled reshuffle = null)
             {
                 Move = move;
-                TurnStarted = turnStarted;
                 Start = start;
                 Reshuffle = reshuffle;
             }
@@ -176,12 +195,7 @@ namespace StarCartel.Interaction
             {
                 position++;
                 var gameEvent = _viewer is PlayerId viewer ? raw.SeenBy(viewer) : raw;
-                if (gameEvent is TurnStarted started)
-                {
-                    current = null;
-                    segments.Add(new Segment(null, started.Player, position));
-                }
-                else if (gameEvent is TurnEnded)
+                if (gameEvent is TurnStarted || gameEvent is TurnEnded)
                 {
                     current = null;
                 }
@@ -189,12 +203,12 @@ namespace StarCartel.Interaction
                 {
                     current = new Move { Player = player };
                     current.Events.Add(gameEvent);
-                    segments.Add(new Segment(current, null, position));
+                    segments.Add(new Segment(current, position));
                 }
                 else
                 {
                     if (gameEvent is DrawPileReshuffled reshuffle)
-                        segments.Add(new Segment(null, null, position, reshuffle));
+                        segments.Add(new Segment(null, position, reshuffle));
                     current?.Events.Add(gameEvent);
                 }
             }
@@ -231,21 +245,22 @@ namespace StarCartel.Interaction
             {
                 case CardPlayedToVault vault:
                     var value = Crystals.Format(vault.Card.Definition.CashValue);
-                    return ($"VAULT +{value}", $"{actor} · put {value} in the Vault");
+                    return ($"BANKED {value}", $"{actor} · put {value} in the Vault");
                 case PlanetPlaced placed when placed.System == null:
-                    return ("ROGUE PLANET", $"{actor} · placed a Rogue Planet, unassigned");
+                    return ("PLACED A ROGUE PLANET", $"{actor} · placed a Rogue Planet, unassigned");
                 case PlanetPlaced placed when placed.Card.Definition.Kind == CardKind.RoguePlanet:
                     var system = Notifications.System(placed.System.Value);
-                    return ($"ROGUE PLANET · {Upper(system)}", $"{actor} · placed a Rogue Planet in {system}");
+                    return ($"PLACED A ROGUE PLANET IN {Upper(system)}", $"{actor} · placed a Rogue Planet in {system}");
                 case PlanetPlaced placed:
-                    return ($"PLANET · {Upper(Notifications.System(placed.System.Value))}", $"{actor} · placed {Notifications.System(placed.System.Value)}");
+                    return ($"PLACED {Upper(Notifications.System(placed.System.Value))}", $"{actor} · placed {Notifications.System(placed.System.Value)}");
                 case PlanetMoved moved:
                     var to = moved.To == null ? "unassigned" : Notifications.System(moved.To.Value);
-                    return ($"PLANET MOVED · {Upper(to)}", $"{actor} · moved {Notifications.CardName(moved.Card)} to {to}");
+                    var movedTag = moved.To == null ? "UNASSIGNED A ROGUE PLANET" : $"MOVED A PLANET TO {Upper(to)}";
+                    return (movedTag, $"{actor} · moved {Notifications.CardName(moved.Card)} to {to}");
                 case AddOnPlaced addOn:
                     var addOnName = Notifications.CardName(addOn.Card);
                     var addOnSystem = Notifications.System(addOn.System);
-                    return ($"{Upper(addOnName)} · {Upper(addOnSystem)}", $"{actor} · placed {addOnName} on {addOnSystem}");
+                    return ($"PLACED {Upper(addOnName)} ON {Upper(addOnSystem)}", $"{actor} · placed {addOnName} on {addOnSystem}");
                 case TaxLevied levy:
                     return TaxLevy(move, levy);
                 case ActionPlayed action:
@@ -265,20 +280,22 @@ namespace StarCartel.Interaction
             {
                 case ActionType.WarpJump:
                     var drawn = move.Events.OfType<CardsDrawn>().Where(d => d.Player == move.Player).Sum(d => d.Count);
-                    return ("WARP JUMP", drawn == 0 ? $"{actor} · played {name}" : $"{actor} · drew {drawn} {(drawn == 1 ? "card" : "cards")}");
+                    var draw = $"drew {drawn} {(drawn == 1 ? "card" : "cards")}";
+                    return (drawn == 0 ? "PLAYED WARP JUMP" : Upper(draw), drawn == 0 ? $"{actor} · played {name}" : $"{actor} · {draw}");
                 case ActionType.GalacticGala:
-                    return ("GALACTIC GALA", $"{actor} · {name} · {Crystals.Format(CoreInfo.GalacticGalaAmount)} each{GroupDemandResults(move)}");
+                    var galaAmount = Crystals.Format(CoreInfo.GalacticGalaAmount);
+                    return ($"CHARGED EVERYONE {galaAmount}", $"{actor} · {name} · {galaAmount} each{GroupDemandResults(move)}");
                 case ActionType.Bounty:
                 case ActionType.SpySatellite:
                 case ActionType.PlanetSwap:
                 case ActionType.SystemInvasion:
                     var action = ActionOf(move, card);
-                    if (action == null) return (Upper(name), $"{actor} · {name}");
+                    if (action == null) return ($"PLAYED {Upper(name)}", $"{actor} · {name}");
                     var result = ResultAgainst(move, action);
-                    return ($"{Upper(name)} → {Who(action.Target, true)}",
+                    return (TargetedTag(move, action, name),
                         $"{actor} · {name} → {Who(action.Target, false)}{(result == null ? "" : " · " + result)}");
                 default:
-                    return (Upper(name), $"{actor} · played {name}");
+                    return ($"PLAYED {Upper(name)}", $"{actor} · played {name}");
             }
         }
 
@@ -289,18 +306,46 @@ namespace StarCartel.Interaction
             var system = Notifications.System(levy.System);
             var doubleTaxes = levy.DoubleTaxes?.Count ?? 0;
             var amount = Crystals.Format(levy.Amount);
-            if (doubleTaxes > 0)
-                amount += doubleTaxes == 1 ? " (Double Tax)" : $" ({doubleTaxes} Double Taxes)";
+            var recapAmount = amount + (doubleTaxes switch
+            {
+                0 => "",
+                1 => " (Double Tax)",
+                _ => $" ({doubleTaxes} Double Taxes)"
+            });
 
             if (levy.Levy.Definition.Kind != CardKind.UniversalTaxLevy)
-                return ($"TAX LEVY · {Upper(system)}", $"{actor} · {name} · {system} {amount} each{GroupDemandResults(move)}");
+                return ($"CHARGED {Upper(system)} TAX", $"{actor} · {name} · {system} {recapAmount} each{GroupDemandResults(move)}");
 
             var action = ActionOf(move, levy.Levy);
-            if (action == null) return ($"TAX LEVY · {Upper(system)}", $"{actor} · {name} · {system} {amount}");
+            if (action == null) return ($"CHARGED {Upper(system)} TAX", $"{actor} · {name} · {system} {recapAmount}");
             var result = ResultAgainst(move, action);
-            return ($"TAX LEVY → {Who(action.Target, true)}",
-                $"{actor} · {name} → {Who(action.Target, false)} · {system} {amount}{(result == null ? "" : " · " + result)}");
+            return ($"CHARGED {Who(action.Target, true)} {amount} IN {Upper(system)} TAX",
+                $"{actor} · {name} → {Who(action.Target, false)} · {system} {recapAmount}{(result == null ? "" : " · " + result)}");
         }
+
+        private string TargetedTag(Move move, TargetedAction action, string name)
+        {
+            if (action.Card.Definition.ActionType == ActionType.Bounty)
+                return $"CHARGED {Who(action.Target, true)} {Crystals.Format(action.Amount)}";
+
+            var owner = action.Target == _viewer ? "YOUR" : $"{Who(action.Target, true)}'S";
+            foreach (var gameEvent in move.Events)
+            {
+                switch (gameEvent)
+                {
+                    case PlanetStolen stolen:
+                        return $"STOLE {owner} {PlanetTagName(stolen.Card, stolen.System)}";
+                    case PlanetsSwapped swapped:
+                        return $"SWAPPED FOR {owner} {PlanetTagName(swapped.Taken, swapped.TakenFrom)}";
+                    case SystemInvaded invaded:
+                        return $"TOOK {owner} {Upper(Notifications.System(invaded.Group.System))} SYSTEM";
+                }
+            }
+            return $"PLAYED {Upper(name)} ON {Who(action.Target, true)}";
+        }
+
+        private static string PlanetTagName(Card card, StarSystemId system) =>
+            card.Definition.Kind == CardKind.RoguePlanet ? "ROGUE PLANET" : Upper(Notifications.System(system));
 
         /// <summary>The action <paramref name="card"/> put to its target, from the first event of the move that carries it; null before any does.</summary>
         private static TargetedAction ActionOf(Move move, Card card) =>
