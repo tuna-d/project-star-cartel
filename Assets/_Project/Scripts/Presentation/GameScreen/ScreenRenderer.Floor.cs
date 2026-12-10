@@ -45,12 +45,6 @@ namespace StarCartel.Presentation
         private const float FloorColumnGapShare = 1f / 3f;
         private const float FloorMinColumnGap = Tokens.Space.S;
 
-        /// <summary>
-        /// The widest gap between two columns laid out under the Payment Ledger. Their headers (a name and "held / size") are wider than
-        /// the small cards of a crowded Table, so the columns spread out to give each header its room.
-        /// </summary>
-        private const float PaymentColumnGapMax = 100f;
-
         /// <summary>How far a Complete System's glow reaches out from its stack at the full card scale, before the column gap limits it.</summary>
         private const float FloorRimReach = 10f;
 
@@ -160,14 +154,11 @@ namespace StarCartel.Presentation
             var dim = tableArea.GetComponent<CanvasGroup>();
             if (dim == null) dim = tableArea.gameObject.AddComponent<CanvasGroup>();
             dim.alpha = screen.ChoiceSide == CardChoiceSide.Opponent ? 0.45f : 1f;
-            var scrollOffset = PaymentPlanetScrollOffset(screen);
             var floorScrollOffset = _portraitFloorScroll != null && _portraitFloorViewer == screen.Viewer
                 ? _portraitFloorScroll.content.anchoredPosition.y : 0f;
             _portraitFloorScroll = null;
             ClearArea(tableArea);
             _floorColumns.Clear();
-            _paymentVaultColumn = null;
-            _paymentStacks.Clear();
             _heldColumnParts.Clear();
 
             var floor = Ui.Rect("Holo Floor", tableArea);
@@ -180,11 +171,8 @@ namespace StarCartel.Presentation
             _floorSurface = surface.rectTransform;
 
             var layout = GetComponent<DeviceLayout>().Layout;
-            if (screen.ViewerPays)
-            {
-                ShowPaymentTable(screen, floor, layout, scrollOffset);
-                return;
-            }
+            // While the viewer pays, the Payment Sheet over the game shows their cards; the floor lies empty under it.
+            if (screen.ViewerPays) return;
             var columns = _showingArrived ? screen.FloorOnArrival : screen.Floor;
             var height = tableArea.rect.height;
             var width = tableArea.rect.width;
@@ -299,9 +287,6 @@ namespace StarCartel.Presentation
             public float CardWidthScaled => CardWidth * Scale;
             public float CardHeightScaled => CardHeight * Scale;
 
-            /// <summary>How far the cards in front of a hovered card slide down in the payment layout: a share of a card's height in this column's scale.</summary>
-            public float AccordionShift => CardHeightScaled * PaymentAccordion.DropShare;
-
             /// <summary>Where the cards of a column start, below its header.</summary>
             public float StackTop => LabelHeight + LabelGap;
 
@@ -321,39 +306,22 @@ namespace StarCartel.Presentation
                     portrait ? FloorCardScalePortrait : FloorCardScaleLandscape, minimumScale: minimumScale);
             }
 
-            /// <summary>The sizes for the Table laid out under the Payment Ledger: <paramref name="columns"/> columns in the rows <see cref="PaymentTableGrid"/> makes.</summary>
-            public static FloorGeometry ForPayment(ScreenLayout layout, int columns, int mostSlots, float width, float height, float minimumScale = 0f)
-            {
-                var portrait = layout == ScreenLayout.Portrait;
-                var cell = PaymentTableGrid.CellOf(0, columns, layout);
-                return Build(portrait, cell.Rows, cell.Columns, mostSlots, width, height,
-                    portrait ? PaymentCardScalePortrait : PaymentCardScaleLandscape, ChosenLift, accordion: true, minimumScale: minimumScale);
-            }
-
             private static FloorGeometry Build(bool portrait, int rowCount, int mostColumns, int mostSlots, float width, float height, float maxScale,
-                float extraGap = 0f, bool accordion = false, float minimumScale = 0f)
+                float minimumScale = 0f)
             {
-                var labelHeight = accordion
-                    ? (portrait ? FloorLabelHeightPortrait : FloorLabelHeightLandscape)
-                    : (portrait ? FloorHeaderRoomPortrait : FloorHeaderRoomLandscape);
-
-                // Under the Payment Ledger the reflection lies where the cards in front slide to, so it takes no room of its own.
-                var reflectionRoom = accordion ? 0f : portrait ? 16f : FloorReflectionRoom;
+                var labelHeight = portrait ? FloorHeaderRoomPortrait : FloorHeaderRoomLandscape;
+                var reflectionRoom = portrait ? 16f : FloorReflectionRoom;
                 var rowHeight = (height - 2f * FloorPadding - rowCount * reflectionRoom - (rowCount - 1) * FloorRowGap) / rowCount;
-                var labelGap = FloorLabelGap + extraGap;
+                var labelGap = FloorLabelGap;
                 var stackRoom = rowHeight - labelHeight - labelGap;
-                // With the accordion a column also has room below for the tail its cards slide to when the first is hovered:
-                // the drop, a share of a card's height, below where the last card rests.
-                var accordionTail = accordion && mostSlots > 1;
-                var drop = accordionTail ? CardHeight * PaymentAccordion.ReservedShare : 0f;
-                var cardExtent = CardHeight + drop + (mostSlots - 1) * CardView.PlateOnTopReveal;
+                var cardExtent = CardHeight + (mostSlots - 1) * CardView.PlateOnTopReveal;
                 if (minimumScale > 0f) stackRoom = Mathf.Max(stackRoom, minimumScale * cardExtent);
                 var byHeight = stackRoom / cardExtent;
                 var byWidth = (width - 2f * FloorPadding - (mostColumns - 1) * FloorMinColumnGap) / (CardWidth * mostColumns);
                 var scale = Mathf.Clamp(Mathf.Min(maxScale, byHeight, byWidth), FloorMinCardScale, maxScale);
                 // A short portrait Floor must still reserve the header and reflection of both rows. Readability's
-                // preferred minimum cannot force those columns outside the Floor. Payment keeps its existing minimum.
-                if (!accordion) scale = Mathf.Max(Mathf.Min(scale, byHeight), Mathf.Max(FloorSmallestCardScale, minimumScale));
+                // preferred minimum cannot force those columns outside the Floor.
+                scale = Mathf.Max(Mathf.Min(scale, byHeight), Mathf.Max(FloorSmallestCardScale, minimumScale));
 
 
                 // The cards spread as far as the room allows, never so close that a top strip hides.
@@ -361,24 +329,23 @@ namespace StarCartel.Presentation
                 if (mostSlots <= 1) step = 0f;
                 else
                 {
-                    var range = CardStepRange(accordion);
-                    step = Mathf.Clamp((stackRoom / scale - CardHeight - drop) / (mostSlots - 1), range.Min, range.Max) * scale;
+                    var range = CardStepRange(false);
+                    step = Mathf.Clamp((stackRoom / scale - CardHeight) / (mostSlots - 1), range.Min, range.Max) * scale;
                 }
                 // Columns stand a third of a card width apart; when they do not fit, the gap shrinks (down to its minimum)
                 // before the cards do, which is why the scale above only reckons with the minimum gap.
                 var columnWidth = CardWidth * scale;
                 var gap = FloorColumnGapShare * columnWidth;
                 // A header may reach over the room beside its column, so a lone column's does as well.
-                if (accordion) gap = Mathf.Max(gap, PaymentColumnGapMax);
                 if (mostColumns > 1)
                     gap = Mathf.Clamp((width - 2f * FloorPadding - mostColumns * columnWidth) / (mostColumns - 1), FloorMinColumnGap, gap);
                 // The headers can be wider than short rows' cards, so spacing must clear them too.
-                if (!accordion && mostColumns > 1)
+                if (mostColumns > 1)
                     gap = Mathf.Max(gap, GroupHeaderWidth + FloorMinColumnGap - columnWidth);
                 var pitch = columnWidth + gap;
 
                 // The rows sit in the middle of the floor when they need less than all of it.
-                var content = labelHeight + labelGap + CardHeight * scale + (mostSlots - 1) * step + drop * scale;
+                var content = labelHeight + labelGap + CardHeight * scale + (mostSlots - 1) * step;
                 var used = rowCount * (content + reflectionRoom) + (rowCount - 1) * FloorRowGap;
                 var top = Mathf.Max(FloorPadding, (height - used) / 2f);
                 return new FloorGeometry(scale, maxScale, step, pitch, gap, labelHeight, content, top, labelGap, reflectionRoom);
@@ -419,14 +386,12 @@ namespace StarCartel.Presentation
         /// One column centred on <paramref name="centreX"/>: its Group Header, its cards and missing slots,
         /// and a breathing rim with a sheen when complete. The payment layout shows its own label and the cards it holds.
         /// </summary>
-        private RectTransform ShowColumn(ScreenModel screen, RectTransform floor, FloorColumn column, FloorGeometry geometry, float centreX, float top,
-            bool paying = false)
+        private RectTransform ShowColumn(ScreenModel screen, RectTransform floor, FloorColumn column, FloorGeometry geometry, float centreX, float top)
         {
             var unassigned = column.IsUnassigned;
             var system = column.System;
             var colour = unassigned ? Tokens.Colors.TextMuted : CardPalette.SystemColour(system.Value);
-            // Laid out under the Payment Ledger a column shows the cards it holds and nothing missing.
-            var slots = paying ? Mathf.Max(1, column.Stack.Count) : FloorGeometry.SlotsOf(column);
+            var slots = FloorGeometry.SlotsOf(column);
             var width = geometry.CardWidthScaled;
             var stackHeight = geometry.ColumnHeight(slots);
             var height = stackHeight;
@@ -442,9 +407,9 @@ namespace StarCartel.Presentation
                 rim = ShowCompleteFrame(rect, colour, 0f, width, stackHeight - geometry.StackTop, geometry.RimReach, geometry.StackTop);
             }
 
-            if (paying || unassigned)
+            if (unassigned)
             {
-                var labelHeight = paying ? geometry.LabelHeight : IsPortrait ? FloorLabelHeightPortrait : FloorLabelHeightLandscape;
+                var labelHeight = IsPortrait ? FloorLabelHeightPortrait : FloorLabelHeightLandscape;
                 ShowColumnLabel(rect, column, colour, geometry, labelHeight);
             }
             else
@@ -457,18 +422,7 @@ namespace StarCartel.Presentation
             var reflection = Ui.Panel("Reflection", rect, CardPalette.WithAlpha(colour, FloorReflectionOpacity), Surfaces.Reflection);
             reflection.type = Image.Type.Simple;
             reflection.raycastTarget = false;
-            Ui.Place(reflection.rectTransform, 0f, height, width, paying ? FloorReflectionRoom : geometry.ReflectionRoom);
-
-            if (paying)
-            {
-                // Paying, touching the column does nothing: its cards are picked one by one.
-                back.raycastTarget = false;
-                ShowPaymentCards(screen, rect, column.Stack, geometry,
-                    card => unassigned ? CardPlacement.Unassigned : CardPlacement.In(column.Group, card));
-                if (rim != null) rim.SetAsLastSibling();
-                RegisterColumn(screen, column, rect);
-                return rect;
-            }
+            Ui.Place(reflection.rectTransform, 0f, height, width, geometry.ReflectionRoom);
 
             // What touching it does: choose its Star System while one is asked for, otherwise do nothing.
             Action chosen = null;
@@ -729,7 +683,7 @@ namespace StarCartel.Presentation
 
         /// <summary>
         /// How a card on the viewer's Table shows the play being made: picked to give, selected or a target to pick,
-        /// dimmed while other cards are chosen, or marked for payment; a Wildcard Planet that can move can be dragged.
+        /// dimmed while other cards are chosen; a Wildcard Planet that can move can be dragged.
         /// </summary>
         private void MarkTableCard(ScreenModel screen, CardView view, Card card)
         {
@@ -742,7 +696,6 @@ namespace StarCartel.Presentation
             }
             else if (screen.SelectedCard == id || screen.HighlightedCards.Contains(id)) Highlight(view.gameObject, 8f, Tokens.Colors.Accent);
             else if (ChoosingCards(screen)) Dim(view.gameObject);
-            else MarkForPayment(screen, view, card);
             if (screen.Panel != DecisionPanel.Payment && screen.DropZones.ContainsKey(id)) EnableAssetDrag(screen, view, card);
         }
 

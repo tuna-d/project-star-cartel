@@ -277,7 +277,7 @@ namespace StarCartel.Tests
             Assert.AreEqual(seat, _renderer.TurnText.GetComponent<TMP_Text>().color);
         }
         [UnityTest]
-        public IEnumerator TurnTimer_PaymentAndDiscardUseTheSameVisibleRing(
+        public IEnumerator TurnTimer_PaymentSheetAndDiscardShowTheTimeLeft(
             [Values(false, true)] bool portrait, [Values(false, true)] bool payment)
         {
             yield return Open(portrait);
@@ -297,21 +297,25 @@ namespace StarCartel.Tests
             Assert.AreEqual(payment ? DecisionPanel.Payment : DecisionPanel.Discard, session.Screen.Panel);
             _renderer.Render(session.Screen, false);
             Canvas.ForceUpdateCanvases();
+            if (payment)
+            {
+                // The Payment Sheet covers END TURN: it counts the Turn Timer in its header, in the same seconds.
+                Assert.IsNotNull(_renderer.Sheet, "The paying viewer sees the Payment Sheet.");
+                Assert.AreEqual("30s", _renderer.Sheet.Timer.text);
+                session.TimePassed(15f);
+                _renderer.ShowTimeLeft(session.Screen);
+                Assert.AreEqual("15s", _renderer.Sheet.Timer.text);
+                yield break;
+            }
             var timer = _renderer.GetComponentsInChildren<TurnTimerDisplay>(true).Single();
             var ring = timer.transform.Find("Turn timer/Ring").GetComponent<Image>();
-            Assert.IsTrue(ring.isActiveAndEnabled, "Timed payment keeps END TURN and its ring visible in portrait too.");
+            Assert.IsTrue(ring.isActiveAndEnabled, "The discard keeps END TURN and its ring visible in portrait too.");
             var seconds = timer.transform.Find("Turn timer/Seconds").GetComponent<TMP_Text>();
-            Assert.AreEqual(payment ? "30" : "60", seconds.text);
-            session.TimePassed(payment ? 15f : 30f);
+            Assert.AreEqual("60", seconds.text);
+            session.TimePassed(30f);
             _renderer.ShowTimeLeft(session.Screen);
-            Assert.AreEqual(payment ? "15" : "30", seconds.text);
+            Assert.AreEqual("30", seconds.text);
             Assert.AreEqual(0.5f, ring.fillAmount, 0.001f);
-            if (payment && portrait)
-            {
-                var canvas = (RectTransform)_renderer.transform;
-                Assert.IsFalse(GameAreas.LocalRect(canvas, _renderer.transform.Find("Safe/Table").GetComponent<RectTransform>()).Overlaps(
-                    GameAreas.LocalRect(canvas, ring.rectTransform)), "Payment cards leave room for the timer.");
-            }
         }
 
         [UnityTest]

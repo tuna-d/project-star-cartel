@@ -1,13 +1,10 @@
 using System.Collections;
-using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using StarCartel.GameCore;
 using StarCartel.Interaction;
 using StarCartel.Presentation;
-using TMPro;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.UI;
 using UnityEngine.SceneManagement;
@@ -17,8 +14,8 @@ using Object = UnityEngine.Object;
 namespace StarCartel.Tests
 {
     /// <summary>
-    /// While a payment is not covered, PAY looks and is disabled: cards are chosen by dropping them on the Ledger's row (from the Vault or the Table)
-    /// and taken back by a tap; the hand has sunk out of the way.
+    /// While a payment is not covered, PAY looks and is disabled: cards are picked by touching them where they lie on the Payment Sheet
+    /// (the Vault's and the Planets') and put back by touching them again; the hand has sunk out of the way.
     /// </summary>
     public class PaymentHandCardTests : PlayModeInputFixture
     {
@@ -28,47 +25,32 @@ namespace StarCartel.Tests
         public void ForgetSetup() => GameLaunch.Setup = null;
 
         [UnityTest]
-        public IEnumerator VaultAndTableDrops_ChoosePayment_OutsideUnchooses_AndPayCommits()
+        public IEnumerator PickingOnTheSheet_ChoosesPayment_PickingAgainUnchooses_AndPayCommits()
         {
             yield return OpenUncoveredPayment();
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
-            Assert.IsNotNull(renderer.Ledger?.ViewerRow, "The viewer pays in their row of the Payment Ledger.");
-            yield return null;
-            var moneyName = Asset("money.3").name;
-            yield return null;
-            yield return null;
-            Assert.IsNotNull(Asset("planet.draco"), "The Draco Planet can be chosen on the Holo Floor.");
-            var area = renderer.DropAreaOf(DropZone.PaymentArea);
-            Assert.IsNotNull(area);
+            Assert.IsNotNull(renderer.Sheet, "The viewer pays on the Payment Sheet.");
+            var moneyName = SheetTestSupport.CardOf(renderer, "money.3").name;
+            Assert.IsNotNull(SheetTestSupport.CardOf(renderer, "planet.draco"), "The Draco Planet can be picked on the sheet.");
 
-            yield return DragPayment("money.3", Centre(area));
-            AssertPayDisabled("after choosing only 3 Cr");
-            Assert.IsNotNull(Asset("money.3").Find("Chosen check"), "The chosen card lies lifted and ticked in the Table.");
-            Assert.AreEqual(moneyName, Asset("money.3").name, "The chosen card stays in the Table's Vault column.");
+            yield return Tap(renderer, "money.3");
+            AssertPayDisabled(renderer, "after picking only 3 Cr");
+            Assert.IsNotNull(SheetTestSupport.CardOf(renderer, "money.3").Find("Chosen check"), "The picked card is checked where it lies.");
+            Assert.AreEqual(moneyName, SheetTestSupport.CardOf(renderer, "money.3").name, "The picked card stays in its Value Stack.");
 
-            yield return DragPayment("planet.draco", Centre(renderer.DropAreaOf(DropZone.PaymentArea)));
-            Assert.IsTrue(PayButton().interactable, "The dropped cards now cover the Bounty.");
-            yield return null;
-            yield return null;
-            Set(_mouse.position, ClickablePoint(Asset("money.3")));
-            yield return null;
-            Press(_mouse.leftButton);
-            yield return null;
-            Release(_mouse.leftButton);
-            yield return null;
-            AssertPayDisabled("after taking the card back by a tap");
-            Assert.IsNull(Asset("money.3").Find("Chosen check"), "The unchosen card loses its check.");
+            yield return Tap(renderer, "planet.draco");
+            Assert.IsTrue(SheetTestSupport.ButtonOf(renderer, "PAY").interactable, "The picked cards now cover the Bounty.");
 
-            yield return DragPayment("money.3", Centre(renderer.DropAreaOf(DropZone.PaymentArea)));
-            Set(_mouse.position, Centre((RectTransform)PayButton().transform));
-            yield return null;
-            Press(_mouse.leftButton);
-            yield return null;
-            Release(_mouse.leftButton);
-            yield return null;
+            yield return Tap(renderer, "money.3");
+            AssertPayDisabled(renderer, "after putting the card back by touching it again");
+            Assert.IsNull(SheetTestSupport.CardOf(renderer, "money.3").Find("Chosen check"), "The card put back loses its check.");
+
+            yield return Tap(renderer, "money.3");
+            yield return Click(SheetTestSupport.Centre((RectTransform)SheetTestSupport.ButtonOf(renderer, "PAY").transform));
             var playback = Object.FindFirstObjectByType<EventPlayer>();
             for (var waited = 0f; playback.IsPlaying && waited < 30f; waited += Time.unscaledDeltaTime) yield return null;
             yield return null;
+            Assert.IsNull(renderer.Sheet, "The sheet closed after Pay.");
             Assert.IsFalse(Object.FindObjectsByType<HoloButton>(FindObjectsSortMode.None)
                 .Any(b => b.isActiveAndEnabled && b.LabelText() == "PAY"));
             if (renderer.VaultOf(new PlayerId(0)).TryGetComponent<VaultBubble>(out var vault)) vault.SetOpen(true);
@@ -78,38 +60,24 @@ namespace StarCartel.Tests
             Assert.IsTrue(renderer.FloorColumns.Any(n => n.name == "Column Draco"), "The Draco Planet lies on the creditor's Holo Floor.");
         }
 
-        /// <summary>Drags the card of <paramref name="definition"/> to <paramref name="to"/>; it is looked up once the screen drawn after the last move has been rendered, so the pointer can hit it.</summary>
-        private IEnumerator DragPayment(string definition, Vector2 to, bool lights = true)
+        /// <summary>Touches the card of <paramref name="definition"/> on the sheet, once the screen drawn after the last touch is up.</summary>
+        private IEnumerator Tap(ScreenRenderer renderer, string definition)
         {
             yield return null;
             yield return null;
-            var from = ClickablePoint(Asset(definition));
-            Set(_mouse.position, from);
+            yield return Click(SheetTestSupport.ClickablePoint(SheetTestSupport.CardOf(renderer, definition)));
+            yield return null;
+        }
+
+        private IEnumerator Click(Vector2 at)
+        {
+            Set(_mouse.position, at);
             yield return null;
             Press(_mouse.leftButton);
             yield return null;
-            for (var step = 1; step <= 10; step++)
-            {
-                Set(_mouse.position, Vector2.Lerp(from, to, step / 10f));
-                yield return null;
-            }
-            Assert.AreEqual(lights, Object.FindObjectsByType<UnityEngine.UI.Image>(FindObjectsSortMode.None)
-                .Any(i => i.isActiveAndEnabled && i.name == "DropHighlight"));
             Release(_mouse.leftButton);
             yield return null;
-            yield return null;
         }
-
-        private static RectTransform Asset(string definition)
-        {
-            var overlay =Object.FindFirstObjectByType<ScreenRenderer>().OverlayArea;
-            var cards = Object.FindObjectsByType<CardView>(FindObjectsSortMode.None)
-                .Where(c => c.isActiveAndEnabled && c.name.StartsWith(definition + "#") && c.GetComponent<CardDrag>() != null).ToArray();
-            var inOverlay = cards.FirstOrDefault(c => c.transform.IsChildOf(overlay));
-            return (RectTransform)(inOverlay != null ? inOverlay : cards.Single()).transform;
-        }
-
-        private static Vector2 Centre(RectTransform area) => RectTransformUtility.WorldToScreenPoint(null, area.TransformPoint(area.rect.center));
 
         private IEnumerator OpenUncoveredPayment()
         {
@@ -132,30 +100,12 @@ namespace StarCartel.Tests
             yield return null;
         }
 
-        private static HoloButton PayButton() => Object.FindObjectsByType<HoloButton>(FindObjectsSortMode.None)
-            .Single(b => b.isActiveAndEnabled && b.LabelText() == "PAY");
-
-        private static void AssertPayDisabled(string when)
+        private static void AssertPayDisabled(ScreenRenderer renderer, string when)
         {
-            var pay = PayButton();
+            var pay = SheetTestSupport.ButtonOf(renderer, "PAY");
+            Assert.IsNotNull(pay, "PAY is on the sheet.");
             Assert.IsFalse(pay.interactable, $"PAY is not interactable {when}.");
             Assert.AreEqual(pay.LookFor(ButtonState.Disabled).Fill, pay.targetGraphic.color, $"PAY is drawn disabled {when}.");
-        }
-
-        /// <summary>A screen point on <paramref name="card"/> where the card itself is the first thing the pointer hits.</summary>
-        private static Vector2 ClickablePoint(RectTransform card)
-        {
-            var hits = new List<RaycastResult>();
-            foreach (var y in new[] { 0.5f, 0.75f, 0.9f, 0.25f, 0.1f })
-            {
-                var local = new Vector2(card.rect.center.x, card.rect.yMin + card.rect.height * y);
-                var point = RectTransformUtility.WorldToScreenPoint(null, card.TransformPoint(local));
-                hits.Clear();
-                EventSystem.current.RaycastAll(new PointerEventData(EventSystem.current) { position = point }, hits);
-                if (hits.Count > 0 && hits[0].gameObject.transform.IsChildOf(card)) return point;
-            }
-            Assert.Fail($"No part of {card.name} can be reached by the pointer.");
-            return default;
         }
     }
 }

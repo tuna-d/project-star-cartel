@@ -351,8 +351,8 @@ namespace StarCartel.Tests
             Object.FindFirstObjectByType<GameScreen>().enabled = false;
             var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PaymentDue).CreateGame(), openHands: true);
             _renderer.Render(session.Screen, false);
-            var complete = _renderer.FloorColumns.Single(c => c.name == "Column Draco");
-            Assert.IsNotNull(complete.Find("Complete frame"), "The rim remains under the Payment Ledger.");
+            Assert.IsNull(_renderer.FloorColumns.FirstOrDefault(c => c.Find("Complete frame") != null), "The Holo Floor lies empty under the Payment Sheet.");
+            Assert.IsTrue(CompleteHeaders().Any(), "The complete Draco group's header glows on the Payment Sheet.");
             session.ClickCard(session.Screen.SelectableCards.Single(id => session.Screen.Floor.SelectMany(c => c.Stack)
                 .Any(c => c.InstanceId == id && c.Definition.Id == "planet.draco")));
             session.ClickCard(session.Screen.Vault.First().InstanceId);
@@ -361,7 +361,12 @@ namespace StarCartel.Tests
             session.PlaybackFinished();
             _renderer.Render(session.Screen, false);
             Assert.IsFalse(_renderer.FloorColumns.Any(c => c.Find("Complete frame") != null), "Breaking the Complete System removes its rim.");
+            Assert.IsNull(_renderer.Sheet, "The Payment Sheet closes after the payment.");
         }
+
+        /// <summary>The Group Headers on the Payment Sheet whose pips glow: a Complete System.</summary>
+        private RectTransform[] CompleteHeaders() => _renderer.Sheet == null ? new RectTransform[0]
+            : _renderer.Sheet.Groups.Select(g => g.Header).Where(h => h != null && h.GetComponentsInChildren<Image>().Any(i => i.name == "Pip glow")).ToArray();
 
         [UnityTest]
         public IEnumerator CompleteSystems_HaveSystemColouredRimsWithoutAccentFill([Values(false, true)] bool portrait)
@@ -515,21 +520,21 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator PaymentLayoutRim_FollowsTheSameLook([Values(false, true)] bool portrait)
+        public IEnumerator PaymentSheetCompleteGroup_GlowsInItsSystemColour([Values(false, true)] bool portrait)
         {
             yield return Open(Scenarios.PaymentDue, 2, portrait);
             Object.FindFirstObjectByType<GameScreen>().enabled = false;
             var session = HotSeatSession.Start(Scenarios.Find(Scenarios.PaymentDue).CreateGame(), openHands: true);
             _renderer.Render(session.Screen, false);
-            var complete = _renderer.FloorColumns.Single(c => c.name == "Column Draco");
-            var frame = complete.Find("Complete frame");
-            foreach (var edge in new[] { "Top", "Bottom", "Left", "Right" }) Assert.IsNull(frame.Find(edge), $"No frame line ({edge}).");
-            var reach = GlowReach(complete);
-            var unit = _layout.transform.lossyScale.x;
-            Assert.Greater(reach.Left, 0f, "The glow starts at the stack's edge and reaches out.");
-            Assert.LessOrEqual(reach.Left, 10f * unit + 0.05f * unit);
-            Assert.AreEqual(reach.Left, reach.Right, 0.05f * unit);
-            Assert.AreEqual(reach.Left, reach.Top, 0.05f * unit);
+            var header = CompleteHeaders().Single();
+            var expected = CardPalette.SystemColour(StarSystemId.Draco);
+            foreach (var glow in header.GetComponentsInChildren<Image>().Where(i => i.name == "Pip glow"))
+            {
+                Assert.AreEqual(expected.r, glow.color.r, 0.01f, "The pips' glow is in the Star System's colour.");
+                Assert.AreEqual(expected.g, glow.color.g, 0.01f);
+                Assert.AreEqual(expected.b, glow.color.b, 0.01f);
+            }
+            Assert.IsNull(header.Find("Complete frame"), "The sheet draws no frame around a group.");
         }
 
         [UnityTest]
