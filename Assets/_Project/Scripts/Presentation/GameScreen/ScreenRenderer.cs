@@ -124,7 +124,6 @@ namespace StarCartel.Presentation
         private const float PlayerButtonWidth = 160f;
         private const float StandardButtonWidth = 170f;
         private const float RaiseShieldsButtonWidth = 230f;
-        private const float ShieldsWindowWidth = 800f;
         private const float RoguePlanetButtonWidth = 250f;
 
         // The big announcement screens (hand-off, game over): a small heading, a Display title and a note under it.
@@ -536,6 +535,8 @@ namespace StarCartel.Presentation
             DrawCount++;
             _viewer = screen.Viewer;
             _cards.Clear();
+            _podCards.Clear();
+            RememberShieldsMarks(screen);
             _vaultReadouts.Clear();
             _groupAreas.Clear();
             RememberPlanetGroupsBefore();
@@ -606,6 +607,7 @@ namespace StarCartel.Presentation
             foreach (var area in new[] { commPodsArea, commPodDrawersArea, tableArea, vaultArea, handArea, overlayArea, drawPileArea, playedPileArea }) ClearArea(area);
             HideHandButton();
             _cards.Clear();
+            _podCards.Clear();
             _handCards.Clear();
             _commPods.Clear();
             ForgetCommPodDrawers();
@@ -1678,6 +1680,9 @@ namespace StarCartel.Presentation
         /// <summary>The card drawn face up with instance id <paramref name="cardId"/> in the last render, or null.</summary>
         public CardView FindCard(int cardId) => _cards.TryGetValue(cardId, out var card) ? card : null;
 
+        /// <summary>The small card drawn face up in a Comm Pod's Holo Floor with instance id <paramref name="cardId"/> in the last render, or null.</summary>
+        public CardView FindPodCard(int cardId) => _podCards.TryGetValue(cardId, out var card) ? card : null;
+
         /// <summary>Where cards leave from or arrive at for <paramref name="player"/>'s hand: the viewer's hand, or their Comm Pod.</summary>
         public RectTransform HandOf(PlayerId player) => player == _viewer ? handArea : CommPodArea(player);
 
@@ -1839,7 +1844,7 @@ namespace StarCartel.Presentation
                     Primary("ON ROGUE PLANET", () => ReceivedPlanetPlaced?.Invoke(true), minWidth: RoguePlanetButtonWidth),
                     Plain("AS USUAL", () => ReceivedPlanetPlaced?.Invoke(false), StandardButtonWidth));
             }
-            else if (screen.Panel == DecisionPanel.Shields && screen.CanAcceptAction)
+            else if (ShowsShieldsWindow(screen))
             {
                 ShowShieldsWindow(screen);
             }
@@ -2126,100 +2131,6 @@ namespace StarCartel.Presentation
                 RememberGroupArea(player, systems[g], (RectTransform)chip);
             }
         }
-
-        /// <summary>
-        /// The Shields Window, centred on the shared modal glass: who the action comes from, the action and what it is aimed
-        /// at, with a Turn Timer a ring that counts the seconds down, where the action stands, and the buttons to raise
-        /// shields or let it through. A disabled Raise Shields shows the session's reason underneath. No button has the
-        /// focus when it opens, so a key never answers it: only a click, a tap or a deliberate move of the focus and a confirm does.
-        /// </summary>
-        private void ShowShieldsWindow(ScreenModel screen)
-        {
-            const float pad = 28f, lineHeight = 32f, titleHeight = 46f, ringSize = 76f, buttonHeight = 64f;
-            var prompt = screen.ShieldPrompt;
-            var area = overlayArea.rect;
-            var width = Mathf.Min(ShieldsWindowWidth, area.width - 32f);
-            var timed = screen.ShieldsWindowTimeLimit != null;
-            var textWidth = width - 2f * pad - (timed ? ringSize + Gap : 0f);
-            if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
-            var root = Ui.Rect("Shields Window", overlayArea);
-            ModalGlass.Add(root, CardPalette.Action);
-
-            var source = Ui.Text("Source", root, boldFont, Tokens.Type.Caption, CardPalette.Action, TextAlignmentOptions.Left, prompt.Source.ToUpperInvariant());
-            Ui.Place(source.rectTransform, pad, 24f, textWidth, 26f);
-            var action = Ui.Text("Action", root, headingFont, Tokens.Type.Interface(34f), Tokens.Colors.Text, TextAlignmentOptions.Left, prompt.Action.ToUpperInvariant());
-            action.enableAutoSizing = true;
-            action.fontSizeMax = Tokens.Type.Scaled(Tokens.Type.Interface(34f));
-            action.fontSizeMin = Tokens.Type.Interface(18f);
-            action.textWrappingMode = TextWrappingModes.NoWrap;
-            Ui.Place(action.rectTransform, pad, 52f, textWidth, titleHeight);
-            var top = 52f + titleHeight;
-
-            var lines = new[]
-            {
-                (Text: $"on {prompt.Target}", Colour: Tokens.Colors.Text),
-                (Text: prompt.Status, Colour: prompt.ActionIsCancelled ? CardPalette.Action : Tokens.Colors.Accent),
-            };
-            foreach (var line in lines)
-            {
-                var text = Ui.Text("Line", root, boldFont, Tokens.Type.Body, line.Colour, TextAlignmentOptions.Left, line.Text);
-                text.textWrappingMode = TextWrappingModes.Normal;
-                var heightOfLine = Mathf.Max(lineHeight, text.GetPreferredValues(line.Text, width - 2f * pad, float.PositiveInfinity).y);
-                Ui.Place(text.rectTransform, pad, top, width - 2f * pad, heightOfLine);
-                top += heightOfLine;
-            }
-
-            var buttonsTop = top + Gap;
-            var height = buttonsTop + buttonHeight + RaiseShieldsReasonGap + RaiseShieldsReasonHeight + 20f;
-            Ui.Place(root, (area.width - width) / 2f, (area.height - height) / 2f, width, height);
-
-            // The ring, only with a Turn Timer: a faint track and, over it, the time left, with the whole seconds in the middle.
-            if (timed)
-            {
-                var track = Ui.Panel("Time track", root, CardPalette.WithAlpha(Color.white, 0.12f), Surfaces.ThickRing);
-                Ui.Place(track.rectTransform, width - pad - ringSize, 24f, ringSize, ringSize);
-                track.raycastTarget = false;
-                _shieldsWindowRing = Ui.Panel("Time ring", root, CardPalette.Action, Surfaces.ThickRing);
-                Ui.Place(_shieldsWindowRing.rectTransform, width - pad - ringSize, 24f, ringSize, ringSize);
-                _shieldsWindowRing.type = Image.Type.Filled;
-                _shieldsWindowRing.fillMethod = Image.FillMethod.Radial360;
-                _shieldsWindowRing.fillOrigin = (int)Image.Origin360.Top;
-                _shieldsWindowRing.fillClockwise = false;
-                _shieldsWindowRing.raycastTarget = false;
-                _shieldsWindowSeconds = Ui.Text("Seconds", root, headingFont, Tokens.Type.Interface(30f), CardPalette.Action, TextAlignmentOptions.Center, "");
-                Ui.Place(_shieldsWindowSeconds.rectTransform, width - pad - ringSize, 24f, ringSize, ringSize);
-                _shieldsWindowSeconds.raycastTarget = false;
-            }
-
-            var buttonWidth = (width - 2f * pad - Gap) / 2f;
-            var raise = RaiseShieldsButton(screen.CanRaiseShields);
-            var letThrough = Plain(prompt.ActionIsCancelled ? "LET IT GO" : "LET IT THROUGH", () => ActionAccepted?.Invoke(), buttonWidth);
-            var buttons = new[] { raise, letThrough };
-            for (var i = 0; i < buttons.Length; i++)
-            {
-                var rect = (RectTransform)buttons[i].transform;
-                rect.SetParent(root, false);
-                Ui.Place(rect, pad + i * (buttonWidth + Gap), buttonsTop, buttonWidth, buttonHeight);
-            }
-            ShowRaiseShieldsReason(screen, root, pad, buttonsTop + buttonHeight, buttonWidth);
-            ShowTimeLeft(screen);
-        }
-
-        private const float RaiseShieldsReasonGap = 4f;
-        private static float RaiseShieldsReasonHeight => Tokens.Type.Scaled(24f);
-
-        private void ShowRaiseShieldsReason(ScreenModel screen, RectTransform parent, float left, float buttonBottom, float width)
-        {
-            var reason = screen.RaiseShieldsDisabledReason;
-            if (reason == null) return;
-            var note = Ui.Text(reason, parent, bodyFont, Tokens.Type.Caption, Tokens.Colors.TextMuted, TextAlignmentOptions.Center, reason);
-            Ui.Place(note.rectTransform, left, buttonBottom + RaiseShieldsReasonGap, width, RaiseShieldsReasonHeight);
-        }
-
-        private HoloButton RaiseShieldsButton(bool enabled) =>
-            enabled
-                ? Tinted("RAISE SHIELDS", CardPalette.Shield, () => ShieldsRaised?.Invoke(), RaiseShieldsButtonWidth)
-                : Outlined("RAISE SHIELDS", Tokens.Colors.TextMuted, () => ShieldsRaised?.Invoke(), RaiseShieldsButtonWidth, false);
 
         /// <summary>
         /// The selected card enlarged above the hand, over <paramref name="inHand"/> where it can, with its play menu

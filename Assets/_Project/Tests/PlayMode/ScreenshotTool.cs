@@ -2498,6 +2498,46 @@ namespace StarCartel.Tests
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-shields-window-with-portrait.png", RedrawWith);
         }
 
+        /// <summary>
+        /// Saves the Shields Window drawn on the table (#609): Player 1's Planet Swap of their Orion for Player 2's Andromeda, as
+        /// <c>Logs/screenshot-shields-table-swap-landscape.png</c> and <c>-portrait.png</c>, and a System Invasion of Player 3's
+        /// Complete Draco (<c>-invasion-</c>, in landscape) for the whole Planet Group marked.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesTheShieldsWindowOnTheTable_InLandscapeAndPortrait()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            GameLaunch.Setup = new GameSetup(Scenarios.Find(Scenarios.PlanetsToTake));
+            yield return PlayModeWait.LoadGameScene();
+            var playback = Object.FindFirstObjectByType<EventPlayer>();
+            yield return PlayModeWait.Until(() => !playback.IsPlaying, "the game screen to settle");
+            Object.FindFirstObjectByType<GameScreen>().enabled = false;
+            var layout = Object.FindFirstObjectByType<DeviceLayout>();
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+
+            var player = new PlayerId(0);
+            var game = Scenarios.Find(Scenarios.PlanetsToTake).CreateGame();
+            var view = game.ViewFor(player);
+            var swap = view.Hand.First(c => c.Definition.ActionType == ActionType.PlanetSwap);
+            var given = view.Tables[player].SelectMany(g => g.Cards).First(c => c.Definition.Id == "planet.orion");
+            var taken = view.Tables[new PlayerId(1)].SelectMany(g => g.Cards).First(c => c.Definition.Id == "planet.andromeda");
+            Assert.IsTrue(game.Execute(new PlayPlanetSwap(player, swap.InstanceId, given.InstanceId, taken.InstanceId)).Accepted);
+            var session = HotSeatSession.Start(game, openHands: true, turnTimerSeconds: 60);
+            session.TimePassed(3f);
+            void Redraw() => renderer.Render(session.Screen, false);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-shields-table-swap-landscape.png", Redraw);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-shields-table-swap-portrait.png", Redraw);
+
+            var invasionGame = Scenarios.Find(Scenarios.PlanetsToTake).CreateGame();
+            var invasion = invasionGame.ViewFor(player).Hand.First(c => c.Definition.ActionType == ActionType.SystemInvasion);
+            var draco = invasionGame.ViewFor(player).Tables[new PlayerId(2)].SelectMany(g => g.Cards).First(c => c.Definition.Id == "planet.draco");
+            Assert.IsTrue(invasionGame.Execute(new PlaySystemInvasion(player, invasion.InstanceId, draco.InstanceId)).Accepted);
+            var invading = HotSeatSession.Start(invasionGame, openHands: true);
+            void RedrawInvasion() => renderer.Render(invading.Screen, false);
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-shields-table-invasion-landscape.png", RedrawInvasion);
+        }
+
         /// <summary>Saves the disabled Raise Shields reasons in a Shield Chain and a Payment Ledger.</summary>
         [UnityTest]
         public IEnumerator SavesRaiseShieldsDisabledReasons_InLandscapeAndPortrait()
