@@ -1057,13 +1057,14 @@ namespace StarCartel.Tests
                     .Any(t => t.text == "TIME UP"));
                 var payment = HotSeatSession.Start(Scenarios.Find(Scenarios.PaymentDue).CreateGame(),
                     openHands: true, turnTimerSeconds: 60);
-                yield return CaptureTimer(payment.Screen, $"screenshot-timer-payment-{suffix}.png");
+                yield return CaptureTimer(payment.Screen, $"screenshot-timer-payment-{suffix}.png", paying: true);
 
-                IEnumerator CaptureTimer(ScreenModel screen, string fileName)
+                IEnumerator CaptureTimer(ScreenModel screen, string fileName, bool paying = false)
                 {
                     yield return Prepare(layout, platform, dp, width, height);
                     renderer.Render(screen, false);
-                    yield return new WaitUntil(() => renderer.Sheet != null || renderer.Ledger != null);
+                    // Only a payment draws the Payment Sheet; the other timer shots have nothing to wait for.
+                    if (paying) yield return new WaitUntil(() => renderer.Sheet != null || renderer.Ledger != null);
                     Canvas.ForceUpdateCanvases();
                     Snap(layout, width, height, fileName);
                 }
