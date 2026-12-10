@@ -774,35 +774,17 @@ namespace StarCartel.Presentation
             }
         }
 
-        /// <summary>
-        /// An opponent's Planet Groups side by side under the panel's header, then their Unassigned Rogue Planets: each
-        /// a column of small cards fanned downwards with its Planets against the Star System's size and its Tax below,
-        /// and its number above when its Star System has more than one Planet Group. Every Planet Group is framed, a
-        /// Complete System in the accent colour and the others muted, so two groups of one Star System read apart.
-        /// Columns keep enough width to read the labels; crowded Tables scroll horizontally within the panel.
-        /// </summary>
+        /// <summary>An opponent's Planet Groups under their Group Headers, followed by their Unassigned Rogue Planets.
+        /// Crowded Tables scroll horizontally within the panel.</summary>
         private void ShowOpponentTable(ScreenModel screen, OpponentTable table, RectTransform panel, float viewportTop, float width, float height)
         {
             var columns = table.Floor.Count;
             if (columns == 0) return;
             var columnWidth = MiniCardWidth;
             var contentWidth = 2f * MiniPadding + columns * columnWidth + (columns - 1) * MiniGap;
-            var viewportImage = Ui.Panel("Table viewport", panel, Color.clear);
-            viewportImage.raycastTarget = true;
-            var viewport = viewportImage.rectTransform;
-            viewport.gameObject.AddComponent<RectMask2D>();
-            var scroll = viewport.gameObject.AddComponent<ScrollRect>();
-            Ui.Place(viewport, 0f, viewportTop, width, height);
-            var content = Ui.Rect("Table contents", viewport);
-            Ui.Place(content, 0f, 0f, Mathf.Max(width, contentWidth), viewport.rect.height);
-            scroll.viewport = viewport;
-            scroll.content = content;
-            scroll.horizontal = contentWidth > width;
-            scroll.vertical = false;
-            scroll.movementType = ScrollRect.MovementType.Clamped;
-            panel = content;
-            var top = MiniCaptionHeight;
-            var bottom = viewport.rect.height - MiniCaptionHeight - 8f;
+            panel = ScrollableTable(panel, viewportTop, width, height, contentWidth);
+            var top = DrawerCardTop;
+            var bottom = panel.rect.height - Tokens.Space.S;
             var cardHeight = Mathf.Min(MiniCardHeight, bottom - top);
 
             for (var g = 0; g < columns; g++)
@@ -816,15 +798,13 @@ namespace StarCartel.Presentation
                     continue;
                 }
                 var group = column.Group;
-                var number = column.Number;
-                if (number != null) MiniCaption(panel, $"#{number}", Tokens.Colors.TextMuted, x, 0f, columnWidth);
-                var cards = TableCards(new[] { group }).ToList();
+                ShowGroupHeader(panel, column, x + columnWidth / 2f, DrawerGroupHeaderTop);
+                var cards = column.Stack;
                 var frame = Ui.Panel(group.IsComplete ? "Complete" : "Group", panel, group.IsComplete ? Tokens.Colors.Accent : Tokens.Colors.TextMuted,
                     roundedSprite);
                 var fan = cardHeight + (cards.Count - 1) * FanStep(cards.Count, cardHeight, bottom - top);
                 Ui.Place(frame.rectTransform, x - 3f, top - 3f, columnWidth + 6f, fan + 6f);
                 ShowFan(screen, panel, cards, card => CardPlacement.In(group, card), x, top, columnWidth, cardHeight, bottom);
-                GroupCaption(panel, column, x, top + fan + 4f, columnWidth);
             }
         }
 
@@ -923,26 +903,6 @@ namespace StarCartel.Presentation
             rect.pivot = new Vector2(0.5f, 1f);
             rect.offsetMin = new Vector2(from == 0f ? inset : 0f, -top - height);
             rect.offsetMax = new Vector2(to == 1f ? -inset : 0f, -top);
-        }
-
-        /// <summary>The drawer's group label, filled in its Star System colour only when complete.</summary>
-        private void GroupCaption(Transform panel, FloorColumn column, float x, float top, float width)
-        {
-            if (!column.IsComplete)
-            {
-                MiniCaption(panel, column.IsUnassigned ? "Unassigned" : column.Label, Tokens.Colors.TextMuted, x, top, width);
-                return;
-            }
-            var pill = CompleteLabelPill("Complete pill", panel, CardPalette.SystemColour(column.System.Value));
-            var caption = Ui.Text("Caption", pill, boldFont, Tokens.Type.Interface(15f), Tokens.Colors.Background,
-                TextAlignmentOptions.Center, column.Label);
-            caption.raycastTarget = false;
-            caption.enableAutoSizing = true;
-            caption.fontSizeMin = Tokens.Type.Interface(10f);
-            caption.fontSizeMax = Tokens.Type.Interface(15f);
-            var height = Mathf.Max(MiniCaptionHeight, caption.GetPreferredValues(column.Label, width - 8f, Mathf.Infinity).y);
-            Ui.Place(pill, x, top, width, height);
-            Ui.Stretch(caption.rectTransform, left: 4f, right: 4f);
         }
 
         /// <summary>A line of small text beside a column of an opponent's Table, sized to fit its width.</summary>
