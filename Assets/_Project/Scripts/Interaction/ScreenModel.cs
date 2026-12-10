@@ -497,10 +497,15 @@ namespace StarCartel.Interaction
         public DecisionPanel Panel { get; }
 
         /// <summary>
-        /// The seconds left before the Shields Window lets the action through, out of
-        /// <see cref="HotSeatSession.ShieldsWindowSeconds"/>; null while it is not open.
+        /// The seconds left before the Shields Window lets the action through, out of <see cref="ShieldsWindowTimeLimit"/>;
+        /// null while it is not open and, without a Turn Timer, always: the window then waits for the player's answer.
         /// </summary>
         public float? ShieldsWindowTimeLeft { get; }
+
+        /// <summary>
+        /// How many seconds the open Shields Window lasts, half the Turn Timer; null while it is not open or has no time limit.
+        /// </summary>
+        public float? ShieldsWindowTimeLimit { get; }
 
         /// <summary>
         /// The whole seconds the Turn Timer has left for the decision waiting on the Human Player at the screen, rounded
@@ -648,7 +653,8 @@ namespace StarCartel.Interaction
                 raiseShieldsDisabledReason: RaiseShieldsDisabledReason,
                 playerPaymentOffers: PlayerPaymentOffers,
                 turnRecap: TurnRecap,
-                coachRefusals: CoachRefusals);
+                coachRefusals: CoachRefusals,
+                shieldsWindowTimeLimit: ShieldsWindowTimeLimit);
         }
 
         public ScreenModel(
@@ -727,7 +733,8 @@ namespace StarCartel.Interaction
             IReadOnlyList<PlayerPaymentOffer> playerPaymentOffers = null,
             TurnRecap turnRecap = null,
             int handPeakThisTurn = 0,
-            int coachRefusals = 0)
+            int coachRefusals = 0,
+            float? shieldsWindowTimeLimit = null)
         {
             CoachRefusals = coachRefusals;
             TurnRecap = turnRecap;
@@ -793,6 +800,7 @@ namespace StarCartel.Interaction
             Panel = panel;
             PanelText = panelText;
             ShieldsWindowTimeLeft = shieldsWindowTimeLeft;
+            ShieldsWindowTimeLimit = shieldsWindowTimeLimit;
             TurnTimeLeft = turnTimeLeft;
             TurnTimeLimit = turnTimeLimit;
             TurnTimerExpirations = turnTimerExpirations;

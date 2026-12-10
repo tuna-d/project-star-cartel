@@ -39,7 +39,8 @@ namespace StarCartel.Interaction
     /// is asked about an action against them, or about restoring their own when the Shield Chain comes back to them,
     /// whether or not they hold a Raise Shields, so the question never gives their hand away; without one, Raise Shields
     /// is shown but not enabled. Against a demand they choose the cards to pay with straight away, beside a Raise
-    /// Shields button; otherwise the Shields Window lets the action through on Continue or once <see cref="ShieldsWindowSeconds"/> of <see cref="TimePassed"/> have passed. AI
+    /// Shields button; otherwise the Shields Window waits for Raise Shields or Let it through, with no time limit unless the
+    /// Turn Timer is on, when it lets the action through after half the Turn Timer of <see cref="TimePassed"/>. AI
     /// Players answer on their own step. An action against every opponent asks each target in turn. A payer chooses
     /// the cards to pay with. A player who received a Planet is asked whether it goes on an Unassigned Rogue Planet. The events of each accepted command join a queue the
     /// screen plays, as the viewer may see them; every intent but speeding playback up is ignored until the screen
@@ -48,8 +49,8 @@ namespace StarCartel.Interaction
     /// </para>
     /// <para>
     /// With a Turn Timer, <see cref="TimePassed"/> counts each Human Player's turn down while they can act, a discard,
-    /// a received Planet and a payment on another player's turn each having their own time; when it runs out the session answers for
-    /// them. AI Players have no Turn Timer.
+    /// a received Planet and a payment on another player's turn each having their own time, and the Shields Window half the Turn
+    /// Timer; when it runs out the session answers for them. AI Players have no Turn Timer.
     /// </para>
     /// </remarks>
     public sealed class HotSeatSession
@@ -72,9 +73,6 @@ namespace StarCartel.Interaction
 
         /// <summary>The first of the AI Players' random streams; each seat's is this plus its index.</summary>
         private const ulong AIStreamBase = 1000UL;
-
-        /// <summary>How long the Shields Window stays open, in seconds of <see cref="TimePassed"/>, before the action goes through.</summary>
-        public const float ShieldsWindowSeconds = 8f;
 
         /// <summary>From how many seconds left the Turn Timer stands out on the screen.</summary>
         public const int TurnTimerWarningSeconds = 10;
@@ -217,8 +215,14 @@ namespace StarCartel.Interaction
         /// <summary>The seconds the Tip showing has been up.</summary>
         private float _tipTime;
 
-        /// <summary>The seconds passed since the last accepted command, which the Shields Window counts while it is open.</summary>
+        /// <summary>The seconds the Shields Window has been open, counted only with a Turn Timer (see <see cref="ShieldsWindowLimit"/>).</summary>
         private float _shieldsWindowTime;
+
+        /// <summary>Whether the Shields Window was open at the last drawing of the screen model; a window opening starts its time again.</summary>
+        private bool _shieldsWindowOpen;
+
+        /// <summary>Whether the Pause menu is open (see <see cref="SetPaused"/>), which stops every clock of the session.</summary>
+        private bool _paused;
 
         /// <summary>The seconds of the Turn Timer the active player has used this turn.</summary>
         private float _turnTime;
@@ -861,23 +865,25 @@ namespace StarCartel.Interaction
 
         /// <summary>
         /// <paramref name="seconds"/> of real time passed. The Unity layer reports it every frame, in unscaled time, while
-        /// the Pause menu is closed and no Handoff Screen waits. Counts the Shields Window down, and lets the action
-        /// through once it is over; counts the Turn Timer down while the Human Player it times can act, and once it has
-        /// run out answers for them (see <see cref="TimeRanOut"/>). Ignored while neither counts.
+        /// no Handoff Screen waits. With a Turn Timer it counts the Shields Window down, while the window is open and
+        /// nothing plays over it, and lets the action through once half the Turn Timer is over; without one the window
+        /// has no time limit. Counts the Turn Timer down while the Human Player it times can act, and once it has run out
+        /// answers for them (see <see cref="TimeRanOut"/>). Ignored while the game is paused (see <see cref="SetPaused"/>)
+        /// and while nothing counts.
         /// </summary>
         public void TimePassed(float seconds)
         {
-            if (seconds <= 0f) return;
+            if (seconds <= 0f || _paused) return;
             if (_tip != null)
             {
                 _tipTime += seconds;
                 if (_tipTime >= TipSeconds) DismissTip();
             }
-            var shieldsWindow = Screen.ShieldsWindowTimeLeft != null;
+            var shieldsWindow = _shieldsWindowOpen && ShieldsWindowLimit != null;
             if (shieldsWindow)
             {
                 _shieldsWindowTime += seconds;
-                if (_shieldsWindowTime >= ShieldsWindowSeconds)
+                if (_shieldsWindowTime >= ShieldsWindowLimit.Value)
                 {
                     Submit(new DeclineShields(Screen.Viewer));
                     return;
@@ -897,6 +903,19 @@ namespace StarCartel.Interaction
             // The Turn Timer shows whole seconds, so the screen only changes when one has passed.
             if (shieldsWindow || (_timed is { } shown && Screen.TurnTimeLeft != SecondsLeft(shown))) Refresh();
         }
+
+        /// <summary>
+        /// The Pause menu opened or closed. While it is open no time passes for the session: the Shields Window, the Turn
+        /// Timer and the Tip it shows all stand still. Reporting the state it already has changes nothing.
+        /// </summary>
+        public void SetPaused(bool paused) => _paused = paused;
+
+        /// <summary>
+        /// How long the Shields Window lasts, in seconds of <see cref="TimePassed"/>: half the Turn Timer, the same share as a
+        /// payment owed on another player's turn. Null without a Turn Timer, and in a Tutorial Game: the window then has no
+        /// time limit and waits for the player's answer.
+        /// </summary>
+        private float? ShieldsWindowLimit => _turnTimer > 0 && _tutorial == null ? _turnTimer / 2f : (float?)null;
 
         /// <summary>
         /// The next fixed move of the Tutorial Game's opponent, chosen from what is legal now; null in a real game and when
@@ -1039,7 +1058,6 @@ namespace StarCartel.Interaction
             if (events.Count > 0)
             {
                 _chosen.Clear();
-                _shieldsWindowTime = 0f;
                 _decisionTime = 0f;
                 if (events.OfType<TurnStarted>().Any()) _turnTime = 0f;
                 Show(events);
@@ -1749,6 +1767,10 @@ namespace StarCartel.Interaction
             var cardsToPlayFirst = _moves != null ? _game.CardsToPlayBeforeEndingTurn(viewer) : 0;
             var endTurnBlocked = cardsToPlayFirst > 0;
             var shieldsWindow = ShieldsWindowOpen;
+            // A window that opens starts its time from nothing: nothing counted while the events leading to it played or a Handoff Screen waited.
+            if (shieldsWindow && !_shieldsWindowOpen) _shieldsWindowTime = 0f;
+            _shieldsWindowOpen = shieldsWindow;
+            var shieldsWindowLimit = shieldsWindow ? ShieldsWindowLimit : null;
             var canRaiseShields = _moves != null && _moves.Commands.OfType<PlayRaiseShields>().Any();
             var shield = decision as ShieldDecision;
             var canConfirm = _step == Step.Confirming
@@ -1804,7 +1826,7 @@ namespace StarCartel.Interaction
                     : Prompt(view),
                 PanelFor(decision, _moves),
                 decision == null ? null : PanelText(view),
-                shieldsWindow && _tutorial == null ? ShieldsWindowSeconds - _shieldsWindowTime : (float?)null,
+                shieldsWindowLimit - _shieldsWindowTime,
                 _timed is { } timed ? SecondsLeft(timed) : (int?)null,
                 _eventsToPlay, playing && _speedUpHeld && _game.Outcome?.Ending != GameEnding.ThreeCompleteSystems
                     ? PlaybackSpeed.Fast : PlaybackSpeed.Normal, hidden, inputLocked, _rejection,
@@ -1848,7 +1870,8 @@ namespace StarCartel.Interaction
                 raiseShieldsDisabledReason: RaiseShieldsDisabledReason(view, shield, canRaiseShields),
                 playerPaymentOffers: choosing && !hidden ? PlayerPaymentOffers(view) : null,
                 turnRecap: hidden ? null : TurnRecapFor(viewer),
-                coachRefusals: _coachRefusals);
+                coachRefusals: _coachRefusals,
+                shieldsWindowTimeLimit: shieldsWindowLimit);
 
             EndTurnIfNothingElseLeft();
         }

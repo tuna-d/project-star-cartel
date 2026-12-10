@@ -451,9 +451,9 @@ namespace StarCartel.Presentation
         {
             _screen = screen;
             if (screen.View != null) ShowTurn(screen, screen.View);
-            if (_shieldsWindowRing == null || screen.ShieldsWindowTimeLeft == null) return;
+            if (_shieldsWindowRing == null || screen.ShieldsWindowTimeLeft == null || screen.ShieldsWindowTimeLimit == null) return;
             var left = screen.ShieldsWindowTimeLeft.Value;
-            _shieldsWindowRing.fillAmount = Mathf.Clamp01(left / HotSeatSession.ShieldsWindowSeconds);
+            _shieldsWindowRing.fillAmount = Mathf.Clamp01(left / screen.ShieldsWindowTimeLimit.Value);
             _shieldsWindowSeconds.text = Mathf.Max(0, Mathf.CeilToInt(left - 1e-3f)).ToString();
         }
 
@@ -2174,8 +2174,9 @@ namespace StarCartel.Presentation
 
         /// <summary>
         /// The Shields Window, centred on the shared modal glass: who the action comes from, the action and what it is aimed
-        /// at, a ring that counts the seconds down, where the action stands, and the buttons to raise shields or let it
-        /// through. A disabled Raise Shields shows the session's reason underneath.
+        /// at, with a Turn Timer a ring that counts the seconds down, where the action stands, and the buttons to raise
+        /// shields or let it through. A disabled Raise Shields shows the session's reason underneath. No button has the
+        /// focus when it opens, so a key never answers it: only a click, a tap or a deliberate move of the focus and a confirm does.
         /// </summary>
         private void ShowShieldsWindow(ScreenModel screen)
         {
@@ -2183,7 +2184,9 @@ namespace StarCartel.Presentation
             var prompt = screen.ShieldPrompt;
             var area = overlayArea.rect;
             var width = Mathf.Min(ShieldsWindowWidth, area.width - 32f);
-            var textWidth = width - 2f * pad - ringSize - Gap;
+            var timed = screen.ShieldsWindowTimeLimit != null;
+            var textWidth = width - 2f * pad - (timed ? ringSize + Gap : 0f);
+            if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
             var root = Ui.Rect("Shields Window", overlayArea);
             ModalGlass.Add(root, CardPalette.Action);
 
@@ -2215,20 +2218,23 @@ namespace StarCartel.Presentation
             var height = buttonsTop + buttonHeight + RaiseShieldsReasonGap + RaiseShieldsReasonHeight + 20f;
             Ui.Place(root, (area.width - width) / 2f, (area.height - height) / 2f, width, height);
 
-            // The ring: a faint track and, over it, the time left, with the whole seconds in the middle.
-            var track = Ui.Panel("Time track", root, CardPalette.WithAlpha(Color.white, 0.12f), Surfaces.ThickRing);
-            Ui.Place(track.rectTransform, width - pad - ringSize, 24f, ringSize, ringSize);
-            track.raycastTarget = false;
-            _shieldsWindowRing = Ui.Panel("Time ring", root, CardPalette.Action, Surfaces.ThickRing);
-            Ui.Place(_shieldsWindowRing.rectTransform, width - pad - ringSize, 24f, ringSize, ringSize);
-            _shieldsWindowRing.type = Image.Type.Filled;
-            _shieldsWindowRing.fillMethod = Image.FillMethod.Radial360;
-            _shieldsWindowRing.fillOrigin = (int)Image.Origin360.Top;
-            _shieldsWindowRing.fillClockwise = false;
-            _shieldsWindowRing.raycastTarget = false;
-            _shieldsWindowSeconds = Ui.Text("Seconds", root, headingFont, Tokens.Type.Interface(30f), CardPalette.Action, TextAlignmentOptions.Center, "");
-            Ui.Place(_shieldsWindowSeconds.rectTransform, width - pad - ringSize, 24f, ringSize, ringSize);
-            _shieldsWindowSeconds.raycastTarget = false;
+            // The ring, only with a Turn Timer: a faint track and, over it, the time left, with the whole seconds in the middle.
+            if (timed)
+            {
+                var track = Ui.Panel("Time track", root, CardPalette.WithAlpha(Color.white, 0.12f), Surfaces.ThickRing);
+                Ui.Place(track.rectTransform, width - pad - ringSize, 24f, ringSize, ringSize);
+                track.raycastTarget = false;
+                _shieldsWindowRing = Ui.Panel("Time ring", root, CardPalette.Action, Surfaces.ThickRing);
+                Ui.Place(_shieldsWindowRing.rectTransform, width - pad - ringSize, 24f, ringSize, ringSize);
+                _shieldsWindowRing.type = Image.Type.Filled;
+                _shieldsWindowRing.fillMethod = Image.FillMethod.Radial360;
+                _shieldsWindowRing.fillOrigin = (int)Image.Origin360.Top;
+                _shieldsWindowRing.fillClockwise = false;
+                _shieldsWindowRing.raycastTarget = false;
+                _shieldsWindowSeconds = Ui.Text("Seconds", root, headingFont, Tokens.Type.Interface(30f), CardPalette.Action, TextAlignmentOptions.Center, "");
+                Ui.Place(_shieldsWindowSeconds.rectTransform, width - pad - ringSize, 24f, ringSize, ringSize);
+                _shieldsWindowSeconds.raycastTarget = false;
+            }
 
             var buttonWidth = (width - 2f * pad - Gap) / 2f;
             var raise = RaiseShieldsButton(screen.CanRaiseShields);
