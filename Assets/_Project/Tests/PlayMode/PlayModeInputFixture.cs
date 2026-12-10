@@ -22,6 +22,26 @@ namespace StarCartel.Tests
     /// </summary>
     public abstract class PlayModeInputFixture : InputTestFixture
     {
+        /// <summary>
+        /// A screen point on <paramref name="card"/> where the card itself is the first thing the pointer hits: the middle of a card in
+        /// the back row of a two-row hand lies under the front row, so a click there would reach the wrong card.
+        /// </summary>
+        protected static Vector2 GrabPoint(RectTransform card)
+        {
+            var hits = new System.Collections.Generic.List<UnityEngine.EventSystems.RaycastResult>();
+            var events = UnityEngine.EventSystems.EventSystem.current;
+            foreach (var x in new[] { 0.5f, 0.2f, 0.1f, 0.8f })
+            foreach (var y in new[] { 0.5f, 0.75f, 0.9f, 0.25f, 0.1f })
+            {
+                var local = new Vector2(card.rect.xMin + card.rect.width * x, card.rect.yMin + card.rect.height * y);
+                var point = RectTransformUtility.WorldToScreenPoint(null, card.TransformPoint(local));
+                hits.Clear();
+                events.RaycastAll(new UnityEngine.EventSystems.PointerEventData(events) { position = point }, hits);
+                if (hits.Count > 0 && hits[0].gameObject.transform.IsChildOf(card)) return point;
+            }
+            return RectTransformUtility.WorldToScreenPoint(null, card.TransformPoint(card.rect.center));
+        }
+
         protected static void AssertPillTextCentred(RectTransform pill, float screenHeight, params TMP_Text[] labels)
         {
             var bottom = float.PositiveInfinity;
