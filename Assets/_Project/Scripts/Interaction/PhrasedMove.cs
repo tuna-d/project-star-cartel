@@ -16,7 +16,7 @@ namespace StarCartel.Interaction
         public IReadOnlyList<GameEvent> Events { get; }
 
         /// <summary>
-        /// The Last Move Tag form, in capitals: "BOUNTY → YOU", "PLANET · ORION", "VAULT +3◆". Crystal amounts are written as
+        /// The Last Move Tag form, in capitals: "CHARGED YOU 5◆", "PLACED ORION", "BANKED 3◆". Crystal amounts are written as
         /// <see cref="Crystals.Format(int)"/> does, so the text is for a TMP label.
         /// </summary>
         public string Tag { get; }

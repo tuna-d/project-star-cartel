@@ -41,7 +41,7 @@ namespace StarCartel.Tests
             var owner = new PlayerId(1);
             var complete = CommPodScreenTests.WithLastMoveTags(
                 HotSeatSession.Start(CommPodScreenTests.OpponentsAtMatchPoint(5), openHands: true).Screen,
-                new[] { "PLACED PHOENIX", "SPY SATELLITE", "BOUNTY", "PLACED LYRA" });
+                new[] { "PLACED PHOENIX", "STOLE YOUR DRACO", Crystals.ToTmp("CHARGED YOU 5 Cr"), "PLACED LYRA" });
             void Completion()
             {
                 renderer.ReduceMotion = false;
@@ -1463,7 +1463,7 @@ namespace StarCartel.Tests
             Snap(layout, 1920, 1080, "screenshot-593-card-menu-landscape.png");
         }
 
-        /// <summary>#581: four Comm Pods with Last Move Tags, one of them acting (its turn has just started, so it has no tag yet).</summary>
+        /// <summary>Captures the verb-first Last Move Tags once they have entered, alongside a pod without a recent move.</summary>
         [UnityTest]
         public IEnumerator SavesTheLastMoveTags_OnFourCommPods_InLandscapeAndPortrait()
         {
@@ -1477,19 +1477,24 @@ namespace StarCartel.Tests
             var layout = Object.FindFirstObjectByType<DeviceLayout>();
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
             var seats = Enumerable.Range(0, 5).Select(i => i == 0 ? SeatKind.HumanPlayer : SeatKind.AIPlayer).ToArray();
-            var tags = new[] { "BOUNTY → YOU", "SPY SATELLITE → KORR", "TAX LEVY · DRACO", "SYSTEM INVASION → NYRA" };
+            var tags = new[] { "PLACED PEGASUS", Crystals.ToTmp("CHARGED YOU 5 Cr"), "DREW 2 CARDS", "STOLE KORR'S DRACO" };
+            var sequence = 0;
 
             void Redraw()
             {
                 renderer.OneCommPodAtATime = layout.Layout == ScreenLayout.Portrait;
                 var session = HotSeatSession.Start(CommPodScreenTests.OpponentsAtMatchPoint(5), names, openHands: true, seats: seats, difficulties: difficulties);
-                // Korr (seat 3) is acting: their turn has just started, so their pod carries no tag.
-                renderer.Render(CommPodScreenTests.WithLastMoveTags(session.Screen, tags, active: new PlayerId(3)), false);
+                renderer.Render(CommPodScreenTests.WithLastMoveTags(session.Screen, tags, active: new PlayerId(3), sequence: ++sequence), false);
             }
-            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-581-last-move-tags-landscape.png", Redraw,
-                ready: () => GameObject.Find("Turn banner") == null);
-            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-581-last-move-tags-portrait.png", Redraw,
-                ready: () => GameObject.Find("Turn banner") == null);
+            bool TagsAreVisible()
+            {
+                var tag = renderer.CommPodOf(new PlayerId(1)).Find(ScreenRenderer.LastMoveTagName);
+                return tag != null && tag.GetComponent<CanvasGroup>().alpha == 1f && GameObject.Find("Turn banner") == null;
+            }
+            yield return Capture(layout, DevicePlatform.Desktop, 800f, 1920, 1080, "screenshot-610-last-move-tags-landscape.png", Redraw,
+                ready: TagsAreVisible);
+            yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-610-last-move-tags-portrait.png", Redraw,
+                ready: TagsAreVisible);
         }
 
         [UnityTest]

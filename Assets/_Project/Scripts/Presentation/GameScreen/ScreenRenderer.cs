@@ -318,6 +318,7 @@ namespace StarCartel.Presentation
         /// <param name="autoPlaying">Whether auto-play is on, which the badge shows.</param>
         public void Render(ScreenModel screen, bool autoPlaying)
         {
+            _visibleLastMoveTags.Clear();
             PreparePlayPicture(screen);
             if (screen.ShowsHandoffScreen || screen.Viewer != _viewer
                 || screen.PlayedPile != null) ClosePlayedPilePreview();

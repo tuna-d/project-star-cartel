@@ -71,6 +71,14 @@ namespace StarCartel.Presentation
         /// <summary>The room between a Last Move Tag and the miniature floor under it in landscape.</summary>
         private const float LastMoveTagFloorGap = 1f;
         internal const string LastMoveTagName = "Last Move Tag";
+        private const float LastMoveTagEnter = 0.22f;
+        private const float LastMoveTagHold = 4f;
+        private const float LastMoveTagFade = 0.25f;
+        private const float LastMoveTagRise = 12f;
+        private readonly Dictionary<PlayerId, (int? Sequence, string Text, float Started)> _lastMoveTagTimes =
+            new Dictionary<PlayerId, (int?, string, float)>();
+        private readonly List<(RectTransform Rect, CanvasGroup Fade, Vector2 Position, float Started)> _visibleLastMoveTags =
+            new List<(RectTransform, CanvasGroup, Vector2, float)>();
         private const float PlayingPodLift = 6f;
 
         private const float DrawerMinWidth = 460f;
@@ -356,13 +364,13 @@ namespace StarCartel.Presentation
             hand.fontSizeMax = Tokens.Type.Scaled(Tokens.Type.Interface(handSize));
             Ui.Place(hand.rectTransform, handX, handTop - 4f, portrait ? 64f : 72f, portrait ? PortraitVaultHeight : 20f);
             ShowCommPodTags(table, body.transform, width, portrait, x, seat, screen.Opponents.Count);
-            ShowLastMoveTag(table, body.transform, pillX, pillWidth, width, portrait);
             // Lift only the badge inside its existing area; the miniature floor keeps its size and position.
             // Landscape has six pixels before the floor; portrait uses all its height and has no lift room.
             var headerRoom = portrait ? 0f : PlayingPodLift;
             var lift = playingAI && !ReduceMotion ? Mathf.Min(PlayingPodLift, headerRoom) : 0f;
             foreach (RectTransform child in body.transform)
                 child.anchoredPosition += Vector2.down * (headerRoom - lift);
+            ShowLastMoveTag(table, body.transform, pillX, pillWidth, width, portrait, headerRoom - lift);
             ShowCommPodFloor(table, body.transform, width, height, portrait);
             var holdsTargets = HoldsTargets(screen, table);
             if (Targeting(screen) && holdsTargets) outline.effectDistance = Vector2.one * 3f;
@@ -480,11 +488,19 @@ namespace StarCartel.Presentation
         /// <summary>
         /// The Last Move Tag of the opponent's latest move, centred on the pill's bottom edge so that half of it lies inside the pill.
         /// In landscape it stands right of the avatar, under the Vault and hand size; in portrait it is centred under the avatar,
-        /// above the name, which starts below it. Nothing when they have not moved since their turn started.
+        /// above the name, which starts below it. Its clock is preserved when the pod is redrawn.
         /// </summary>
-        private void ShowLastMoveTag(OpponentTable table, Transform parent, float pillX, float pillWidth, float width, bool portrait)
+        private void ShowLastMoveTag(OpponentTable table, Transform parent, float pillX, float pillWidth, float width, bool portrait, float headerTop)
         {
             if (string.IsNullOrEmpty(table.LastMoveTag)) return;
+            if (!_lastMoveTagTimes.TryGetValue(table.Player, out var timing) || timing.Sequence != table.LastMoveTagSequence
+                || (timing.Sequence == null && timing.Text != table.LastMoveTag))
+            {
+                timing = (table.LastMoveTagSequence, table.LastMoveTag, Time.unscaledTime);
+                _lastMoveTagTimes[table.Player] = timing;
+            }
+            if (Time.unscaledTime - timing.Started >= LastMoveTagEnter + LastMoveTagHold + LastMoveTagFade) return;
+
             var tag = Ui.Panel(LastMoveTagName, parent, Tokens.Colors.Surface, roundedSprite);
             tag.raycastTarget = false;
             var rim = tag.gameObject.AddComponent<Outline>();
@@ -496,7 +512,7 @@ namespace StarCartel.Presentation
             text.overflowMode = TextOverflowModes.Ellipsis;
             text.raycastTarget = false;
             Ui.Stretch(text.rectTransform);
-            // A tag longer than its room shrinks its words before it is cut, so the target at its end ("→ YOU") stays; in portrait the
+            // A tag longer than its room shrinks its words before it is cut; in portrait the
             // pill's padding is all the height the tag has inside the pill, so a long tag or a larger Text Size shrinks the words too.
             text.enableAutoSizing = true;
             text.fontSizeMin = Tokens.Type.Interface(7f);
@@ -509,9 +525,41 @@ namespace StarCartel.Presentation
             var tagWidth = Mathf.Min(room, Mathf.Ceil(preferred.x) + 2f * LastMoveTagPaddingX);
             var height = portrait ? PortraitLastMoveTagHeight : LastMoveTagHeight();
             var left = portrait ? (width - tagWidth) / 2f : pillX + CommPodTextLeft;
-            Ui.Place(tag.rectTransform, left, CommPodPillHeight - height / 2f, tagWidth, height);
+            Ui.Place(tag.rectTransform, left, headerTop + CommPodPillHeight - height / 2f, tagWidth, height);
             Ui.CentrePillText(text, tag.rectTransform);
+
+            var fade = tag.gameObject.AddComponent<CanvasGroup>();
+            fade.blocksRaycasts = false;
+            var rest = tag.rectTransform.anchoredPosition;
+            _visibleLastMoveTags.Add((tag.rectTransform, fade, rest, timing.Started));
+            AnimateLastMoveTag(tag.rectTransform, fade, rest, Time.unscaledTime - timing.Started);
         }
+
+        private void LateUpdate()
+        {
+            for (var i = _visibleLastMoveTags.Count - 1; i >= 0; i--)
+            {
+                var (rect, fade, rest, started) = _visibleLastMoveTags[i];
+                var age = Time.unscaledTime - started;
+                if (age >= LastMoveTagEnter + LastMoveTagHold + LastMoveTagFade)
+                {
+                    Destroy(rect.gameObject);
+                    _visibleLastMoveTags.RemoveAt(i);
+                }
+                else AnimateLastMoveTag(rect, fade, rest, age);
+            }
+        }
+
+        private void AnimateLastMoveTag(RectTransform rect, CanvasGroup fade, Vector2 rest, float age)
+        {
+            var enter = Mathf.Clamp01(age / LastMoveTagEnter);
+            var exit = Mathf.Clamp01((age - LastMoveTagEnter - LastMoveTagHold) / LastMoveTagFade);
+            fade.alpha = enter * (1f - exit);
+            var rise = ReduceMotion ? 0f : LastMoveTagRise * (1f - Mathf.SmoothStep(0f, 1f, enter));
+            rect.anchoredPosition = rest - Vector2.up * rise;
+        }
+
+        internal void ResetLastMoveTagTiming() => _lastMoveTagTimes.Clear();
 
         /// <summary>The height of a landscape Last Move Tag: one line of its words at the type scale and the room around it.</summary>
         private float LastMoveTagHeight()
