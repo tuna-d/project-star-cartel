@@ -635,6 +635,45 @@ namespace StarCartel.Tests
             yield return Capture(layout, DevicePlatform.Mobile, 360f, 1080, 2340, "screenshot-458-drawer-portrait.png", () => Show(drawer, true));
         }
 
+        /// <summary>
+        /// Saves the Tutorial Game's portrait coach strip at steps 2 and 12, at Text Size 130%:
+        /// <c>Logs/screenshot-611-coach-step{2,12}-{552x900,720x1280}.png</c>.
+        /// </summary>
+        [UnityTest]
+        public IEnumerator SavesThePortraitTutorialCoachStrip_AtSteps2And12()
+        {
+            _reduceMotionBefore = GameLaunch.Settings.ReduceMotion;
+            GameLaunch.Settings.ReduceMotion = true;
+            var previous = GameLaunch.Settings.TextSize;
+            try
+            {
+                GameLaunch.Settings.TextSize = TextSize.Percent130;
+                GameLaunch.ApplyTextSettings();
+                GameLaunch.Setup = GameSetup.ForTutorialGame("Ada");
+                yield return PlayModeWait.OpenGameScene();
+                Object.FindFirstObjectByType<GameScreen>().enabled = false;
+                var layout = Object.FindFirstObjectByType<DeviceLayout>();
+                var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+                foreach (var step in new[] { 2, 12 })
+                {
+                    var session = TutorialWalkthrough.PlayToTheEnd(step - 1);
+                    void Redraw()
+                    {
+                        renderer.ReduceMotion = true;
+                        renderer.OneCommPodAtATime = true;
+                        renderer.Render(session.Screen, false);
+                    }
+                    yield return Capture(layout, DevicePlatform.Desktop, 552f, 552, 900, $"screenshot-611-coach-step{step}-552x900.png", Redraw);
+                    yield return Capture(layout, DevicePlatform.Mobile, 360f, 720, 1280, $"screenshot-611-coach-step{step}-720x1280.png", Redraw);
+                }
+            }
+            finally
+            {
+                GameLaunch.Settings.TextSize = previous;
+                GameLaunch.ApplyTextSettings();
+            }
+        }
+
         [UnityTest]
         public IEnumerator SavesFiveGroupsOnThePortraitHoloFloor()
         {

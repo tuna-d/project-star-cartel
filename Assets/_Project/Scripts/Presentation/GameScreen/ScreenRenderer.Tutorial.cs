@@ -34,11 +34,10 @@ namespace StarCartel.Presentation
         public bool ShowsTutorialComplete => overlayArea != null && overlayArea.Find(TutorialCompleteName) != null;
 
         /// <summary>
-        /// The coach's message of the step the Tutorial Game is on, with the step's place in the list. It stands low in the
-        /// middle until something to press opens (a play menu, a target choice, a confirm bar, the Shields Window) or the viewer
-        /// pays; then it moves to where nothing is pressed: top left beside Pause. While a menu or a choice is open in portrait (a play menu, a target, a Star System, a confirm bar, the Payment Ledger, a discard, the
-        /// Shields Window) it is a strip over the Comm Pods, which cannot be used then: "STEP n OF 12" and the instruction. In portrait,
-        /// low in the middle stops above the Vault and the row of the deck and End Turn. Its glass never takes a click. A refused move
+        /// The coach's message of the step the Tutorial Game is on, with the step's place in the list. In landscape it stands low
+        /// in the middle until something to press opens (a play menu, a target choice, a confirm bar, the Shields Window) or the viewer
+        /// pays; then it moves to where nothing is pressed: top left beside Pause. In portrait it is the strip at the top over the
+        /// Comm Pods at every step, so it never covers the own Holo Floor: "STEP n OF 12" and the instruction. Its glass never takes a click. A refused move
         /// (<see cref="ScreenModel.CoachRefusals"/>) shakes it and flashes its instruction once (<see cref="CoachNudge"/>).
         /// </summary>
         private void ShowCoach(ScreenModel screen)
@@ -49,7 +48,6 @@ namespace StarCartel.Presentation
             var controls = ControlsOpen(screen);
             NotePlace place;
             Func<float, float> topFor = null;
-            var room = float.PositiveInfinity;
             var stripLeft = NoteGutter;
             var stripRight = NoteGutter;
             if (!portrait)
@@ -61,9 +59,9 @@ namespace StarCartel.Presentation
                     topFor = height => Mathf.Min(overlayArea.rect.height * TipTopShare,
                         overlayArea.rect.yMax - Ui.BoundsIn(overlayArea, counter).yMax - CoachGap - height);
             }
-            else if (screen.ViewerPays || controls)
+            else
             {
-                // The Comm Pods cannot be used while a menu or a choice is open: the coach is a strip over them, clear of the Table, the Ledger and every button.
+                // At every step the coach is a strip at the top over the Comm Pods, clear of the own Holo Floor, the Table, the Ledger and every button.
                 place = NotePlace.Strip;
                 topFor = _ => GameAreas.PortraitCommPodsTop;
                 // While the viewer pays, Pause and the Move Log pill sit in this row: the strip stands between them.
@@ -73,35 +71,25 @@ namespace StarCartel.Presentation
                     stripRight = GameAreas.SideControlsInset;
                 }
             }
-            else
-            {
-                place = NotePlace.Low;
-                // A long step (the Spy Satellite's) is taller than the room between the Pause row and the Vault: the note trims its
-                // padding to fit and keeps only a hair of air at both ends. It never starts above the row's foot, where it would lie over
-                // Pause and the Move Log pill, which are buttons.
-                room = VaultTop() - GameAreas.PortraitPauseRowBottom - 2f * CoachGap;
-                var roomWhenFitted = room;
-                topFor = height =>
-                {
-                    var gap = height > roomWhenFitted ? TightCoachGap : CoachGap;
-                    return Mathf.Max(GameAreas.PortraitPauseRowBottom + gap, Mathf.Min(overlayArea.rect.height * TipTopShare, VaultTop() - gap - height));
-                };
-            }
-            float VaultTop() => TopLeft(vaultArea).y;
             var heading = place == NotePlace.Strip ? $"STEP {coach.Number} OF {coach.Count}" : $"TUTORIAL GAME · STEP {coach.Number} OF {coach.Count}";
-            var note = ShowNote(CoachName, heading, coach.Message, place, topFor, roomFor: room, stripLeft: stripLeft, stripRight: stripRight);
+            var note = ShowNote(CoachName, heading, coach.Message, place, topFor, stripLeft: stripLeft, stripRight: stripRight);
             foreach (var graphic in note.GetComponentsInChildren<Graphic>(true)) graphic.raycastTarget = false;
             // A refused move since the last drawing: shake and flash. A coach drawn for the first time only adopts the count.
-            if (_coachRefusalsSeen >= 0 && screen.CoachRefusals > _coachRefusalsSeen)
-                note.gameObject.AddComponent<CoachNudge>().Play(note, note.Find("Body").GetComponent<TMP_Text>(), Tokens.Colors.Accent, !ReduceMotion);
+            // A coach drawn again while the nudge lasts (the screen can draw twice for one answer) carries it on.
+            if (_coachRefusalsSeen >= 0 && screen.CoachRefusals > _coachRefusalsSeen) _coachNudgeStart = Time.unscaledTime;
             _coachRefusalsSeen = screen.CoachRefusals;
+            var nudged = Time.unscaledTime - _coachNudgeStart;
+            if (nudged < CoachNudge.Seconds)
+                note.gameObject.AddComponent<CoachNudge>().Play(note, note.Find("Body").GetComponent<TMP_Text>(), Tokens.Colors.Accent, !ReduceMotion, nudged);
         }
 
         /// <summary>How many refused moves the coach has already answered; -1 until the first coach is drawn.</summary>
         private int _coachRefusalsSeen = -1;
 
+        /// <summary>When the last refusal the coach answered happened (unscaled time); never, until one is.</summary>
+        private float _coachNudgeStart = float.NegativeInfinity;
+
         private const float CoachGap = 8f;
-        private const float TightCoachGap = 2f;
 
         /// <summary>Whether a play menu, a target choice, a confirm bar or a window with buttons is open over the table (what <see cref="ShowOverlay"/> draws).</summary>
         private static bool ControlsOpen(ScreenModel screen) => MenuOpen(screen) || ChoiceOpen(screen);

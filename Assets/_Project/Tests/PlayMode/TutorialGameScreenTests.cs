@@ -377,7 +377,7 @@ namespace StarCartel.Tests
         }
 
         [UnityTest]
-        public IEnumerator InPortrait_DuringAChoice_TheCoachIsAOneLineStripOverTheCommPods_AndComesBackAfter([Values("720x1280", "552x900")] string window)
+        public IEnumerator InPortrait_DuringAChoice_TheCoachIsAOneLineStripOverTheCommPods_AndStaysTheStripAfter([Values("720x1280", "552x900")] string window)
         {
             yield return OpenTutorialAt(window);
             var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
@@ -414,7 +414,7 @@ namespace StarCartel.Tests
             yield return null;
             Canvas.ForceUpdateCanvases();
             var back = Bounds((RectTransform)renderer.OverlayArea.Find("Coach"));
-            Assert.Less(back.yMax, canvasRect.rect.yMax - GameAreas.PortraitCommPodsBottom + 0.5f, "With the choice closed the coach is back under the Comm Pods");
+            Assert.GreaterOrEqual(back.yMin, canvasRect.rect.yMax - GameAreas.PortraitCommPodsBottom - 0.5f, "With the choice closed the coach is still the strip over the Comm Pods");
             Assert.IsNotNull(open.Coach);
         }
 
@@ -443,6 +443,220 @@ namespace StarCartel.Tests
             renderer.Render(session.Screen, false);
             yield return null;
             Assert.IsFalse(renderer.OverlayArea.Find("Coach").GetComponent<CoachNudge>() is { } again && again.Flashing, "A redraw without a new refusal does not flash again");
+        }
+
+        /// <summary>
+        /// <see cref="OpenTutorialAt"/>, with the whole simulated screen shrunk to lie inside the game window and a camera that maps one
+        /// world unit to one screen pixel, so the simulated mouse reaches the world-space canvas.
+        /// </summary>
+        private IEnumerator OpenTutorialForInputAt(string window)
+        {
+            yield return OpenTutorialAt(window);
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            var canvas = renderer.GetComponent<Canvas>();
+            var size = window.Split('x');
+            var width = int.Parse(size[0]);
+            var height = int.Parse(size[1]);
+            var rect = (RectTransform)canvas.transform;
+            var fit = Mathf.Min(1f, Mathf.Min(Screen.width / (float)width, Screen.height / (float)height));
+            var scale = width / rect.sizeDelta.x;
+            rect.localScale = new Vector3(fit * scale, fit * scale, 1f);
+            rect.position = new Vector3(Screen.width / 2f, Screen.height / 2f, 0f);
+            var camera = new GameObject("Phone screen camera", typeof(Camera)).GetComponent<Camera>();
+            camera.orthographic = true;
+            camera.orthographicSize = Screen.height / 2f;
+            camera.transform.position = new Vector3(Screen.width / 2f, Screen.height / 2f, -100f);
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            canvas.worldCamera = camera;
+            yield return null;
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+        }
+
+        /// <summary>The renderer's input goes to <paramref name="session"/> and every answer is drawn, as the game scene does with its own screen disabled.</summary>
+        private static void Wire(ScreenRenderer renderer, HotSeatSession session)
+        {
+            // The game scene's own screen listens to the renderer too, with its own session: its handlers are removed so only this session answers.
+            foreach (var name in new[] { "CardClicked", "CardDropped", "HandCardMoved" })
+                typeof(ScreenRenderer).GetField(name, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).SetValue(renderer, null);
+            void Draw() => renderer.Render(session.Screen, false);
+            renderer.CardClicked += id => { session.ClickCard(id); Draw(); };
+            renderer.CardDropped += (id, zone) => { session.DropCard(id, zone); Draw(); };
+            renderer.HandCardMoved += (id, index) => { session.MoveHandCard(id, index); Draw(); };
+        }
+
+        private static Vector2 CentreOf(RectTransform area) => RectTransformUtility.WorldToScreenPoint(null, area.TransformPoint(area.rect.center));
+
+        /// <summary>A screen point on <paramref name="card"/> where the card itself is the first thing the pointer hits.</summary>
+        private static Vector2 GrabPoint(RectTransform card)
+        {
+            var hits = new System.Collections.Generic.List<UnityEngine.EventSystems.RaycastResult>();
+            var events = UnityEngine.EventSystems.EventSystem.current;
+            foreach (var x in new[] { 0.5f, 0.2f, 0.1f, 0.8f })
+            foreach (var y in new[] { 0.5f, 0.75f, 0.9f, 0.25f, 0.1f })
+            {
+                var local = new Vector2(card.rect.xMin + card.rect.width * x, card.rect.yMin + card.rect.height * y);
+                var point = RectTransformUtility.WorldToScreenPoint(null, card.TransformPoint(local));
+                hits.Clear();
+                events.RaycastAll(new UnityEngine.EventSystems.PointerEventData(events) { position = point }, hits);
+                if (hits.Count > 0 && hits[0].gameObject.transform.IsChildOf(card)) return point;
+            }
+            return CentreOf(card);
+        }
+
+        private IEnumerator DragTo(Mouse mouse, RectTransform card, Vector2 to)
+        {
+            var from = GrabPoint(card);
+            Set(mouse.position, from);
+            yield return null;
+            Press(mouse.leftButton);
+            yield return null;
+            yield return null;
+            for (var step = 1; step <= 10; step++)
+            {
+                Set(mouse.position, Vector2.Lerp(from, to, step / 10f));
+                yield return null;
+            }
+            yield return null;
+            Release(mouse.leftButton);
+            yield return null;
+            yield return null;
+        }
+
+
+        private IEnumerator ClickOn(Mouse mouse, RectTransform target)
+        {
+            Set(mouse.position, GrabPoint(target));
+            yield return null;
+            Press(mouse.leftButton);
+            yield return null;
+            Release(mouse.leftButton);
+            yield return null;
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator AtStepOne_EveryRefusedMove_ShakesTheCoachAndFlashesItsInstruction_OnlyTheFlashWithReduceMotion(
+            [Values("1920x1080", "552x900")] string window,
+            [Values("END TURN", "a click on a dimmed card", "a drag of a dimmed card to nowhere", "a drop on the wrong zone")] string move,
+            [Values(false, true)] bool reduceMotion)
+        {
+            yield return OpenTutorialForInputAt(window);
+            var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+            renderer.ReduceMotion = reduceMotion;
+            var mouse = InputSystem.AddDevice<Mouse>();
+            ResetInputModule();
+            var session = TutorialWalkthrough.PlayToTheEnd(0);
+            Wire(renderer, session);
+            var endTurn = Object.FindObjectsByType<Button>(FindObjectsSortMode.None).Single(b => b.GetComponent<ThrusterKey>() != null);
+            endTurn.onClick.RemoveAllListeners();
+            endTurn.onClick.AddListener(() => { session.EndTurn(); renderer.Render(session.Screen, false); });
+            renderer.Render(session.Screen, false);
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+            Assert.IsNull(renderer.OverlayArea.Find("Coach").GetComponent<CoachNudge>(), "No nudge before a refusal");
+            var before = session.Screen.CoachRefusals;
+
+            switch (move)
+            {
+                case "END TURN":
+                    yield return ClickOn(mouse, (RectTransform)endTurn.transform);
+                    break;
+                case "a click on a dimmed card":
+                    yield return ClickOn(mouse, (RectTransform)HandCard(renderer, "money.3").transform);
+                    break;
+                case "a drag of a dimmed card to nowhere":
+                    yield return DragTo(mouse, (RectTransform)HandCard(renderer, "money.3").transform, CentreOf(renderer.OverlayArea));
+                    break;
+                default:
+                    // The Draco is the step's card but has no Vault play: the Vault is the wrong place for it.
+                    yield return DragTo(mouse, (RectTransform)HandCard(renderer, "planet.draco").transform, CentreOf(renderer.DropAreaOf(DropZone.Vault)));
+                    break;
+            }
+
+            Assert.AreEqual(before + 1, session.Screen.CoachRefusals, $"{move} is counted as a refusal");
+            var nudge = renderer.OverlayArea.Find("Coach").GetComponent<CoachNudge>();
+            Assert.IsNotNull(nudge, $"{move} nudges the coach");
+            Assert.IsNotNull(nudge, $"{move} nudges the coach");
+            Assert.IsTrue(nudge.Flashing, "The instruction flashes");
+            Assert.AreEqual(!reduceMotion, nudge.Shaking, "The coach shakes unless Reduce Motion is on");
+        }
+
+        [UnityTest]
+        public IEnumerator InPortrait_AtEveryStep_TheCoachIsTheTopStrip_AndCoversNoneOfTheOwnHoloFloor(
+            [Values("720x1280", "552x900")] string window, [Values(TextSize.Percent100, TextSize.Percent130)] TextSize textSize)
+        {
+            var previousTextSize = GameLaunch.Settings.TextSize;
+            GameLaunch.Settings.TextSize = textSize;
+            GameLaunch.ApplyTextSettings();
+            try
+            {
+                yield return OpenTutorialAt(window);
+                var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+                renderer.ReduceMotion = true;
+                var canvasRect = (RectTransform)renderer.GetComponent<Canvas>().transform;
+                var wrong = new System.Collections.Generic.List<string>();
+                for (var step = 1; step <= 12; step++)
+                {
+                    var session = TutorialWalkthrough.PlayToTheEnd(step - 1);
+                    renderer.Render(session.Screen, false);
+                    yield return null;
+                    Canvas.ForceUpdateCanvases();
+                    var coach = Bounds((RectTransform)renderer.OverlayArea.Find("Coach"));
+                    var floor = Bounds(renderer.DropAreaOf(DropZone.Table));
+                    var top = canvasRect.rect.yMax;
+                    if (coach.yMin < top - GameAreas.PortraitCommPodsBottom - 0.5f) wrong.Add($"step {step}: the coach reaches below the strip ({coach})");
+                    if (coach.Overlaps(floor)) wrong.Add($"step {step}: the coach covers the own Holo Floor ({coach} over {floor})");
+                    var text = renderer.OverlayArea.Find("Coach").GetComponentsInChildren<TMPro.TMP_Text>().Select(t => t.text).ToArray();
+                    if (!string.Concat(text).Contains($"STEP {step} OF 12") || text.Any(t => t.Contains("TUTORIAL GAME"))) wrong.Add($"step {step}: not the strip's one line: {string.Join("|", text)}");
+                }
+                Assert.IsEmpty(wrong, string.Join(System.Environment.NewLine, wrong));
+            }
+            finally
+            {
+                GameLaunch.Settings.TextSize = previousTextSize;
+                GameLaunch.ApplyTextSettings();
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator InPortrait_AtStepTwelve_DraggingTheDracoOntoTheDracoGroup_CompletesTheStep(
+            [Values("720x1280", "552x900")] string window, [Values(TextSize.Percent100, TextSize.Percent130)] TextSize textSize)
+        {
+            var previousTextSize = GameLaunch.Settings.TextSize;
+            GameLaunch.Settings.TextSize = textSize;
+            GameLaunch.ApplyTextSettings();
+            try
+            {
+                yield return OpenTutorialForInputAt(window);
+                var renderer = Object.FindFirstObjectByType<ScreenRenderer>();
+                renderer.ReduceMotion = true;
+                var mouse = InputSystem.AddDevice<Mouse>();
+                ResetInputModule();
+                var session = TutorialWalkthrough.PlayToTheEnd(11);
+                Assert.AreEqual(12, session.Screen.Coach.Number);
+                var drops = new System.Collections.Generic.List<string>();
+                renderer.CardDropped += (id, zone) => drops.Add(zone?.ToString() ?? "nowhere");
+                Wire(renderer, session);
+                renderer.Render(session.Screen, false);
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+
+                var draco = HandCard(renderer, "planet.draco");
+                var group = renderer.DropAreaOf(DropZone.OfPlanetGroup(StarSystemId.Draco));
+                Assert.IsNotNull(group, "The Draco Planet Group has a Drop Zone");
+                var target = CentreOf(group);
+                yield return DragTo(mouse, (RectTransform)draco.transform, target);
+
+                session.PlaybackFinished();
+                Assert.IsTrue(session.Screen.TutorialComplete,
+                    $"Dropping the Draco on the Draco group completes the Tutorial Game; drops reported: [{string.Join(", ", drops)}]; target {target}");
+            }
+            finally
+            {
+                GameLaunch.Settings.TextSize = previousTextSize;
+                GameLaunch.ApplyTextSettings();
+            }
         }
 
         private IEnumerator ClickAt(Mouse mouse, RectTransform target, float x, float y)

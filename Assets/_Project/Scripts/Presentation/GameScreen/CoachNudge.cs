@@ -29,8 +29,11 @@ namespace StarCartel.Presentation
         /// <summary>Whether the coach is still shaking.</summary>
         public bool Shaking { get; private set; }
 
-        /// <summary>Starts the nudge on <paramref name="rect"/> (the coach, at rest where it is now) and its <paramref name="instruction"/>.</summary>
-        public void Play(RectTransform rect, TMP_Text instruction, Color flashColour, bool shake)
+        /// <summary>
+        /// Starts the nudge on <paramref name="rect"/> (the coach, at rest where it is now) and its <paramref name="instruction"/>,
+        /// <paramref name="elapsed"/> seconds into it: a coach drawn again mid-nudge carries on rather than losing it.
+        /// </summary>
+        public void Play(RectTransform rect, TMP_Text instruction, Color flashColour, bool shake, float elapsed = 0f)
         {
             _rect = rect;
             _instruction = instruction;
@@ -38,7 +41,7 @@ namespace StarCartel.Presentation
             _restColour = instruction.color;
             _flashColour = flashColour;
             _shake = shake;
-            _elapsed = 0f;
+            _elapsed = elapsed;
             Flashing = true;
             Shaking = shake;
             Apply();
